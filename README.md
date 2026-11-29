@@ -17,9 +17,9 @@ Local control and monitoring for Adlar Castra Aurora heat pumps on Homey Pro.
 **User guides:** [English](docs/README.en.md) · [Nederlands](docs/README.nl.md) ·
 [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md)
 
-**Screenshot catalogs (Dutch)** · [Device settings](docs/setup/guide/SETTINGS_CATALOG.nl.md) ·
-[Dashboards](docs/setup/guide/DASHBOARD_CATALOG.nl.md) ·
-[Flow cards](docs/setup/guide/FLOW_CARDS_CATALOG.nl.md)
+**Screenshot catalogs** · [Device settings](docs/setup/guide/SETTINGS_CATALOG.en.md) ·
+[Dashboards](docs/setup/guide/DASHBOARD_CATALOG.nl.md) (Dutch) ·
+[Flow cards](docs/setup/guide/FLOW_CARDS_CATALOG.nl.md) (Dutch)
 
 Choose the driver that matches your heat-pump model and connection.
 
@@ -100,7 +100,7 @@ Available measurements and controls vary by driver and heat-pump firmware.
 ## Device Settings
 
 In Homey, open the heat pump under **Devices** and select the gear icon.
-The [device settings catalog](docs/setup/guide/SETTINGS_CATALOG.nl.md) (Dutch)
+The [device settings catalog](docs/setup/guide/SETTINGS_CATALOG.en.md)
 shows the settings from top to bottom for each of the three drivers.
 See the [configuration guide](docs/setup/advanced-settings/CONFIGURATION_GUIDE.en.md)
 for descriptions of the settings.

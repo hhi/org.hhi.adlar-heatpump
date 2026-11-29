@@ -1,5 +1,7 @@
 # Instellingencatalogus
 
+**Nederlands** · [English](SETTINGS_CATALOG.en.md) · [Deutsch](SETTINGS_CATALOG.de.md) · [Français](SETTINGS_CATALOG.fr.md)
+
 [Gebruikershandleidingen](../../README.nl.md) · [Configuratiegids](../advanced-settings/CONFIGURATION_GUIDE.nl.md)
 
 Open in Homey **Apparaten**, kies uw warmtepomp en klik op het tandwiel.
