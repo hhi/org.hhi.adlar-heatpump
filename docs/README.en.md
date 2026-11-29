@@ -26,7 +26,7 @@ connection. Tuya and Modbus require different pairing details.
 
 | Your question | Documentation |
 | --- | --- |
-| Device settings | [Settings screenshots by driver](setup/guide/SETTINGS_CATALOG.nl.md) (Dutch) · [Configuration guide](setup/advanced-settings/CONFIGURATION_GUIDE.en.md) |
+| Device settings | [Settings screenshots by driver](setup/guide/SETTINGS_CATALOG.en.md) · [Configuration guide](setup/advanced-settings/CONFIGURATION_GUIDE.en.md) |
 | Local dashboard | [Dashboard catalog by driver](setup/guide/DASHBOARD_CATALOG.nl.md) (Dutch) · [Modbus dashboard guide](setup/MODBUS_DASHBOARD_GUIDE.en.md) |
 | Homey Flow cards | [Card catalog by driver](setup/guide/FLOW_CARDS_CATALOG.nl.md) (Dutch) · [Adlar card reference](setup/guide/FLOW_CARDS_REFERENCE.en.md) · [Flow guide](setup/guide/FLOW_CARDS_GUIDE.en.md) · [advanced Flow cards](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.en.md) |
 | Connect external sources | [Setup steps and Flow examples for Tuya and Aurora I/II Modbus](setup/guide/EXTERNAL_SOURCES_SETUP.nl.md) (Dutch) |

@@ -26,7 +26,7 @@ und Ihren Anschluss. Tuya und Modbus benötigen unterschiedliche Kopplungsdaten.
 
 | Ihre Frage | Dokumentation |
 | --- | --- |
-| Geräteeinstellungen | [Screenshots je Treiber](setup/guide/SETTINGS_CATALOG.nl.md) (Niederländisch) · [Konfigurationshandbuch](setup/advanced-settings/CONFIGURATION_GUIDE.de.md) |
+| Geräteeinstellungen | [Screenshots je Treiber](setup/guide/SETTINGS_CATALOG.de.md) · [Konfigurationshandbuch](setup/advanced-settings/CONFIGURATION_GUIDE.de.md) |
 | Lokales Dashboard | [Dashboard-Katalog je Treiber](setup/guide/DASHBOARD_CATALOG.nl.md) (Niederländisch) · [Modbus-Dashboard-Leitfaden](setup/MODBUS_DASHBOARD_GUIDE.de.md) |
 | Homey Flow-Karten | [Kartenkatalog je Treiber](setup/guide/FLOW_CARDS_CATALOG.nl.md) (Niederländisch) · [Nachschlagewerk für Adlar-Karten](setup/guide/FLOW_CARDS_REFERENCE.de.md) · [Flow-Anleitung](setup/guide/FLOW_CARDS_GUIDE.de.md) · [erweiterte Flow-Karten](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.de.md) |
 | Externe Datenquellen verbinden | [Einrichtung und Flow-Beispiele für Tuya und Aurora I/II Modbus](setup/guide/EXTERNAL_SOURCES_SETUP.nl.md) (Niederländisch) |

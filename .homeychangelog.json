@@ -40,5 +40,11 @@
     "nl": "Nieuwe installatiestappen en screenshotgidsen voor instellingen, dashboards, Flow-kaarten en externe bronnen.",
     "de": "Neue Installationsschritte und Anleitungen mit Screenshots zu Einstellungen, Dashboards, Flow-Karten und externen Quellen.",
     "fr": "Nouvelles étapes d'installation et guides illustrés pour les réglages, les tableaux de bord, les cartes Flow et les sources externes."
+  },
+  "3.13.3": {
+    "en": "The device settings catalog is now available in English, Dutch, German and French.",
+    "nl": "De instellingencatalogus is nu beschikbaar in het Nederlands, Engels, Duits en Frans.",
+    "de": "Der Katalog der Geräteeinstellungen ist jetzt auf Deutsch, Englisch, Niederländisch und Französisch verfügbar.",
+    "fr": "Le catalogue des réglages est désormais disponible en français, en anglais, en néerlandais et en allemand."
   }
 }

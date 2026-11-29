@@ -27,7 +27,7 @@ informations d'appairage différentes.
 
 | Votre question | Documentation |
 | --- | --- |
-| Réglages de l’appareil | [Captures des réglages par pilote](setup/guide/SETTINGS_CATALOG.nl.md) (néerlandais) · [Guide de configuration](setup/advanced-settings/CONFIGURATION_GUIDE.fr.md) |
+| Réglages de l’appareil | [Captures des réglages par pilote](setup/guide/SETTINGS_CATALOG.fr.md) · [Guide de configuration](setup/advanced-settings/CONFIGURATION_GUIDE.fr.md) |
 | Tableau de bord local | [Catalogue des tableaux de bord par pilote](setup/guide/DASHBOARD_CATALOG.nl.md) (néerlandais) · [Guide des tableaux de bord Modbus](setup/MODBUS_DASHBOARD_GUIDE.fr.md) |
 | Cartes Flow Homey | [Catalogue des cartes par pilote](setup/guide/FLOW_CARDS_CATALOG.nl.md) (néerlandais) · [Référence des cartes Adlar](setup/guide/FLOW_CARDS_REFERENCE.fr.md) · [Guide des Flows](setup/guide/FLOW_CARDS_GUIDE.fr.md) · [cartes Flow avancées](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.fr.md) |
 | Connecter des sources externes | [Configuration et exemples de Flows pour Tuya et Aurora I/II Modbus](setup/guide/EXTERNAL_SOURCES_SETUP.nl.md) (néerlandais) |
