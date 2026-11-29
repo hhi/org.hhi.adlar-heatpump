@@ -34,5 +34,11 @@
     "nl": "De app is beschikbaar in het Nederlands, Engels, Duits en Frans.",
     "de": "Die App ist auf Deutsch, Englisch, Niederländisch und Französisch verfügbar.",
     "fr": "L'application est disponible en français, anglais, néerlandais et allemand."
+  },
+  "3.13.2": {
+    "en": "New setup steps and screenshot guides for settings, dashboards, Flow cards and external sources.",
+    "nl": "Nieuwe installatiestappen en screenshotgidsen voor instellingen, dashboards, Flow-kaarten en externe bronnen.",
+    "de": "Neue Installationsschritte und Anleitungen mit Screenshots zu Einstellungen, Dashboards, Flow-Karten und externen Quellen.",
+    "fr": "Nouvelles étapes d'installation et guides illustrés pour les réglages, les tableaux de bord, les cartes Flow et les sources externes."
   }
 }

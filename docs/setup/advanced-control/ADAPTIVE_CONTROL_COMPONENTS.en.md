@@ -102,7 +102,7 @@ The **PI (Proportional-Integral) controller** combines:
 
 ## Component 5: Coast Strategy (Passive Cooling Mode)
 
-> New in v2.8.0 — [ADR-024](../../../plans/completed/ADR-024-adaptive-cooldown-mode.md)
+> New in v2.8.0
 
 ### What does it do?
 
