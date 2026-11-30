@@ -254,12 +254,7 @@ correctie = α × windSpeed × ΔT / 100
 * `α` = wind gevoeligheidscoëfficiënt (geleerd of handmatig)
 * `ΔT` = (T_indoor - T_outdoor)
 
-**Wind α referentietabel (v2.7.0):**
-| α waarde | Betekenis | Typisch gebouw |
-|----------|-----------|----------------|
-| 0.03-0.05 | Weinig windgevoelig | Beschutte locatie |
-| 0.05-0.08 | Gemiddeld | Standaard woning |
-| 0.08-0.12 | Windgevoelig | Vrijstaand, onbeschut |
+**Wind α referentietabel (v2.7.0):** | α waarde | Betekenis | Typisch gebouw | |----------|-----------|----------------| | 0.03-0.05 | Weinig windgevoelig | Beschutte locatie | | 0.05-0.08 | Gemiddeld | Standaard woning | | 0.08-0.12 | Windgevoelig | Vrijstaand, onbeschut |
 
 **Voorbeeld flow:**
 ```
@@ -306,62 +301,4 @@ THEN Stuur zonnestraling naar warmtepomp ({{radiation}})
 
 ---
 
-## 📁 Source Code Locaties
-
-### JSON Definities
-```
-.homeycompose/flow/
-├── triggers/   → Flow trigger definities
-├── conditions/ → Flow condition definities
-└── actions/    → Flow action definities
-```
-
-### Code Implementatie Referentie
-
-> **Legenda**: Trigger = waar de flow wordt aangeroepen | RunListener = waar filtering/args worden verwerkt
-
-#### TRIGGERS
-
-| Flow ID | Trigger Locatie | RunListener Locatie |
-|---------|-----------------|---------------------|
-| `adaptive_simulation_update` | `adaptive-control-service.ts:945` | - |
-| `temperature_adjustment_recommended` | `adaptive-control-service.ts:907` | - |
-| `adaptive_status_change` | `adaptive-control-service.ts:882` | - |
-| `building_insight_detected` | `building-insights-service.ts:748` | - |
-| `price_trend_changed` | `adaptive-control-service.ts:1919` | - |
-| `price_threshold_crossed` | `adaptive-control-service.ts:1678` | - |
-| `cop_efficiency_changed` | `device.ts:2043` | `app.ts:988` |
-| `cop_outlier_detected` | `device.ts:2019` | - |
-| `cop_trend_detected` | `rolling-cop-calculator.ts:586` | - |
-| `daily_cop_efficiency_changed` | `rolling-cop-calculator.ts:618` | `app.ts:1022` |
-| `monthly_cop_efficiency_changed` | `rolling-cop-calculator.ts:636` | `app.ts:1056` |
-
-#### ACTIONS
-
-| Flow ID | Handler Locatie |
-|---------|-----------------|
-| `receive_external_indoor_temperature` | `flow-card-manager-service.ts:988` |
-| `receive_external_energy_prices` | `flow-card-manager-service.ts:1021` |
-| `receive_external_power_data` | `flow-card-manager-service.ts:945` |
-| `receive_external_flow_data` | `flow-card-manager-service.ts:964` |
-| `receive_external_ambient_data` | `flow-card-manager-service.ts:976` |
-| `force_insight_analysis` | `flow-card-manager-service.ts:745` |
-| `receive_external_wind_data` | `flow-card-manager-service.ts:984` |
-| `receive_external_solar_power` | `flow-card-manager-service.ts:996` |
-| `receive_external_solar_radiation` | `flow-card-manager-service.ts:1008` |
-
-#### CONDITIONS
-
-| Flow ID | Handler Locatie |
-|---------|-----------------|
-| `confidence_above` | `flow-card-manager-service.ts:814` |
-| `insight_is_active` | `flow-card-manager-service.ts:798` |
-| `price_in_cheapest_hours` | `flow-card-manager-service.ts:506` |
-| `price_vs_daily_average` | `flow-card-manager-service.ts:629` |
-| `price_trend_is` | `flow-card-manager-service.ts:563` |
-| `savings_above` (verouderd sinds 3.4.2) | `flow-card-manager-service.ts` |
-
----
-
 *Zie: [Configuration Guide](../advanced-settings/CONFIGURATION_GUIDE.nl.md) voor alle instellingen*
-

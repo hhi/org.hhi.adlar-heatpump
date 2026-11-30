@@ -1,5 +1,7 @@
 # Adlar Wärmepumpe — Adaptives Regelsystem
 
+> Historischer Implementierungsüberblick. Aktuelle Bedienelemente und die Wahl der Heizkurve erläutert die [Anleitung zur adaptiven Regelung](../setup/guide/CONTROL_SETTINGS_GUIDE.de.md).
+
 **Version:** 2.8.x | **Datum:** März 2026
 
 ---
@@ -483,14 +485,11 @@ DANN: COP-Metriken abrufen
 | DPS | Fähigkeit | Beschreibung |
 |-----|-----------|--------------|
 | 4 | `target_temperature` | Zieltemperatur (direkte Steuerung) |
-| 13 | `adlar_enum_countdown_set` | Heizkurve (**MUSS AUS sein!**) |
+| 13 | `adlar_enum_countdown_set` | Heizkurvenwahl |
 | 21 | `measure_temperature.temp_top` | Vorlauftemperatur |
 | 22 | `measure_temperature.temp_bottom` | Rücklauftemperatur |
 | 26 | `measure_temperature.around_temp` | Außentemperatur |
 | 27 | `adlar_state_compressor_state` | Kompressorstatus |
-
-> [!CAUTION]
-> Die Heizkurve (DPS 13) **NIEMALS** manuell ändern! Sie muss für die adaptive Regelung immer auf AUS stehen.
 
 ### Formeln
 

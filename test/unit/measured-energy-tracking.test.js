@@ -1,11 +1,13 @@
 'use strict';
 
 const { test } = require('node:test');
+const { EventEmitter } = require('node:events');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const base = path.join(__dirname, '../../.homeybuild/lib');
+const { registerPowerThresholdTrigger } = require(path.join(base, 'shared/power-threshold-monitor.js'));
 const drivers = ['tuya', 'modbus', 'aurora3'].filter((driver) => fs.existsSync(path.join(base, driver, 'services/energy-tracking-service.js')));
 
 function createEnergyHarness(Service, now, initialStore = {}) {
@@ -31,6 +33,23 @@ function createEnergyHarness(Service, now, initialStore = {}) {
       accumulatedCost = 0;
     },
   };
+  const thresholdCard = new EventEmitter();
+  const thresholdEvents = [];
+  let thresholdArgs = [];
+  let runListener;
+  let argumentReads = 0;
+  thresholdCard.getArgumentValues = async () => {
+    argumentReads += 1;
+    return thresholdArgs;
+  };
+  thresholdCard.registerRunListener = (listener) => {
+    runListener = listener;
+  };
+  thresholdCard.trigger = async (device, tokens, state) => {
+    const accepted = await Promise.all(thresholdArgs.map((args) => runListener(args, state)));
+    thresholdEvents.push({ power: tokens.current_power, threshold: tokens.threshold_power, accepted });
+  };
+
   const device = {
     homey: {
       clock: { getTimezone: () => 'Europe/Amsterdam' },
@@ -42,7 +61,9 @@ function createEnergyHarness(Service, now, initialStore = {}) {
         timer += 1; timeouts.add(timer); return timer;
       },
       clearTimeout: (id) => timeouts.delete(id),
-      flow: { getDeviceTriggerCard: () => ({ trigger: async () => {} }) },
+      flow: {
+        getDeviceTriggerCard: (id) => (id === 'power_threshold_exceeded' ? thresholdCard : { trigger: async () => {} }),
+      },
     },
     getSetting: (id) => (id === 'enable_intelligent_energy_tracking' ? false : undefined),
     getSettings: () => ({}),
@@ -57,6 +78,7 @@ function createEnergyHarness(Service, now, initialStore = {}) {
     },
     triggerFlowCard: async () => {},
   };
+  registerPowerThresholdTrigger(device.homey.flow);
   const service = new Service({ device, energyPriceOptimizer: optimizer, readInternalPower: () => internal });
   return {
     service,
@@ -71,11 +93,68 @@ function createEnergyHarness(Service, now, initialStore = {}) {
       price = value;
     },
     costCalls: () => costCalls,
+    thresholdEvents,
+    argumentReads: () => argumentReads,
+    setThresholds(...thresholds) {
+      thresholdArgs = thresholds.map((threshold) => ({ threshold }));
+      thresholdCard.emit('update');
+    },
   };
 }
 
 for (const driver of drivers) {
   const { EnergyTrackingService } = require(path.join(base, driver, 'services/energy-tracking-service'));
+
+  test(`${driver}: each Flow threshold has its own crossing, rearm and cooldown`, async () => {
+    const originalNow = Date.now;
+    let now = Date.UTC(2026, 10, 19, 12);
+    Date.now = () => now;
+    const h = createEnergyHarness(EnergyTrackingService, () => now);
+    try {
+      h.setThresholds(1000, 3500, '3500');
+      await h.service.initialize();
+      await h.service.setConnectionState(true);
+
+      const recordPower = async (power, elapsed = 1000) => {
+        now += elapsed;
+        h.internal(power);
+        await h.service.updateIntelligentPowerMeasurement();
+      };
+
+      await recordPower(900);
+      await recordPower(1500);
+      await recordPower(3600);
+      assert.deepEqual(h.thresholdEvents, [
+        { power: 1500, threshold: 1000, accepted: [true, false, false] },
+        { power: 3600, threshold: 3500, accepted: [false, true, true] },
+      ]);
+      assert.equal(h.argumentReads(), 1);
+
+      await recordPower(3400, 300000);
+      await recordPower(3600);
+      assert.equal(h.thresholdEvents.length, 2);
+      await recordPower(3200);
+      await recordPower(3600);
+      assert.equal(h.thresholdEvents.length, 3);
+      await recordPower(3200);
+      await recordPower(3600);
+      assert.equal(h.thresholdEvents.length, 3);
+
+      h.setThresholds(1000, 4000);
+      await recordPower(3750);
+      assert.equal(h.thresholdEvents.length, 3);
+      await recordPower(4100);
+      assert.deepEqual(h.thresholdEvents[3], { power: 4100, threshold: 4000, accepted: [false, true] });
+
+      h.setThresholds();
+      await recordPower(4500);
+      assert.equal(h.thresholdEvents.length, 4);
+      assert.equal(h.argumentReads(), 3);
+    } finally {
+      h.service.destroy();
+      Date.now = originalNow;
+    }
+  });
 
   test(`${driver}: always on despite old false setting; totals survive and inactive periods are not backfilled`, async () => {
     const originalNow = Date.now;

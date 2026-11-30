@@ -23,6 +23,7 @@ See the [contributing guide](../CONTRIBUTING.md) and the
 ## Architecture and design decisions
 
 - [Service architecture](architecture/SERVICE_ARCHITECTURE.md)
+- [Historical adaptive control components](architecture/ADAPTIVE_CONTROL_COMPONENTS.en.md)
 - [Architecture decision records](architecture/)
 - [Tuya dashboard design (ADR-068)](architecture/ADR-068-TUYA-DASHBOARD.md)
 - [Tuya datapoint mapping](architecture/DPS_MAPPING.md)
@@ -41,10 +42,12 @@ See the [contributing guide](../CONTRIBUTING.md) and the
 - [Device specifications, register and capability mappings](Heatpump%20specs/)
 - [Elfin EW11A gateway reference](Heatpump%20specs/modbus/Elfin%20EW11A/)
 - [Flow card implementation notes](Dev%20support/Flow%20Card%20handling/)
+- [Historical Flow card and COP implementation notes](Dev%20support/Flow%20Card%20handling/FLOW_CARD_IMPLEMENTATION_NOTES.en.md)
 - [How to check or regenerate the Adlar Flow card reference](../scripts/docs/flow-reference.js)
 
 ## Verification and development resources
 
 - [Verification and test scenarios](testing/)
+- [Position-based control test protocol for 3.5.2 (Dutch)](testing/TESTPROTOCOL_3.5.nl.md)
 - [Developer resources](Dev%20support/)
 - [Image and icon sources](Dev%20support/Image%20design/)

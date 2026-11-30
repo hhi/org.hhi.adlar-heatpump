@@ -6,7 +6,7 @@ This guide describes the built-in local diagnostic and service tools of the **Mo
 
 ## 1. Overview
 
-Both Modbus drivers (`intelligent-heatpump-modbus` for Aurora I/II, `intelligent-heatpump-aurora3` for Aurora III) include an optional local HTTP service for deep diagnostics, live monitoring, and advanced register inspection. This tool runs directly on your Homey Pro and is accessible via your local web browser. Each model has its own dashboard server on its own port.
+Each driver has its own dashboard on Homey Pro. Open it on your local network to view readings, change supported settings, or inspect Modbus registers.
 
 ### Key Highlights
 
@@ -19,32 +19,20 @@ Both Modbus drivers (`intelligent-heatpump-modbus` for Aurora I/II, `intelligent
 
 ## 2. Access and Configuration
 
+### Opening the Dashboard
+
+1. Open your Modbus heat pump in Homey and select the gear icon.
+2. Under **Live monitoring**, copy the full URL from **Live monitoring address**, including the port.
+3. Open the URL in a browser on the same local network as your Homey Pro.
+
 ### Port Configuration
 
 | Model | Default port |
-|---|---|
-| Aurora I/II | **8090** |
-| Aurora III | **8091** |
+| --- | --- |
+| Aurora I/II | `8090` |
+| Aurora III | `8091` |
 
-The dashboard server starts as soon as a device of that model is paired. You can change the port in the Homey app:
-
-1. Open the Homey app on your mobile device or desktop.
-2. Navigate to your Modbus heat pump device.
-3. Open **Device Settings** (gear icon) → **Advanced Settings**.
-4. Locate the **Local Dashboards** section and update the **Dashboard Port** if the port is already in use by another service.
-
-Do not choose the same port for both models: only the first dashboard server will start.
-
-### Opening the Dashboard
-
-Open a web browser on any computer or tablet connected to the same local network and browse to:
-
-```text
-http://<homey-ip>:8090/   (Aurora I/II)
-http://<homey-ip>:8091/   (Aurora III)
-```
-
-*(Replace `<homey-ip>` with the local IP address of your Homey Pro, for example `http://192.168.1.50:8090/`)*
+If a port is already in use, change **Live monitoring port**, save the setting, and copy the updated URL. Use separate ports for Aurora I/II and Aurora III when you use both drivers.
 
 ---
 
@@ -64,8 +52,7 @@ http://<homey-ip>:8091/   (Aurora III)
 ## 4. Safety Instructions for Expert Tools
 
 > [!WARNING]
-> **Exercise Caution When Writing Registers**
-> Manually writing Modbus registers via the `/expert` view directly alters the heat pump controller firmware state.
+> **Exercise Caution When Writing Registers** Manually writing Modbus registers via the `/expert` view directly alters the heat pump controller firmware state.
 >
 > - Only modify registers if you understand Adlar's technical documentation and register specifications.
 > - Always record the original register value before applying any changes.
@@ -74,5 +61,4 @@ http://<homey-ip>:8091/   (Aurora III)
 <!-- aparte callouts -->
 
 > [!IMPORTANT]
-> **No password on the dashboards**
-> The dashboards can be opened without signing in by any device on your local network, including the write functions. With a device of each model, two such ports are open. Use the dashboards only on a trusted network and do not expose them to the internet.
+> **No password on the dashboards** The dashboards can be opened without signing in by any device on your local network, including the write functions. With a device of each model, two such ports are open. Use the dashboards only on a trusted network and do not expose them to the internet.

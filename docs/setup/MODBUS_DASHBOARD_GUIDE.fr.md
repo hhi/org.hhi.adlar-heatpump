@@ -6,7 +6,7 @@ Ce guide décrit les outils intégrés de diagnostic et de maintenance des **pil
 
 ## 1. Vue d'ensemble
 
-Les deux pilotes Modbus (`intelligent-heatpump-modbus` pour Aurora I/II, `intelligent-heatpump-aurora3` pour Aurora III) comprennent un service HTTP local optionnel pour le diagnostic approfondi, la surveillance en temps réel et l'inspection avancée des registres. Cet outil s'exécute directement sur votre Homey Pro et est accessible depuis votre navigateur web local. Chaque modèle dispose de son propre serveur de tableaux de bord sur son propre port.
+Chaque pilote dispose de son propre tableau de bord sur Homey Pro. Ouvrez-le sur votre réseau local pour consulter les mesures, modifier les réglages pris en charge ou examiner les registres Modbus.
 
 ### Points forts
 
@@ -19,32 +19,20 @@ Les deux pilotes Modbus (`intelligent-heatpump-modbus` pour Aurora I/II, `intell
 
 ## 2. Accès et Configuration
 
+### Ouvrir le tableau de bord
+
+1. Ouvrez votre pompe à chaleur Modbus dans Homey et cliquez sur la roue dentée.
+2. Dans **Surveillance en direct**, copiez l’URL complète du champ **Adresse de la surveillance en direct**, port inclus.
+3. Ouvrez l’URL dans un navigateur sur le même réseau local que votre Homey Pro.
+
 ### Configuration du port
 
 | Modèle | Port par défaut |
-|---|---|
-| Aurora I/II | **8090** |
-| Aurora III | **8091** |
+| --- | --- |
+| Aurora I/II | `8090` |
+| Aurora III | `8091` |
 
-Le serveur de tableaux de bord démarre dès qu'un appareil de ce modèle est associé. Vous pouvez modifier le port dans l'application Homey :
-
-1. Ouvrez l'application Homey sur votre smartphone ou ordinateur.
-2. Accédez à votre pompe à chaleur Modbus.
-3. Ouvrez **Paramètres** (icône d'engrenage) → **Paramètres avancés**.
-4. Localisez la section **Tableaux de bord locaux** et modifiez le **Port du tableau de bord** si le port est déjà utilisé.
-
-Ne choisissez pas le même port pour les deux modèles : seul le premier serveur de tableaux de bord démarrerait.
-
-### Ouvrir le tableau de bord
-
-Ouvrez un navigateur web sur un appareil connecté au même réseau local et accédez à :
-
-```text
-http://<homey-ip>:8090/   (Aurora I/II)
-http://<homey-ip>:8091/   (Aurora III)
-```
-
-*(Remplacez `<homey-ip>` par l'adresse IP locale de votre Homey Pro, par exemple `http://192.168.1.50:8090/`)*
+Si un port est déjà utilisé, modifiez le **Port de la surveillance en direct**, enregistrez le réglage et copiez la nouvelle URL. Utilisez deux ports distincts si vous utilisez les deux pilotes.
 
 ---
 
@@ -64,8 +52,7 @@ http://<homey-ip>:8091/   (Aurora III)
 ## 4. Consignes de Sécurité pour les Outils Experts
 
 > [!WARNING]
-> **Prudence lors de l'écriture dans les registres**
-> La modification manuelle des registres Modbus via la vue `/expert` affecte directement le contrôleur de la pompe à chaleur.
+> **Prudence lors de l'écriture dans les registres** La modification manuelle des registres Modbus via la vue `/expert` affecte directement le contrôleur de la pompe à chaleur.
 >
 > - Ne modifiez des registres que si vous connaissez les spécifications techniques du fabricant Adlar.
 > - Notez systématiquement la valeur d'origine avant toute modification.
@@ -74,5 +61,4 @@ http://<homey-ip>:8091/   (Aurora III)
 <!-- aparte callouts -->
 
 > [!IMPORTANT]
-> **Pas de mot de passe sur les tableaux de bord**
-> Les tableaux de bord sont accessibles sans connexion depuis tout appareil de votre réseau local, y compris les fonctions d'écriture. Avec un appareil de chaque modèle, deux ports de ce type sont ouverts. Utilisez les tableaux de bord uniquement sur un réseau de confiance et ne les exposez pas à Internet.
+> **Pas de mot de passe sur les tableaux de bord** Les tableaux de bord sont accessibles sans connexion depuis tout appareil de votre réseau local, y compris les fonctions d'écriture. Avec un appareil de chaque modèle, deux ports de ce type sont ouverts. Utilisez les tableaux de bord uniquement sur un réseau de confiance et ne les exposez pas à Internet.

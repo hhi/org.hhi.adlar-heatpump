@@ -4,8 +4,7 @@
 
 ## Beginnen Sie mit Ihrem Treiber
 
-Diese App unterstützt drei Treiber. Wählen Sie die Anleitung für Ihr Modell
-und Ihren Anschluss. Tuya und Modbus benötigen unterschiedliche Kopplungsdaten.
+Diese App unterstützt drei Treiber. Wählen Sie die Anleitung für Ihr Modell und Ihren Anschluss. Tuya und Modbus benötigen unterschiedliche Kopplungsdaten.
 
 | Treiber | Installation | Standardport des Dashboards |
 | --- | --- | --- |
@@ -28,11 +27,10 @@ und Ihren Anschluss. Tuya und Modbus benötigen unterschiedliche Kopplungsdaten.
 | --- | --- |
 | Geräteeinstellungen | [Screenshots je Treiber](setup/guide/SETTINGS_CATALOG.de.md) · [Konfigurationshandbuch](setup/advanced-settings/CONFIGURATION_GUIDE.de.md) |
 | Lokales Dashboard | [Dashboard-Katalog je Treiber](setup/guide/DASHBOARD_CATALOG.nl.md) (Niederländisch) · [Modbus-Dashboard-Leitfaden](setup/MODBUS_DASHBOARD_GUIDE.de.md) |
-| Homey Flow-Karten | [Kartenkatalog je Treiber](setup/guide/FLOW_CARDS_CATALOG.nl.md) (Niederländisch) · [Nachschlagewerk für Adlar-Karten](setup/guide/FLOW_CARDS_REFERENCE.de.md) · [Flow-Anleitung](setup/guide/FLOW_CARDS_GUIDE.de.md) · [erweiterte Flow-Karten](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.de.md) |
+| Homey Flow-Karten | [Kartenkatalog je Treiber](setup/guide/FLOW_CARDS_CATALOG.de.md) · [Nachschlagewerk für Adlar-Karten](setup/guide/FLOW_CARDS_REFERENCE.de.md) · [Flow-Anleitung](setup/guide/FLOW_CARDS_GUIDE.de.md) · [erweiterte Flow-Karten](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.de.md) |
 | Externe Datenquellen verbinden | [Einrichtung und Flow-Beispiele für Tuya und Aurora I/II Modbus](setup/guide/EXTERNAL_SOURCES_SETUP.nl.md) (Niederländisch) |
-| Heizkurven und adaptive Regelung | [Erweiterte Funktionen](setup/advanced-control/Advanced_Features_Intro.de.md), [Regelungsübersicht](ADAPTIVE_CONTROL_OVERVIEW.de.md), [praktische Anleitung](setup/guide/ADAPTIVE_CONTROL_GUIDE.de.md) |
+| Heizkurven und adaptive Regelung | [Regelmodus und Heizkurve einstellen](setup/guide/CONTROL_SETTINGS_GUIDE.de.md) · [Erweiterte Funktionen](setup/advanced-control/Advanced_Features_Intro.de.md), [Regelungsübersicht](ADAPTIVE_CONTROL_OVERVIEW.de.md), [praktische Anleitung](setup/guide/ADAPTIVE_CONTROL_GUIDE.de.md) |
 | COP, SCOP und Gebäudeeinblicke | [COP einrichten](setup/COP%20flow-card-setup.de.md), [Berechnungsmethoden](COP%20calculation/), [Gebäudemodell](BUILDINGMODEL_INSIGHTS_OVERVIEW.de.md), [Gebäudeeinblicke nutzen](setup/guide/BUILDING_INSIGHTS_GUIDE.de.md) |
 | Probleme oder Umstieg | [Tuya-Fehlerbehebung](setup/USER_QUICK_FIX.de.md), [Modbus-Diagnose](setup/MODBUS_DASHBOARD_GUIDE.de.md), [Aurora-III-Migration](setup/MIGRATION_AURORA3.de.md) |
 
-Der Katalog zeigt, welche Karten Homey für Ihren Treiber anbietet. Im
-Nachschlagewerk finden Sie Argumente und Tags der von der App bereitgestellten Karten.
+Der Katalog zeigt, welche Karten Homey für Ihren Treiber anbietet. Im Nachschlagewerk finden Sie Argumente und Tags der von der App bereitgestellten Karten.

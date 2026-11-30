@@ -117,6 +117,9 @@ Le COP mesure l'efficacité de votre pompe à chaleur : combien de chaleur (kW) 
 - **Recommandation** : Toujours garder activé
 
 ### Méthode de Calcul COP
+
+**Aurora I/II via Tuya.** Ce pilote permet de choisir la méthode de calcul du COP. Avec Aurora I/II via Modbus et Aurora III via Modbus, vous pouvez activer ou désactiver le calcul du COP.
+
 L'application prend en charge 6 méthodes de calcul différentes avec une précision variable :
 
 | Méthode | Précision | Capteurs Requis | Quand Utiliser |

@@ -29,7 +29,6 @@ User documentation for the Adlar Castra Heatpump app. Start with the guide for y
 | Building insights | [NL](guide/BUILDING_INSIGHTS_GUIDE.nl.md) | [EN](guide/BUILDING_INSIGHTS_GUIDE.en.md) | [DE](guide/BUILDING_INSIGHTS_GUIDE.de.md) | [FR](guide/BUILDING_INSIGHTS_GUIDE.fr.md) |
 | Advanced features introduction | [NL](advanced-control/Advanced_Features_Intro.nl.md) | [EN](advanced-control/Advanced_Features_Intro.en.md) | [DE](advanced-control/Advanced_Features_Intro.de.md) | [FR](advanced-control/Advanced_Features_Intro.fr.md) |
 | Advanced flow cards | [NL](advanced-control/ADVANCED_FLOWCARDS_GUIDE.nl.md) | [EN](advanced-control/ADVANCED_FLOWCARDS_GUIDE.en.md) | [DE](advanced-control/ADVANCED_FLOWCARDS_GUIDE.de.md) | [FR](advanced-control/ADVANCED_FLOWCARDS_GUIDE.fr.md) |
-| Adaptive control components | [NL](advanced-control/ADAPTIVE_CONTROL_COMPONENTS.nl.md) | [EN](advanced-control/ADAPTIVE_CONTROL_COMPONENTS.en.md) | [DE](advanced-control/ADAPTIVE_CONTROL_COMPONENTS.de.md) | [FR](advanced-control/ADAPTIVE_CONTROL_COMPONENTS.fr.md) |
 
 ## Folders
 

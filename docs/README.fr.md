@@ -4,9 +4,7 @@
 
 ## Commencez par votre pilote
 
-Cette application prend en charge trois pilotes. Choisissez les instructions
-adaptées à votre modèle et à votre connexion. Tuya et Modbus nécessitent des
-informations d'appairage différentes.
+Cette application prend en charge trois pilotes. Choisissez les instructions adaptées à votre modèle et à votre connexion. Tuya et Modbus nécessitent des informations d'appairage différentes.
 
 | Pilote | Installation | Port par défaut du tableau de bord |
 | --- | --- | --- |
@@ -29,11 +27,10 @@ informations d'appairage différentes.
 | --- | --- |
 | Réglages de l’appareil | [Captures des réglages par pilote](setup/guide/SETTINGS_CATALOG.fr.md) · [Guide de configuration](setup/advanced-settings/CONFIGURATION_GUIDE.fr.md) |
 | Tableau de bord local | [Catalogue des tableaux de bord par pilote](setup/guide/DASHBOARD_CATALOG.nl.md) (néerlandais) · [Guide des tableaux de bord Modbus](setup/MODBUS_DASHBOARD_GUIDE.fr.md) |
-| Cartes Flow Homey | [Catalogue des cartes par pilote](setup/guide/FLOW_CARDS_CATALOG.nl.md) (néerlandais) · [Référence des cartes Adlar](setup/guide/FLOW_CARDS_REFERENCE.fr.md) · [Guide des Flows](setup/guide/FLOW_CARDS_GUIDE.fr.md) · [cartes Flow avancées](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.fr.md) |
+| Cartes Flow Homey | [Catalogue des cartes par pilote](setup/guide/FLOW_CARDS_CATALOG.fr.md) · [Référence des cartes Adlar](setup/guide/FLOW_CARDS_REFERENCE.fr.md) · [Guide des Flows](setup/guide/FLOW_CARDS_GUIDE.fr.md) · [cartes Flow avancées](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.fr.md) |
 | Connecter des sources externes | [Configuration et exemples de Flows pour Tuya et Aurora I/II Modbus](setup/guide/EXTERNAL_SOURCES_SETUP.nl.md) (néerlandais) |
-| Courbes de chauffe et régulation adaptative | [Fonctions avancées](setup/advanced-control/Advanced_Features_Intro.fr.md), [présentation de la régulation](ADAPTIVE_CONTROL_OVERVIEW.fr.md), [guide pratique](setup/guide/ADAPTIVE_CONTROL_GUIDE.fr.md) |
+| Courbes de chauffe et régulation adaptative | [Choisir le mode de régulation et la courbe de chauffe](setup/guide/CONTROL_SETTINGS_GUIDE.fr.md) · [Fonctions avancées](setup/advanced-control/Advanced_Features_Intro.fr.md), [présentation de la régulation](ADAPTIVE_CONTROL_OVERVIEW.fr.md), [guide pratique](setup/guide/ADAPTIVE_CONTROL_GUIDE.fr.md) |
 | COP, SCOP et analyse du bâtiment | [Configurer le COP](setup/COP%20flow-card-setup.fr.md), [méthodes de calcul](COP%20calculation/), [modèle du bâtiment](BUILDINGMODEL_INSIGHTS_OVERVIEW.fr.md), [utiliser les analyses du bâtiment](setup/guide/BUILDING_INSIGHTS_GUIDE.fr.md) |
 | Problèmes ou migration | [Dépannage Tuya](setup/USER_QUICK_FIX.fr.md), [Diagnostic Modbus](setup/MODBUS_DASHBOARD_GUIDE.fr.md), [migration Aurora III](setup/MIGRATION_AURORA3.fr.md) |
 
-Le catalogue montre les cartes qui s’affichent dans Homey pour votre pilote.
-La référence détaille les arguments et les tags des cartes fournies par l’application.
+Le catalogue montre les cartes qui s’affichent dans Homey pour votre pilote. La référence détaille les arguments et les tags des cartes fournies par l’application.

@@ -1,235 +1,52 @@
-# Guide d'implémentation des cartes Flow : cartes flow de base
+# Flows Homey pour votre pompe à chaleur
 
-> **Portée**: Ce guide documente les **cartes flow de base** pour la surveillance de l'appareil, le suivi de l'énergie et les calculateurs.
-> **Fonctionnalités avancées**: Voir [Advanced Flow Cards Guide](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.fr.md) pour le contrôle adaptatif, le modèle du bâtiment, l'optimiseur COP, l'optimiseur d'énergie, les insights bâtiment et l'intégration vent/solaire.
-> **Toutes les cartes**: Voir la
-> [référence des cartes Flow](FLOW_CARDS_REFERENCE.fr.md) pour chaque carte
-> avec ses champs, ses tokens et un exemple.
-
-Ce guide fournit des exemples pratiques, des conseils de configuration et des conseils de dépannage pour les cartes flow de base de l'application Adlar Heat Pump.
-
----
+Utilisez les Flows Homey pour recevoir une notification quand votre pompe à chaleur signale un défaut ou atteint un total de consommation que vous avez défini. Vous pouvez aussi utiliser une mesure comme condition, par exemple pour vérifier que le rendement (COP) dépasse un seuil de votre choix.
 
 ## Aperçu
 
-La version 1.0.7 introduit **5 nouvelles cartes flow** qui comblent des lacunes fonctionnelles critiques identifiées lors de l'audit complet des cartes flow :
+- **Quand** détermine le déclenchement du Flow, par exemple quand la pompe à chaleur signale un défaut ou que la puissance dépasse le seuil choisi.
+- **Et** détermine si le Flow se poursuit. Vous pouvez vérifier le COP moyen journalier ou mensuel, ou l’écart de température entre le départ et le retour.
+- **Alors** choisit l’action. Demandez par exemple à Homey d’envoyer une notification. L’application propose aussi des cartes pour calculer des valeurs à partir d’un horaire ou d’une courbe.
 
-| Carte Flow | Type | Catégorie | Priorité |
-|-----------|------|-----------|----------|
-| `fault_detected` | Déclencheur | Sécurité appareil | 🔴 Critique |
-| `power_threshold_exceeded` | Déclencheur | Gestion énergie | 🔴 Critique |
-| `total_consumption_milestone` | Déclencheur | Suivi objectifs | 🔴 Critique |
-| `cop_efficiency_check` | Condition | Performance | 🔴 Critique |
-| `daily_cop_above_threshold` | Condition | Performance | 🔴 Critique |
-| `monthly_cop_above_threshold` | Condition | Performance | 🔴 Critique |
+Pour commencer, essayez **Quand → Défaut détecté** sur la pompe à chaleur et **Alors → Envoyer une notification** dans Homey. Ajoutez le code de défaut à la notification pour savoir ce que la pompe à chaleur a signalé.
 
-De plus, **1 carte flow existante** a été vérifiée comme prête pour la production :
-- `temperature_differential` (Condition) - Santé système ✅
-
----
+Le [catalogue des cartes Flow](FLOW_CARDS_CATALOG.fr.md) indique les cartes disponibles pour votre pilote. La [référence](FLOW_CARDS_REFERENCE.fr.md) décrit les champs et les tags de chaque carte. Pour la régulation adaptative, les prix de l’énergie et les données météo, consultez le [guide des cartes Flow avancées](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.fr.md).
 
 ## Déclencheurs
 
-### 1. 🚨 Défaut détecté
+### 1. Défaut détecté
 
-**ID** : `fault_detected`
-**Catégorie** : Sécurité appareil
-**Quand ça se déclenche** : Quand la pompe à chaleur signale un défaut système (DPS 15 > 0)
+Utilisez cette carte **Quand** pour recevoir une notification pour un défaut précis. Relevez le code sur l’écran de la pompe à chaleur ou dans ses informations de défaut.
 
-#### Configuration
+| Pilote | Code à saisir |
+| --- | --- |
+| Aurora I/II via Tuya | Un nombre entre 1 et 100. |
+| Aurora I/II via Modbus | Le code sous forme de texte, par exemple `F1.1`. |
+| Aurora III via Modbus | Le code sous forme de texte, par exemple `E03`. |
 
-```yaml
-QUAND : Code défaut [fault_code] détecté
-```
-
-**Paramètres** :
-- `fault_code` (plage 1-100) : Code défaut spécifique à surveiller
-  - Laisser vide pour déclencher sur N'IMPORTE QUEL défaut
-  - Spécifier le code (ex : 3) pour déclencher uniquement sur ce défaut
-
-**Tokens disponibles** :
-- `fault_code` (number) : Le numéro du code défaut
-- `fault_description` (string) : Description lisible dans votre langue
-
-#### Codes défaut supportés
-
-| Code | Français | English |
-|------|----------|---------|
-| 0 | Pas de défaut | No fault |
-| 1 | Protection haute pression | High pressure protection |
-| 2 | Protection basse pression | Low pressure protection |
-| 3 | Surchauffe compresseur | Compressor overheating |
-| 4 | Température de refoulement trop élevée | Discharge temperature too high |
-| 5 | Défaut capteur débit d'eau | Water flow sensor fault |
-| 6 | Défaut capteur température entrée | Inlet temperature sensor fault |
-| 7 | Défaut capteur température sortie | Outlet temperature sensor fault |
-| 8 | Défaut capteur température ambiante | Ambient temperature sensor fault |
-| 9 | Défaut capteur température serpentin | Coil temperature sensor fault |
-| 10 | Protection faible débit d'eau | Low water flow protection |
-| 11 | Protection antigel active | Antifreeze protection active |
-| 12 | Perte de phase ou phase inversée | Phase loss or reverse phase |
-| 13 | Erreur de communication | Communication error |
-| 14 | Défaut vanne EEV | EEV valve fault |
-| 15 | Pression système anormale | System pressure abnormal |
-
-#### Exemples de Flows
-
-**Notification défaut critique** :
-```
-QUAND : Défaut détecté
-  ET fault_code est 1, 2, 3 ou 4
-ALORS : Envoyer notification "Défaut critique pompe à chaleur : {{fault_description}}"
-  ET Éteindre l'appareil
-  ET Envoyer email à la maintenance
-```
-
-**Auto-récupération défaut capteur** :
-```
-QUAND : Défaut détecté
-  ET fault_code est 6, 7, 8 ou 9
-ALORS : Attendre 5 minutes
-  ET Redémarrer l'appareil
-  ET Vérifier si défaut résolu
-```
-
-**Alerte antigel** :
-```
-QUAND : Défaut détecté
-  ET fault_code est 11
-ALORS : Envoyer notification "Protection antigel activée"
-  ET Augmenter la température cible de 2°C
-```
-
-#### Détails techniques
-
-- **Détection** : Surveille DPS 15 (capability `adlar_fault`)
-- **Logique de déclenchement** : Ne déclenche que sur les **nouveaux** défauts (détection de changement)
-- **Déduplication** : Le même code défaut ne redéclenchera pas jusqu'à résolution (code revient à 0)
-- **Support linguistique** : Descriptions des défauts automatiquement localisées (EN/NL/FR)
-- **Performance** : Aucun overhead quand pas de défaut présent
-
-#### Dépannage
-
-**Problème** : Le déclencheur de défaut se répète pour le même défaut
-**Solution** : Cela ne devrait pas arriver avec la détection de changement. Vérifier les logs de l'appareil pour des oscillations du code défaut.
-
-**Problème** : La description du défaut affiche "Unknown fault (code: X)"
-**Solution** : Le code défaut n'est pas dans la table de mapping standard. Signalez le code au développeur pour ajout.
+1. Dans **Quand**, sélectionnez la pompe à chaleur et **Défaut détecté**. Saisissez le code à surveiller.
+2. Dans **Alors**, sélectionnez **Envoyer une notification**. Ajoutez les tags du code de défaut et de sa description au message.
+3. Testez l’action avec un exemple de message pour vérifier que vous le recevez.
 
 ---
 
-### 2. ⚡ Seuil de puissance dépassé
+### 2. Seuil de puissance dépassé
 
-**ID** : `power_threshold_exceeded`
-**Catégorie** : Gestion de l'énergie
-**Quand ça se déclenche** : Quand la consommation électrique dépasse le seuil configuré
+Utilisez cette carte **Quand** pour recevoir une notification lorsque la puissance mesurée de la pompe à chaleur dépasse une limite. Indiquez un seuil de 100 à 10 000 W par pas de 100 W dans la carte.
 
-#### Configuration
+Par exemple, choisissez **Quand → Consommation dépassée 3500 W** et **Alors → Envoyer une notification**. Ajoutez le tag **Consommation actuelle** au message. Si plusieurs Flows utilisent des seuils différents, chaque seuil est suivi séparément.
 
-```yaml
-QUAND : Consommation électrique dépassée [threshold] W
-```
-
-**Paramètres** :
-- `threshold` (100-10000W) : Seuil de puissance en watts
-  - Défaut : 3000W
-  - Recommandé : Régler à 120% du maximum normal
-
-**Tokens disponibles** :
-- `current_power` (number) : Consommation électrique actuelle en watts
-- `threshold_power` (number) : Le seuil configuré
-
-#### Fonctionnalités intelligentes
-
-**Protection par hystérésis** (5%) :
-- Une fois déclenché à 3000W, doit descendre sous 2850W pour se réinitialiser
-- Empêche le spam de déclenchement lors des oscillations de puissance
-- Exemple : 2990W → 3010W → TRIGGER → 2995W → (pas de nouveau déclenchement)
-
-**Limitation de débit** (5 minutes) :
-- Maximum 1 déclenchement par 5 minutes
-- Empêche l'inondation de notifications lors d'une surcharge soutenue
-- Journalise les événements limités pour diagnostic
-
-#### Exemples de Flows
-
-**Alerte haute consommation** :
-```
-QUAND : Seuil de puissance dépassé 3500W
-ALORS : Envoyer notification "Haute consommation électrique : {{current_power}}W"
-  ET Journaliser dans Google Sheets avec horodatage
-```
-
-**Protection contre surcharge** :
-```
-QUAND : Seuil de puissance dépassé 4500W
-ALORS : Diminuer la température cible de 2°C
-  ET Attendre 5 minutes
-  ET Vérifier si puissance descendue sous 4000W
-```
-
-**Optimisation des heures pleines** :
-```
-QUAND : Seuil de puissance dépassé 3000W
-  ET L'heure est entre 17:00 et 21:00 (heures de pointe)
-ALORS : Passer en mode Economy
-  ET Envoyer notification "Mode economy activé pendant les heures de pointe"
-```
+Le seuil peut déclencher de nouveau si la puissance est d’abord descendue de plus de 5 % sous le seuil et qu’au moins cinq minutes se sont écoulées depuis la dernière notification. Pour 3500 W, la puissance doit d’abord descendre sous 3325 W.
 
 ---
 
-### 3. 🎯 Jalon de consommation totale
+### 3. Jalon de consommation totale atteint
 
-**ID** : `total_consumption_milestone`
-**Catégorie** : Suivi des objectifs
-**Quand ça se déclenche** : Quand la consommation d'énergie cumulée atteint des jalons de 100 kWh
+Utilisez cette carte **Quand** pour un jalon de consommation cumulée. Le total continue d’augmenter d’un mois à l’autre. Choisissez une valeur de 100 à 50 000 kWh par pas de 100 kWh.
 
-#### Configuration
+Par exemple, choisissez **Quand → Consommation totale atteinte 300 kWh**. Dans **Et**, ajoutez une carte de logique qui vérifie que la **Valeur jalon** est exactement 300. Dans **Alors**, envoyez une notification avec le tag **Consommation totale**. La condition sélectionne le jalon voulu si plusieurs paliers sont atteints à la fois.
 
-```yaml
-QUAND : Consommation totale atteinte [milestone] kWh
-```
-
-**Paramètres** :
-- `milestone` (100-50000 kWh) : Valeur du jalon
-  - Auto-déclenchement à : 100, 200, 300, ..., 1000, 1100, etc.
-  - **Incrément** : Fixé à des paliers de 100 kWh
-
-**Tokens disponibles** :
-- `total_consumption` (number) : Consommation totale actuelle en kWh
-- `milestone_value` (number) : Le jalon atteint
-
-#### Comportement des jalons
-
-**Rattrapage initial** :
-Si vous installez l'application avec une consommation existante (ex : 523 kWh) :
-- Déclenchera pour TOUS les jalons : 100, 200, 300, 400, 500
-- C'est intentionnel pour rattraper les jalons manqués
-- Les jalons suivants déclenchent normalement (uniquement les nouveaux)
-
-**Déduplication** :
-- Chaque jalon ne déclenche qu'une seule fois (jamais)
-- Suivi dans le stockage de l'appareil : `triggered_energy_milestones`
-- Survit aux redémarrages et mises à jour de l'application
-- Peut être réinitialisé manuellement si nécessaire
-
-#### Exemples de Flows
-
-**Suivi du budget mensuel** :
-```
-QUAND : Jalon atteint 300 kWh
-ALORS : Envoyer notification "Budget mensuel atteint : {{total_consumption}} kWh"
-  ET Calculer le coût : {{total_consumption}} * €0.30
-  ET Journaliser dans Insights
-```
-
-**Suivi d'objectif saisonnier** :
-```
-QUAND : Jalon atteint 1000 kWh
-ALORS : Envoyer notification "Jalon saisonnier : {{milestone_value}} kWh"
-  ET Comparer avec les données de l'année précédente
-  ET Envoyer un rapport d'efficacité
-```
+L’application mémorise les jalons déjà signalés. Si un total existe déjà, elle peut signaler des jalons antérieurs.
 
 ---
 
@@ -237,9 +54,7 @@ ALORS : Envoyer notification "Jalon saisonnier : {{milestone_value}} kWh"
 
 ### 4. 🎯 Vérification d'efficacité COP
 
-**ID** : `cop_efficiency_check`
-**Catégorie** : Surveillance des performances
-**Quand c'est vrai** : Quand le COP actuel dépasse le seuil ET que le compresseur tourne
+**ID** : `cop_efficiency_check` **Catégorie** : Surveillance des performances **Quand c'est vrai** : Quand le COP actuel dépasse le seuil ET que le compresseur tourne
 
 #### Configuration
 
@@ -286,9 +101,7 @@ ALORS : Envoyer notification "Excellente efficacité malgré le froid !"
 
 ### 5. 📊 COP journalier au-dessus du seuil
 
-**ID** : `daily_cop_above_threshold`
-**Catégorie** : Surveillance des performances
-**Quand c'est vrai** : Quand la moyenne glissante COP sur 24h dépasse le seuil
+**ID** : `daily_cop_above_threshold` **Catégorie** : Surveillance des performances **Quand c'est vrai** : Quand la moyenne glissante COP sur 24h dépasse le seuil
 
 #### Configuration
 
@@ -317,9 +130,7 @@ SI : Le COP journalier est au-dessus/en-dessous de [threshold]
 
 ### 6. 📈 COP mensuel au-dessus du seuil
 
-**ID** : `monthly_cop_above_threshold`
-**Catégorie** : Performance long terme
-**Quand c'est vrai** : Quand la moyenne glissante COP sur 30 jours dépasse le seuil
+**ID** : `monthly_cop_above_threshold` **Catégorie** : Performance long terme **Quand c'est vrai** : Quand la moyenne glissante COP sur 30 jours dépasse le seuil
 
 #### Configuration
 
@@ -356,9 +167,7 @@ ALORS : Envoyer une alerte "Efficacité en baisse"
 
 ### 7. ✅ Différentiel de température
 
-**ID** : `temperature_differential`
-**Catégorie** : Santé système
-**Statut** : ✅ **Prêt pour production** (disponible en v2.7.x)
+**ID** : `temperature_differential` **Catégorie** : Santé système
 
 #### Configuration
 
@@ -397,9 +206,7 @@ ALORS : Envoyer une alerte "Restriction de débit possible"
 
 ### 8. 🕐 Calculer valeur depuis planning horaire
 
-**ID** : `calculate_time_based_value`
-**Catégorie** : Automatisation basée sur le temps
-**Objectif** : Évaluer l'heure actuelle par rapport aux plannings quotidiens pour calculer les valeurs de sortie
+**ID** : `calculate_time_based_value` **Catégorie** : Automatisation basée sur le temps **Objectif** : Évaluer l'heure actuelle par rapport aux plannings quotidiens pour calculer les valeurs de sortie
 
 #### Aperçu
 
@@ -451,9 +258,7 @@ ALORS : Calculer valeur depuis planning horaire
 
 ### 9. 🌡️ Obtenir le mode saisonnier
 
-**ID** : `get_seasonal_mode`
-**Catégorie** : Automatisation saisonnière
-**Objectif** : Détecter automatiquement la saison de chauffage/refroidissement basée sur la date actuelle
+**ID** : `get_seasonal_mode` **Catégorie** : Automatisation saisonnière **Objectif** : Détecter automatiquement la saison de chauffage/refroidissement basée sur la date actuelle
 
 #### Aperçu
 
@@ -512,9 +317,7 @@ ALORS : Obtenir le mode saisonnier
 
 ### 10. 📊 Calculer valeur depuis courbe
 
-**ID** : `calculate_curve_value`
-**Catégorie** : Optimisation dynamique
-**Objectif** : Calculer des valeurs de sortie basées sur des conditions d'entrée utilisant des courbes configurables
+**ID** : `calculate_curve_value` **Catégorie** : Optimisation dynamique **Objectif** : Calculer des valeurs de sortie basées sur des conditions d'entrée utilisant des courbes configurables
 
 #### Aperçu
 
@@ -625,8 +428,7 @@ Les cartes ci-dessous sont **réservées à Aurora III**.
 
 ### 11. 🔥 Commuter l'Appoint Électrique Forcé (Aurora III)
 
-**ID** : `set_backup_heater`
-**Type** : Action
+**ID** : `set_backup_heater` **Type** : Action
 
 ```yaml
 THEN: Commuter l'appoint électrique forcé sur [marche/arrêt]
@@ -638,8 +440,7 @@ THEN: Commuter l'appoint électrique forcé sur [marche/arrêt]
 
 ### 12. 🚿 Commuter la Fonction Eau Chaude (Aurora III)
 
-**ID** : `set_dhw_function`
-**Type** : Action
+**ID** : `set_dhw_function` **Type** : Action
 
 ```yaml
 THEN: Commuter la fonction eau chaude sur [marche/arrêt]
@@ -651,8 +452,7 @@ THEN: Commuter la fonction eau chaude sur [marche/arrêt]
 
 ### 13. 🤫 Régler le Mode Silencieux (Aurora III)
 
-**ID** : `set_silent_mode`
-**Type** : Action
+**ID** : `set_silent_mode` **Type** : Action
 
 ```yaml
 THEN: Régler le mode silencieux sur [Arrêt/Niveau 1/Niveau 2]
@@ -664,8 +464,7 @@ THEN: Régler le mode silencieux sur [Arrêt/Niveau 1/Niveau 2]
 
 ### 14. 🚿 L'Eau Chaude Est en Chauffe (Aurora III)
 
-**ID** : `dhw_heating_active`
-**Type** : Condition
+**ID** : `dhw_heating_active` **Type** : Condition
 
 ```yaml
 IF: L'eau chaude (n')est (pas) en chauffe
@@ -673,8 +472,7 @@ IF: L'eau chaude (n')est (pas) en chauffe
 
 ### 15. 🤫 Le Mode Silencieux Est (Aurora III)
 
-**ID** : `silent_mode_is`
-**Type** : Condition
+**ID** : `silent_mode_is` **Type** : Condition
 
 ```yaml
 IF: Le mode silencieux (n')est (pas) [Arrêt/Niveau 1/Niveau 2]
@@ -693,26 +491,12 @@ THEN: Régler le mode silencieux sur Arrêt
 
 ---
 
-## Configuration des paramètres
-
-### Paramètre de seuil de puissance
-
-Pour configurer un seuil de puissance personnalisé :
-1. Aller dans Paramètres de l'appareil → Avancé
-2. Trouver le paramètre "Seuil de puissance (W)"
-3. Définir le seuil souhaité (100-10000W)
-4. Défaut : 3000W
-
-**Note** : Si le paramètre n'existe pas, le déclencheur utilise la valeur par défaut codée en dur (3000W).
-
----
-
 ## Guide de dépannage
 
 ### Problèmes généraux
 
 **Les cartes flow ne sont pas visibles dans l'application Homey** :
-1. Vérifier que la version de l'application est 1.0.7 ou supérieure
+1. Vérifiez dans le [catalogue des cartes Flow](FLOW_CARDS_CATALOG.fr.md) si la carte est disponible pour votre pilote.
 2. Redémarrer l'application Homey
 3. Vérifier les paramètres des cartes flow : Paramètres de l'appareil → Contrôle des cartes flow
 4. S'assurer que la capability concernée a des données (pas null)
@@ -729,22 +513,9 @@ Pour configurer un seuil de puissance personnalisé :
 3. Vérifier les exigences spécifiques de la condition (ex : compresseur en marche pour COP)
 4. Activer le mode debug et vérifier les logs
 
-### Commandes de diagnostic
+### Vérifier les mesures et les notifications
 
-**Vérifier les valeurs des capabilities** :
-```javascript
-// In Homey Developer Tools → Device Capabilities
-adlar_cop // Devrait afficher le COP actuel
-adlar_fault // Devrait afficher 0 (pas de défaut) ou un code défaut
-measure_power // Devrait afficher la puissance actuelle en watts
-meter_power.electric_total // Devrait afficher le cumul kWh
-```
-
-**Vérifier les jalons déclenchés** :
-```javascript
-// In Homey Developer Tools → Device Storage
-triggered_energy_milestones // Tableau des jalons déclenchés
-```
+Ouvrez la pompe à chaleur dans Homey et vérifiez que la mesure utilisée par le Flow se met à jour. L’onglet **Live** du tableau de bord local indique par exemple la puissance et les valeurs de COP disponibles. Testez l’action de notification seule pour vérifier que Homey peut envoyer le message.
 
 ---
 
@@ -790,7 +561,6 @@ ALORS : Journaliser dans Insights avec toutes les données pertinentes
 - Ajouter des conditions basées sur le temps (pas entre 22:00-08:00)
 - Combiner plusieurs vérifications avant de notifier
 
-**Prioriser les alertes** :
-- Critique : Défauts, surcharge de puissance → Notification immédiate
-- Avertissement : COP bas, consommation élevée → Résumé quotidien
-- Info : Jalons, bonnes performances → Résumé hebdomadaire
+**Choisir quand recevoir une notification**
+
+Envoyez une notification immédiate pour les codes de défaut que vous souhaitez connaître dès leur apparition. Regroupez des valeurs comme la consommation quotidienne ou le COP moyen dans un récapitulatif.

@@ -254,12 +254,7 @@ correction = α × windSpeed × ΔT / 100
 * `α` = coefficient de sensibilité au vent (appris ou manuel)
 * `ΔT` = (T_indoor - T_outdoor)
 
-**Table de référence α du vent (v2.7.0) :**
-| α value | Signification | Bâtiment typique |
-|---------|---------------|------------------|
-| 0.03-0.05 | Faible sensibilité au vent | Emplacement abrité |
-| 0.05-0.08 | Moyenne | Maison standard |
-| 0.08-0.12 | Sensible au vent | Détachée, exposée |
+**Table de référence α du vent (v2.7.0) :** | α value | Signification | Bâtiment typique | |---------|---------------|------------------| | 0.03-0.05 | Faible sensibilité au vent | Emplacement abrité | | 0.05-0.08 | Moyenne | Maison standard | | 0.08-0.12 | Sensible au vent | Détachée, exposée |
 
 **Exemple de flow :**
 ```
@@ -303,63 +298,6 @@ THEN Envoyer radiation solaire à la pompe à chaleur ({{radiation}})
 ```
 
 **Cascade de priorité :** Lorsque la puissance solaire et la radiation sont reçues, la puissance solaire a la priorité (plus précise).
-
----
-
-## 📁 Emplacements du Code Source
-
-### Définitions JSON
-```
-.homeycompose/flow/
-├── triggers/   → Définitions des triggers de flux
-├── conditions/ → Définitions des conditions de flux
-└── actions/    → Définitions des actions de flux
-```
-
-### Référence d'Implémentation du Code
-
-> **Légende** : Trigger = où le flow est appelé | RunListener = où le filtrage/args sont traités
-
-#### TRIGGERS
-
-| Flow ID | Emplacement Trigger | Emplacement RunListener |
-|---------|---------------------|-------------------------|
-| `adaptive_simulation_update` | `adaptive-control-service.ts:945` | - |
-| `temperature_adjustment_recommended` | `adaptive-control-service.ts:907` | - |
-| `adaptive_status_change` | `adaptive-control-service.ts:882` | - |
-| `building_insight_detected` | `building-insights-service.ts:748` | - |
-| `price_trend_changed` | `adaptive-control-service.ts:1919` | - |
-| `price_threshold_crossed` | `adaptive-control-service.ts:1678` | - |
-| `cop_efficiency_changed` | `device.ts:2043` | `app.ts:988` |
-| `cop_outlier_detected` | `device.ts:2019` | - |
-| `cop_trend_detected` | `rolling-cop-calculator.ts:586` | - |
-| `daily_cop_efficiency_changed` | `rolling-cop-calculator.ts:618` | `app.ts:1022` |
-| `monthly_cop_efficiency_changed` | `rolling-cop-calculator.ts:636` | `app.ts:1056` |
-
-#### ACTIONS
-
-| Flow ID | Emplacement Handler |
-|---------|---------------------|
-| `receive_external_indoor_temperature` | `flow-card-manager-service.ts:988` |
-| `receive_external_energy_prices` | `flow-card-manager-service.ts:1021` |
-| `receive_external_power_data` | `flow-card-manager-service.ts:945` |
-| `receive_external_flow_data` | `flow-card-manager-service.ts:964` |
-| `receive_external_ambient_data` | `flow-card-manager-service.ts:976` |
-| `force_insight_analysis` | `flow-card-manager-service.ts:745` |
-| `receive_external_wind_data` | `flow-card-manager-service.ts:984` |
-| `receive_external_solar_power` | `flow-card-manager-service.ts:996` |
-| `receive_external_solar_radiation` | `flow-card-manager-service.ts:1008` |
-
-#### CONDITIONS
-
-| Flow ID | Emplacement Handler |
-|---------|---------------------|
-| `confidence_above` | `flow-card-manager-service.ts:814` |
-| `insight_is_active` | `flow-card-manager-service.ts:798` |
-| `price_in_cheapest_hours` | `flow-card-manager-service.ts:506` |
-| `price_vs_daily_average` | `flow-card-manager-service.ts:629` |
-| `price_trend_is` | `flow-card-manager-service.ts:563` |
-| `savings_above` (obsolète depuis 3.4.2) | `flow-card-manager-service.ts` |
 
 ---
 

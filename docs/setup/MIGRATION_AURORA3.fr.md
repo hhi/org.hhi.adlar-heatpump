@@ -42,11 +42,7 @@ Nouveau, réservé à Aurora III : régler le mode silencieux, commuter la fonct
 
 ## Étape 5 — Tableaux de bord
 
-Le tableau de bord local du pilote Aurora III fonctionne par défaut sur le port **8091** (l'ancienne application utilisait 8090) :
-
-```text
-http://<homey-ip>:8091/
-```
+Ouvrez le nouvel appareil Aurora III dans Homey et cliquez sur la roue dentée. Copiez l’URL complète du champ **Adresse de la surveillance en direct** et ouvrez-la dans un navigateur sur le même réseau local. Le nouveau pilote utilise par défaut le port **8091** et l’ancienne application utilisait le port **8090**. Si le port a été modifié, l’URL reprend sa nouvelle valeur. Pour le changer, utilisez **Port de la surveillance en direct**.
 
 Voir le [guide des tableaux de bord](MODBUS_DASHBOARD_GUIDE.fr.md).
 

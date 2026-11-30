@@ -12,6 +12,7 @@ Kies een taal voor het gebruikersoverzicht.
 | **Gebouwmodel & Insights Overzicht** | [NL](BUILDINGMODEL_INSIGHTS_OVERVIEW.nl.md) | [EN](BUILDINGMODEL_INSIGHTS_OVERVIEW.en.md) | [DE](BUILDINGMODEL_INSIGHTS_OVERVIEW.de.md) | [FR](BUILDINGMODEL_INSIGHTS_OVERVIEW.fr.md) |
 | Flow Cards Implementatiegids | [NL](setup/guide/FLOW_CARDS_GUIDE.nl.md) | [EN](setup/guide/FLOW_CARDS_GUIDE.en.md) | [DE](setup/guide/FLOW_CARDS_GUIDE.de.md) | [FR](setup/guide/FLOW_CARDS_GUIDE.fr.md) |
 | Naslag Flow-kaarten | [NL](setup/guide/FLOW_CARDS_REFERENCE.nl.md) | [EN](setup/guide/FLOW_CARDS_REFERENCE.en.md) | [DE](setup/guide/FLOW_CARDS_REFERENCE.de.md) | [FR](setup/guide/FLOW_CARDS_REFERENCE.fr.md) |
+| Flow-kaartcatalogus | [NL](setup/guide/FLOW_CARDS_CATALOG.nl.md) | [EN](setup/guide/FLOW_CARDS_CATALOG.en.md) | [DE](setup/guide/FLOW_CARDS_CATALOG.de.md) | [FR](setup/guide/FLOW_CARDS_CATALOG.fr.md) |
 | Adaptieve Regeling Gids | [NL](setup/guide/ADAPTIVE_CONTROL_GUIDE.nl.md) | [EN](setup/guide/ADAPTIVE_CONTROL_GUIDE.en.md) | [DE](setup/guide/ADAPTIVE_CONTROL_GUIDE.de.md) | [FR](setup/guide/ADAPTIVE_CONTROL_GUIDE.fr.md) |
 | Building Insights Gids | [NL](setup/guide/BUILDING_INSIGHTS_GUIDE.nl.md) | [EN](setup/guide/BUILDING_INSIGHTS_GUIDE.en.md) | [DE](setup/guide/BUILDING_INSIGHTS_GUIDE.de.md) | [FR](setup/guide/BUILDING_INSIGHTS_GUIDE.fr.md) |
 | COP Flow Card Setup | [NL](setup/COP%20flow-card-setup.nl.md) | [EN](setup/COP%20flow-card-setup.en.md) | [DE](setup/COP%20flow-card-setup.de.md) | [FR](setup/COP%20flow-card-setup.fr.md) |

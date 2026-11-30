@@ -49,7 +49,9 @@ listed under [Differences per driver](#differences-per-driver).
 | You want to | What you do |
 | --- | --- |
 | First see what the app would do | No flow that carries out the advice. Leave the heating curve selection of the heat pump as it is |
-| Let the app control | A flow with the trigger **Adaptive control recommends temperature adjustment** that sets the target temperature of the heat pump to `recommended_temperature`. Set the heating curve selection of the heat pump to **OFF** |
+| Let the app control | A flow with the trigger **Adaptive control recommends temperature adjustment** that sets the target temperature of the heat pump to `recommended_temperature`. |
+
+For **Aurora I/II via Tuya** or **Aurora I/II via Modbus**, set the heat pump’s heating curve selection to **OFF** when a Flow applies the recommendation. For **Aurora III via Modbus**, use **Basis of the recommendation** to choose the app curve or the heat pump’s climate curve. Check which setpoint the heat pump follows first.
 
 In both cases, watch for a day first. Compare the advice with what the heat pump
 does on its own now.
@@ -214,6 +216,8 @@ continues with the same curve.
 On the Aurora III, **Heat pump curve** means the climate curve of the heat pump.
 Only choose it if you set that curve yourself. Tuya does not have this choice.
 
+For the **NORDIS Ultima Eco**, §10.5.13 describes the weather-compensated water temperature curve on the controller, with separate heating curves by zone. [NORDIS installation manual](../../Heatpump%20specs/modbus/Adlar%20III/NORDIS-Ultima-Eco-Installation-Manual-EN.pdf#page=59)
+
 ### Adjusting the heating curve
 
 | What you notice | Change |
@@ -372,8 +376,7 @@ Exception: **Heat pump curve** uses the outdoor sensor of the heat pump.
 ## Questions
 
 **The advice changes, but the heat pump does not.**
-There is no flow that carries out the advice, or the heating curve selection of
-the heat pump is not set to OFF.
+Check that a Flow applies the recommendation. For Tuya and Aurora I/II via Modbus, also check that the heating curve selection is **OFF**.
 
 **The setpoint jumps back after a while.**
 The heating curve selection (Tuya: heating curve) is not set to OFF. The heat

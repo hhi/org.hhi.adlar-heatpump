@@ -117,6 +117,9 @@ COP measures the efficiency of your heat pump: how much heat (kW) you get per co
 - **Recommendation**: Always keep enabled
 
 ### COP Calculation Method
+
+**Aurora I/II via Tuya.** This driver offers a choice of COP calculation method. With Aurora I/II via Modbus and Aurora III via Modbus, you can turn COP calculation on or off.
+
 The app supports 6 different calculation methods with varying accuracy:
 
 | Method | Accuracy | Required Sensors | When to Use |

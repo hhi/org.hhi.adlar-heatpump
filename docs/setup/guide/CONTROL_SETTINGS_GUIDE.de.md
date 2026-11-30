@@ -51,7 +51,9 @@ Treiber](#unterschiede-je-treiber).
 | Sie möchten | Was Sie tun |
 | --- | --- |
 | Erst sehen, was die App tun würde | Kein ausführender Flow. Lassen Sie die Heizkurvenwahl der Wärmepumpe, wie sie ist |
-| Die App regeln lassen | Ein Flow mit dem Auslöser **Adaptive Regelung empfiehlt Temperaturanpassung**, der die Zieltemperatur der Wärmepumpe auf `recommended_temperature` setzt. Stellen Sie die Heizkurvenwahl der Wärmepumpe auf **OFF** |
+| Die App regeln lassen | Ein Flow mit dem Auslöser **Adaptive Regelung empfiehlt Temperaturanpassung**, der die Zieltemperatur der Wärmepumpe auf `recommended_temperature` setzt. |
+
+Stellen Sie bei **Aurora I/II über Tuya** oder **Aurora I/II über Modbus** die Heizkurvenwahl auf **OFF**, wenn ein Flow die Empfehlung anwendet. Wählen Sie bei **Aurora III über Modbus** die Grundlage der Empfehlung, also die App-Heizkurve oder die Klimakurve der Wärmepumpe. Prüfen Sie zuerst, welchem Sollwert die Wärmepumpe folgt.
 
 Beobachten Sie in beiden Fällen zuerst einen Tag lang. Vergleichen Sie die
 Empfehlung mit dem, was die Wärmepumpe jetzt selbst tut.
@@ -222,6 +224,8 @@ Bei der Aurora III bedeutet **Heizkurve der Wärmepumpe** die Klimakurve der
 Wärmepumpe. Wählen Sie das nur, wenn Sie diese Kurve selbst eingestellt haben.
 Tuya hat diese Wahl nicht.
 
+Für die **NORDIS Ultima Eco** beschreibt §10.5.13 die witterungsabhängige Wassertemperaturkurve am Regler. Die Heizung hat je Zone eine eigene Kurve. [NORDIS-Installationsanleitung auf Englisch](../../Heatpump%20specs/modbus/Adlar%20III/NORDIS-Ultima-Eco-Installation-Manual-EN.pdf#page=59)
+
 ### Heizkurve nachstellen
 
 | Was Sie bemerken | Änderung |
@@ -389,8 +393,7 @@ Wärmepumpe.
 ## Fragen
 
 **Die Empfehlung ändert sich, die Wärmepumpe aber nicht.**
-Es gibt keinen Flow, der die Empfehlung ausführt, oder die Heizkurvenwahl der
-Wärmepumpe steht nicht auf OFF.
+Prüfen Sie, ob ein Flow die Empfehlung anwendet. Prüfen Sie bei Tuya und Aurora I/II über Modbus auch, ob die Heizkurvenwahl auf **OFF** steht.
 
 **Der Sollwert springt nach einer Weile zurück.**
 Die Heizkurvenwahl (Tuya: Heizkurve) steht nicht auf OFF. Die Wärmepumpe setzt

@@ -42,11 +42,7 @@ Nieuwe, alleen voor Aurora III: stille modus instellen, tapwaterfunctie schakele
 
 ## Stap 5 — Dashboards
 
-Het lokale dashboard van de Aurora III-driver draait standaard op poort **8091** (de oude app gebruikte 8090):
-
-```text
-http://<homey-ip>:8091/
-```
+Open het nieuwe Aurora III-apparaat in Homey en klik op het tandwiel. Kopieer de volledige URL uit **Adres live monitoring** en open die in een browser op hetzelfde lokale netwerk. De nieuwe driver gebruikt standaard poort **8091**, waar de oude app **8090** gebruikte. Een aangepaste poort staat ook in de URL. Wijzig de poort zo nodig via **Poort live monitoring**.
 
 Zie de [dashboardgids](MODBUS_DASHBOARD_GUIDE.nl.md).
 
