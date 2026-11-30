@@ -1,5 +1,7 @@
 # Flowkaarten voor Aurora I/II Modbus
 
+**Nederlands** · [English](aurora-i-ii.en.md) · [Deutsch](aurora-i-ii.de.md) · [Français](aurora-i-ii.fr.md)
+
 [Alle drivers](../FLOW_CARDS_CATALOG.nl.md) · [Adlar-naslag](../FLOW_CARDS_REFERENCE.nl.md)
 
 [Als](#als) · [En](#en) · [Dan](#dan)

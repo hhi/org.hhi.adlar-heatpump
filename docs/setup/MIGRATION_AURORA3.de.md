@@ -42,11 +42,7 @@ Neu, nur für Aurora III: Leisemodus einstellen, Warmwasserfunktion schalten, er
 
 ## Schritt 5 — Dashboards
 
-Das lokale Dashboard des Aurora III-Treibers läuft standardmäßig auf Port **8091** (die alte App verwendete 8090):
-
-```text
-http://<homey-ip>:8091/
-```
+Öffnen Sie das neue Aurora-III-Gerät in Homey und klicken Sie auf das Zahnrad. Kopieren Sie die vollständige URL aus **Adresse Live-Monitoring** und öffnen Sie sie in einem Browser im selben lokalen Netzwerk. Der neue Treiber verwendet standardmäßig Port **8091**, die bisherige App verwendete **8090**. Auch ein geänderter Port steht in der URL. Zum Ändern verwenden Sie **Port für Live-Monitoring**.
 
 Siehe den [Dashboard-Leitfaden](MODBUS_DASHBOARD_GUIDE.de.md).
 

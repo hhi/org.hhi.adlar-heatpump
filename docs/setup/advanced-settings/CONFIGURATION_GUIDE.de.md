@@ -117,6 +117,9 @@ COP misst die Effizienz Ihrer Wärmepumpe: wie viel Wärme (kW) Sie pro verbrauc
 - **Empfehlung**: Immer aktiviert lassen
 
 ### COP-Berechnungsmethode
+
+**Aurora I/II über Tuya.** Bei diesem Treiber können Sie die COP-Berechnungsmethode auswählen. Bei Aurora I/II über Modbus und Aurora III über Modbus können Sie die COP-Berechnung ein- oder ausschalten.
+
 Die App unterstützt 6 verschiedene Berechnungsmethoden mit unterschiedlicher Genauigkeit:
 
 | Methode | Genauigkeit | Erforderliche Sensoren | Wann verwenden |

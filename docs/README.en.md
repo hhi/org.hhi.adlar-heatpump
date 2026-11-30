@@ -4,8 +4,7 @@
 
 ## Start with your driver
 
-This app supports three drivers. Choose the instructions for your model and
-connection. Tuya and Modbus require different pairing details.
+This app supports three drivers. Choose the instructions for your model and connection. Tuya and Modbus require different pairing details.
 
 | Driver | Installation | Default dashboard port |
 | --- | --- | --- |
@@ -28,11 +27,10 @@ connection. Tuya and Modbus require different pairing details.
 | --- | --- |
 | Device settings | [Settings screenshots by driver](setup/guide/SETTINGS_CATALOG.en.md) · [Configuration guide](setup/advanced-settings/CONFIGURATION_GUIDE.en.md) |
 | Local dashboard | [Dashboard catalog by driver](setup/guide/DASHBOARD_CATALOG.nl.md) (Dutch) · [Modbus dashboard guide](setup/MODBUS_DASHBOARD_GUIDE.en.md) |
-| Homey Flow cards | [Card catalog by driver](setup/guide/FLOW_CARDS_CATALOG.nl.md) (Dutch) · [Adlar card reference](setup/guide/FLOW_CARDS_REFERENCE.en.md) · [Flow guide](setup/guide/FLOW_CARDS_GUIDE.en.md) · [advanced Flow cards](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.en.md) |
+| Homey Flow cards | [Card catalog by driver](setup/guide/FLOW_CARDS_CATALOG.en.md) · [Adlar card reference](setup/guide/FLOW_CARDS_REFERENCE.en.md) · [Flow guide](setup/guide/FLOW_CARDS_GUIDE.en.md) · [advanced Flow cards](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.en.md) |
 | Connect external sources | [Setup steps and Flow examples for Tuya and Aurora I/II Modbus](setup/guide/EXTERNAL_SOURCES_SETUP.nl.md) (Dutch) |
-| Heating curves and adaptive control | [Advanced features](setup/advanced-control/Advanced_Features_Intro.en.md), [control overview](ADAPTIVE_CONTROL_OVERVIEW.en.md), [practical guide](setup/guide/ADAPTIVE_CONTROL_GUIDE.en.md) |
+| Heating curves and adaptive control | [Choose a control mode and heating curve](setup/guide/CONTROL_SETTINGS_GUIDE.en.md) · [Advanced features](setup/advanced-control/Advanced_Features_Intro.en.md), [control overview](ADAPTIVE_CONTROL_OVERVIEW.en.md), [practical guide](setup/guide/ADAPTIVE_CONTROL_GUIDE.en.md) |
 | COP, SCOP and building insights | [COP setup](setup/COP%20flow-card-setup.en.md), [calculation methods](COP%20calculation/), [building model](BUILDINGMODEL_INSIGHTS_OVERVIEW.en.md), [using building insights](setup/guide/BUILDING_INSIGHTS_GUIDE.en.md) |
 | Problems or migration | [Tuya troubleshooting](setup/USER_QUICK_FIX.en.md), [Modbus diagnostics](setup/MODBUS_DASHBOARD_GUIDE.en.md), [Aurora III migration](setup/MIGRATION_AURORA3.en.md) |
 
-Use the catalog to see which cards appear in Homey for your driver. Use the
-reference to look up the arguments and tags for cards provided by the app.
+Use the catalog to see which cards appear in Homey for your driver. Use the reference to look up the arguments and tags for cards provided by the app.

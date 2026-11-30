@@ -1,5 +1,7 @@
 # Flowkaarten voor Intelligent Heat Pump (Tuya)
 
+**Nederlands** · [English](tuya.en.md) · [Deutsch](tuya.de.md) · [Français](tuya.fr.md)
+
 [Alle drivers](../FLOW_CARDS_CATALOG.nl.md) · [Adlar-naslag](../FLOW_CARDS_REFERENCE.nl.md)
 
 [Als](#als) · [En](#en) · [Dan](#dan)

@@ -1,5 +1,7 @@
 # Pompe à Chaleur Adlar — Système de Contrôle Adaptatif
 
+> Aperçu historique de l’implémentation. Pour les commandes et le choix de la courbe de chauffe, consultez le [guide de la régulation adaptative](../setup/guide/CONTROL_SETTINGS_GUIDE.fr.md).
+
 **Version :** 2.8.x | **Date :** Mars 2026
 
 ---
@@ -483,14 +485,11 @@ ALORS : Obtenir métriques COP
 | DPS | Capacité | Description |
 |-----|----------|-------------|
 | 4 | `target_temperature` | Température cible (contrôle direct) |
-| 13 | `adlar_enum_countdown_set` | Courbe de chauffe (**DOIT être OFF !**) |
+| 13 | `adlar_enum_countdown_set` | Choix de la courbe de chauffe |
 | 21 | `measure_temperature.temp_top` | Température de départ |
 | 22 | `measure_temperature.temp_bottom` | Température de retour |
 | 26 | `measure_temperature.around_temp` | Température extérieure |
 | 27 | `adlar_state_compressor_state` | État compresseur |
-
-> [!CAUTION]
-> Ne **JAMAIS** modifier manuellement la courbe de chauffe (DPS 13) ! Elle doit toujours être sur OFF pour le contrôle adaptatif.
 
 ### Formules
 

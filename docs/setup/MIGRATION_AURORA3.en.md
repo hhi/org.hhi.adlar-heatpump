@@ -42,11 +42,7 @@ New, Aurora III only: set silent mode, switch hot water function, switch forced 
 
 ## Step 5 — Dashboards
 
-The local dashboard of the Aurora III driver runs on port **8091** by default (the old app used 8090):
-
-```text
-http://<homey-ip>:8091/
-```
+Open the new Aurora III device in Homey and select the gear icon. Copy the full URL from **Live monitoring address** and open it in a browser on the same local network. The new driver defaults to **8091** and the former app used **8090**. If you have changed the port, the URL includes that value. To change it, use **Live monitoring port**.
 
 See the [dashboard guide](MODBUS_DASHBOARD_GUIDE.en.md).
 

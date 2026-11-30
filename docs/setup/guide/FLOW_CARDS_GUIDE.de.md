@@ -1,235 +1,52 @@
-# Flow-Karten Implementierungsleitfaden: Basis Device Flow Cards
+# Homey Flows für Ihre Wärmepumpe
 
-> **Scope**: Dieser Leitfaden dokumentiert **Basis-Device-Flow-Karten** für Geräte-Monitoring, Energy Tracking und Calculatoren.
-> **Erweiterte Features**: Siehe [Advanced Flow Cards Guide](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.de.md) für adaptive Regelung, Gebäudemodell, COP-Optimierer, Energieoptimierer, Gebäudeerkenntnisse und Wind/Solar-Integration.
-> **Alle Karten**: Siehe das
-> [Nachschlagewerk Flow-Karten](FLOW_CARDS_REFERENCE.de.md) für jede Karte
-> mit Feldern, Tokens und einem Beispiel.
-
-Dieser Leitfaden bietet praktische Beispiele, Konfigurationstipps und Hilfe zur Fehlerbehebung für die Basis-Flow-Karten der Adlar Wärmepumpen-App.
-
----
+Mit Homey Flows können Sie sich benachrichtigen lassen, wenn Ihre Wärmepumpe eine Störung meldet oder einen festgelegten Gesamtverbrauch erreicht. Sie können auch Messwerte als Bedingung verwenden und zum Beispiel prüfen, ob die Effizienz (COP) über einem selbst gewählten Wert liegt.
 
 ## Übersicht
 
-Version 1.0.7 führt **5 neue Flow-Karten** ein, die kritische Funktionslücken schließen, die während des umfassenden Flow-Karten-Audits identifiziert wurden:
+- **Wenn** bestimmt, wann der Flow startet. Das kann etwa eine Störungsmeldung sein oder das Überschreiten einer festgelegten Leistungsgrenze.
+- **Und** bestimmt, ob der Flow weiterläuft. Prüfen Sie zum Beispiel den täglichen oder monatlichen COP-Mittelwert oder die Temperaturdifferenz zwischen Vor- und Rücklauf.
+- **Dann** bestimmt die Aktion. Lassen Sie Homey etwa eine Benachrichtigung senden. Die App bietet auch Karten, die Werte aus einem Zeitplan oder einer Kurve berechnen.
 
-| Flow-Karte | Typ | Kategorie | Priorität |
-|------------|-----|-----------|-----------|
-| `fault_detected` | Trigger | Gerätesicherheit | 🔴 Kritisch |
-| `power_threshold_exceeded` | Trigger | Energieverwaltung | 🔴 Kritisch |
-| `total_consumption_milestone` | Trigger | Zielverfolgung | 🔴 Kritisch |
-| `cop_efficiency_check` | Bedingung | Leistung | 🔴 Kritisch |
-| `daily_cop_above_threshold` | Bedingung | Leistung | 🔴 Kritisch |
-| `monthly_cop_above_threshold` | Bedingung | Leistung | 🔴 Kritisch |
+Probieren Sie **Wenn → Störung erkannt** bei Ihrer Wärmepumpe und **Dann → Benachrichtigung senden** in Homey aus. Fügen Sie den Störungscode zur Benachrichtigung hinzu, damit Sie sehen, was die Wärmepumpe gemeldet hat.
 
-Zusätzlich wurde **1 bestehende Flow-Karte** als produktionsreif verifiziert:
-- `temperature_differential` (Bedingung) - Systemzustand ✅
-
----
+Der [Flow-Kartenkatalog](FLOW_CARDS_CATALOG.de.md) zeigt die Karten für Ihren Treiber. Das [Nachschlagewerk](FLOW_CARDS_REFERENCE.de.md) beschreibt die Eingabefelder und Tags jeder Karte. Informationen zu adaptiver Regelung, Energiepreisen und Wetterdaten finden Sie in der [Anleitung für erweiterte Flow-Karten](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.de.md).
 
 ## Trigger
 
-### 1. 🚨 Störung erkannt
+### 1. Störung erkannt
 
-**ID**: `fault_detected`
-**Kategorie**: Gerätesicherheit
-**Wann es auslöst**: Wenn die Wärmepumpe eine Systemstörung meldet (DPS 15 > 0)
+Mit dieser **Wenn**-Karte erhalten Sie eine Meldung zu einer bestimmten Störung. Übernehmen Sie den Code vom Display oder aus den Störungsinformationen der Wärmepumpe.
 
-#### Konfiguration
+| Treiber | Einzugebender Code |
+| --- | --- |
+| Aurora I/II über Tuya | Eine Zahl zwischen 1 und 100. |
+| Aurora I/II über Modbus | Den Code als Text, zum Beispiel `F1.1`. |
+| Aurora III über Modbus | Den Code als Text, zum Beispiel `E03`. |
 
-```yaml
-WENN: Störungscode [fault_code] erkannt
-```
-
-**Parameter**:
-- `fault_code` (Bereich 1-100): Spezifischer Störungscode zur Überwachung
-  - Leer lassen, um bei JEDER Störung auszulösen
-  - Code angeben (z.B. 3), um nur bei dieser Störung auszulösen
-
-**Verfügbare Tokens**:
-- `fault_code` (number): Die Störungscodenummer
-- `fault_description` (string): Menschenlesbare Beschreibung in Ihrer Sprache
-
-#### Unterstützte Störungscodes
-
-| Code | Deutsch | English |
-|------|---------|---------|
-| 0 | Keine Störung | No fault |
-| 1 | Hochdruckschutz | High pressure protection |
-| 2 | Niederdruckschutz | Low pressure protection |
-| 3 | Kompressor-Überhitzung | Compressor overheating |
-| 4 | Austrittstemperatur zu hoch | Discharge temperature too high |
-| 5 | Wasserdurchflusssensor-Störung | Water flow sensor fault |
-| 6 | Einlasstemperatursensor-Störung | Inlet temperature sensor fault |
-| 7 | Auslasstemperatursensor-Störung | Outlet temperature sensor fault |
-| 8 | Umgebungstemperatursensor-Störung | Ambient temperature sensor fault |
-| 9 | Spulentemperatursensor-Störung | Coil temperature sensor fault |
-| 10 | Niedriger Wasserdurchfluss-Schutz | Low water flow protection |
-| 11 | Frostschutz aktiv | Antifreeze protection active |
-| 12 | Phasenverlust oder umgekehrte Phase | Phase loss or reverse phase |
-| 13 | Kommunikationsfehler | Communication error |
-| 14 | EEV-Ventil-Störung | EEV valve fault |
-| 15 | Systemdruck abnormal | System pressure abnormal |
-
-#### Beispiel-Flows
-
-**Kritische Störungsbenachrichtigung**:
-```
-WENN: Störung erkannt
-  UND fault_code ist 1, 2, 3 oder 4
-DANN: Benachrichtigung senden "Kritische Wärmepumpenstörung: {{fault_description}}"
-  UND Gerät ausschalten
-  UND E-Mail an Wartung senden
-```
-
-**Sensor-Störung Auto-Wiederherstellung**:
-```
-WENN: Störung erkannt
-  UND fault_code ist 6, 7, 8 oder 9
-DANN: 5 Minuten warten
-  UND Gerät neu starten
-  UND Prüfen, ob Störung behoben
-```
-
-**Frostschutz-Alarm**:
-```
-WENN: Störung erkannt
-  UND fault_code ist 11
-DANN: Benachrichtigung senden "Frostschutz aktiviert"
-  UND Zieltemperatur um 2°C erhöhen
-```
-
-#### Technische Details
-
-- **Erkennung**: Überwacht DPS 15 (`adlar_fault` Capability)
-- **Trigger-Logik**: Löst nur bei **neuen** Störungen aus (Änderungserkennung)
-- **Deduplizierung**: Gleicher Störungscode löst nicht erneut aus, bis behoben (Code kehrt zu 0 zurück)
-- **Sprachunterstützung**: Störungsbeschreibungen automatisch lokalisiert (EN/NL/DE)
-- **Leistung**: Kein Overhead, wenn keine Störung vorhanden
-
-#### Fehlerbehebung
-
-**Problem**: Störungstrigger löst wiederholt für dieselbe Störung aus
-**Lösung**: Sollte wegen Änderungserkennung nicht passieren. Gerätelogs auf Störungscode-Oszillation prüfen.
-
-**Problem**: Störungsbeschreibung zeigt "Unknown fault (code: X)"
-**Lösung**: Störungscode ist nicht in der Standard-Mappingtabelle. Code an Entwickler melden zur Ergänzung.
+1. Wählen Sie unter **Wenn** die Wärmepumpe und **Störung erkannt**. Geben Sie den Code ein, den Sie überwachen möchten.
+2. Wählen Sie unter **Dann** **Benachrichtigung senden**. Fügen Sie die Tags für Störungscode und Störungsbeschreibung in die Nachricht ein.
+3. Testen Sie die Aktion mit einer Beispielnachricht und prüfen Sie, ob sie ankommt.
 
 ---
 
-### 2. ⚡ Leistungsschwelle überschritten
+### 2. Leistungs-Schwellenwert überschritten
 
-**ID**: `power_threshold_exceeded`
-**Kategorie**: Energieverwaltung
-**Wann es auslöst**: Wenn der Stromverbrauch den konfigurierten Schwellenwert überschreitet
+Mit dieser **Wenn**-Karte erhalten Sie eine Meldung, sobald die gemessene Leistungsaufnahme Ihrer Wärmepumpe einen Grenzwert überschreitet. Geben Sie den Schwellenwert in der Karte ein. Der Bereich beträgt 100 bis 10.000 W in Schritten von 100 W.
 
-#### Konfiguration
+Wählen Sie zum Beispiel **Wenn → Leistungsaufnahme überschritt 3500 W** und **Dann → Benachrichtigung senden**. Verwenden Sie den Tag **Aktuelle Leistungsaufnahme**. Bei mehreren Flows mit unterschiedlichen Schwellenwerten wird jeder Schwellenwert separat verfolgt.
 
-```yaml
-WENN: Stromverbrauch überschritt [threshold] W
-```
-
-**Parameter**:
-- `threshold` (100-10000W): Leistungsschwelle in Watt
-  - Standard: 3000W
-  - Empfohlen: Auf 120% des normalen Maximums setzen
-
-**Verfügbare Tokens**:
-- `current_power` (number): Aktueller Stromverbrauch in Watt
-- `threshold_power` (number): Der konfigurierte Schwellenwert
-
-#### Intelligente Funktionen
-
-**Hysterese-Schutz** (5%):
-- Einmal bei 3000W ausgelöst, muss unter 2850W fallen, um zurückzusetzen
-- Verhindert Trigger-Spam bei Leistungsschwankungen
-- Beispiel: 2990W → 3010W → TRIGGER → 2995W → (kein erneutes Auslösen)
-
-**Ratenbegrenzung** (5 Minuten):
-- Maximum 1 Trigger pro 5 Minuten
-- Verhindert Benachrichtigungsflut bei anhaltender Überlast
-- Protokolliert rate-limitierte Ereignisse für Diagnose
-
-#### Beispiel-Flows
-
-**Hoher Verbrauchsalarm**:
-```
-WENN: Leistungsschwelle überschritten 3500W
-DANN: Benachrichtigung senden "Hoher Stromverbrauch: {{current_power}}W"
-  UND In Google Sheets mit Zeitstempel protokollieren
-```
-
-**Überlastschutz**:
-```
-WENN: Leistungsschwelle überschritten 4500W
-DANN: Zieltemperatur um 2°C senken
-  UND 5 Minuten warten
-  UND Prüfen, ob Leistung unter 4000W gefallen
-```
-
-**Zeit-der-Nutzung-Optimierung**:
-```
-WENN: Leistungsschwelle überschritten 3000W
-  UND Zeit ist zwischen 17:00 und 21:00 (Spitzenzeiten)
-DANN: In Economy-Modus wechseln
-  UND Benachrichtigung senden "Während Spitzenzeiten auf Economy-Modus umgeschaltet"
-```
+Der Schwellenwert kann erneut auslösen, wenn die Leistung zunächst um mehr als 5 % unter ihn fällt und seit der letzten Meldung mindestens fünf Minuten vergangen sind. Bei 3500 W muss die Leistung zuvor unter 3325 W fallen.
 
 ---
 
-### 3. 🎯 Gesamtverbrauchs-Meilenstein
+### 3. Gesamtverbrauchs-Meilenstein erreicht
 
-**ID**: `total_consumption_milestone`
-**Kategorie**: Zielverfolgung
-**Wann es auslöst**: Wenn der kumulierte Energieverbrauch 100 kWh-Meilensteine erreicht
+Verwenden Sie diese **Wenn**-Karte für einen Meilenstein beim gesamten Energieverbrauch. Der Zähler läuft über den Monatswechsel hinweg weiter. Wählen Sie einen Wert zwischen 100 und 50.000 kWh in Schritten von 100 kWh.
 
-#### Konfiguration
+Wählen Sie zum Beispiel **Wenn → Gesamtverbrauch erreichte 300 kWh**. Fügen Sie unter **Und** eine Logik-Karte hinzu, die prüft, ob **Meilenstein-Wert** genau 300 ist. Senden Sie unter **Dann** eine Benachrichtigung mit dem Tag **Gesamtverbrauch**. So wählen Sie den gewünschten Meilenstein aus, wenn mehrere Schritte gleichzeitig erreicht werden.
 
-```yaml
-WENN: Gesamtverbrauch erreichte [milestone] kWh
-```
-
-**Parameter**:
-- `milestone` (100-50000 kWh): Meilensteinwert
-  - Auto-Trigger bei: 100, 200, 300, ..., 1000, 1100, usw.
-  - **Inkrement**: Fest auf 100 kWh-Schritte
-
-**Verfügbare Tokens**:
-- `total_consumption` (number): Aktueller Gesamtverbrauch in kWh
-- `milestone_value` (number): Der erreichte Meilenstein
-
-#### Meilenstein-Verhalten
-
-**Erstes Aufholen**:
-Bei Installation der App mit bestehendem Verbrauch (z.B. 523 kWh):
-- Löst für ALLE Meilensteine aus: 100, 200, 300, 400, 500
-- Dies ist beabsichtigt, um verpasste Meilensteine aufzuholen
-- Nachfolgende Meilensteine lösen normal aus (nur neue)
-
-**Deduplizierung**:
-- Jeder Meilenstein löst nur einmal aus (jemals)
-- Verfolgt im Gerätespeicher: `triggered_energy_milestones`
-- Überlebt App-Neustarts und Updates
-- Kann bei Bedarf manuell zurückgesetzt werden
-
-#### Beispiel-Flows
-
-**Monatliches Budget-Tracking**:
-```
-WENN: Meilenstein erreicht 300 kWh
-DANN: Benachrichtigung senden "Monatliches Budget erreicht: {{total_consumption}} kWh"
-  UND Kosten berechnen: {{total_consumption}} * €0.30
-  UND In Insights protokollieren
-```
-
-**Saisonales Ziel-Tracking**:
-```
-WENN: Meilenstein erreicht 1000 kWh
-DANN: Benachrichtigung senden "Saison-Meilenstein: {{milestone_value}} kWh"
-  UND Mit Vorjahresdaten vergleichen
-  UND Effizienzbericht senden
-```
+Die App merkt sich, welche Meilensteine sie schon gemeldet hat. Liegt bereits ein Gesamtverbrauch vor, kann die App frühere Meilensteine melden.
 
 ---
 
@@ -237,9 +54,7 @@ DANN: Benachrichtigung senden "Saison-Meilenstein: {{milestone_value}} kWh"
 
 ### 4. 🎯 COP-Effizienzprüfung
 
-**ID**: `cop_efficiency_check`
-**Kategorie**: Leistungsüberwachung
-**Wann es wahr ist**: Wenn aktueller COP den Schwellenwert überschreitet UND Kompressor läuft
+**ID**: `cop_efficiency_check` **Kategorie**: Leistungsüberwachung **Wann es wahr ist**: Wenn aktueller COP den Schwellenwert überschreitet UND Kompressor läuft
 
 #### Konfiguration
 
@@ -286,9 +101,7 @@ DANN: Benachrichtigung senden "Ausgezeichnete Effizienz trotz Kälte!"
 
 ### 5. 📊 Tages-COP über Schwelle
 
-**ID**: `daily_cop_above_threshold`
-**Kategorie**: Leistungsüberwachung
-**Wann es wahr ist**: Wenn der rollierende 24-Stunden-Durchschnitts-COP den Schwellenwert überschreitet
+**ID**: `daily_cop_above_threshold` **Kategorie**: Leistungsüberwachung **Wann es wahr ist**: Wenn der rollierende 24-Stunden-Durchschnitts-COP den Schwellenwert überschreitet
 
 #### Konfiguration
 
@@ -317,9 +130,7 @@ WENN: Tages-COP ist über/unter [threshold]
 
 ### 6. 📈 Monats-COP über Schwelle
 
-**ID**: `monthly_cop_above_threshold`
-**Kategorie**: Langzeitleistung
-**Wann es wahr ist**: Wenn der rollierende 30-Tage-Durchschnitts-COP den Schwellenwert überschreitet
+**ID**: `monthly_cop_above_threshold` **Kategorie**: Langzeitleistung **Wann es wahr ist**: Wenn der rollierende 30-Tage-Durchschnitts-COP den Schwellenwert überschreitet
 
 #### Konfiguration
 
@@ -356,9 +167,7 @@ DANN: Alarm senden "Effizienz sinkt"
 
 ### 7. ✅ Temperaturdifferenz
 
-**ID**: `temperature_differential`
-**Kategorie**: Systemzustand
-**Status**: ✅ **Produktionsreif** (verfügbar in v2.7.x)
+**ID**: `temperature_differential` **Kategorie**: Systemzustand
 
 #### Konfiguration
 
@@ -397,9 +206,7 @@ DANN: Alarm senden "Mögliche Durchflussbeschränkung"
 
 ### 8. 🕐 Wert aus Zeitplan berechnen
 
-**ID**: `calculate_time_based_value`
-**Kategorie**: Zeitbasierte Automatisierung
-**Zweck**: Aktuelle Zeit gegen Tagespläne auswerten, um Ausgabewerte zu berechnen
+**ID**: `calculate_time_based_value` **Kategorie**: Zeitbasierte Automatisierung **Zweck**: Aktuelle Zeit gegen Tagespläne auswerten, um Ausgabewerte zu berechnen
 
 #### Übersicht
 
@@ -453,9 +260,7 @@ DANN: Wert aus Zeitplan berechnen
 
 ### 9. 🌡️ Saisonmodus abrufen
 
-**ID**: `get_seasonal_mode`
-**Kategorie**: Saisonale Automatisierung
-**Zweck**: Automatische Erkennung der Heiz-/Kühlsaison basierend auf aktuellem Datum
+**ID**: `get_seasonal_mode` **Kategorie**: Saisonale Automatisierung **Zweck**: Automatische Erkennung der Heiz-/Kühlsaison basierend auf aktuellem Datum
 
 #### Übersicht
 
@@ -514,9 +319,7 @@ DANN: Saisonmodus abrufen
 
 ### 10. 📊 Wert aus Kurve berechnen
 
-**ID**: `calculate_curve_value`
-**Kategorie**: Dynamische Optimierung
-**Zweck**: Ausgabewerte basierend auf Eingabebedingungen mit konfigurierbaren Kurven berechnen
+**ID**: `calculate_curve_value` **Kategorie**: Dynamische Optimierung **Zweck**: Ausgabewerte basierend auf Eingabebedingungen mit konfigurierbaren Kurven berechnen
 
 #### Übersicht
 
@@ -630,8 +433,7 @@ Die folgenden Karten gibt es **nur für Aurora III**.
 
 ### 11. 🔥 Erzwungene Zusatzheizung Schalten (Aurora III)
 
-**ID**: `set_backup_heater`
-**Typ**: Aktion
+**ID**: `set_backup_heater` **Typ**: Aktion
 
 ```yaml
 THEN: Erzwungene Zusatzheizung [ein/aus] schalten
@@ -643,8 +445,7 @@ THEN: Erzwungene Zusatzheizung [ein/aus] schalten
 
 ### 12. 🚿 Warmwasserfunktion Schalten (Aurora III)
 
-**ID**: `set_dhw_function`
-**Typ**: Aktion
+**ID**: `set_dhw_function` **Typ**: Aktion
 
 ```yaml
 THEN: Warmwasserfunktion [ein/aus] schalten
@@ -656,8 +457,7 @@ THEN: Warmwasserfunktion [ein/aus] schalten
 
 ### 13. 🤫 Leisemodus Einstellen (Aurora III)
 
-**ID**: `set_silent_mode`
-**Typ**: Aktion
+**ID**: `set_silent_mode` **Typ**: Aktion
 
 ```yaml
 THEN: Leisemodus einstellen auf [Aus/Stufe 1/Stufe 2]
@@ -669,8 +469,7 @@ THEN: Leisemodus einstellen auf [Aus/Stufe 1/Stufe 2]
 
 ### 14. 🚿 Warmwasser Wird Bereitet (Aurora III)
 
-**ID**: `dhw_heating_active`
-**Typ**: Bedingung
+**ID**: `dhw_heating_active` **Typ**: Bedingung
 
 ```yaml
 IF: Warmwasser wird (nicht) bereitet
@@ -678,8 +477,7 @@ IF: Warmwasser wird (nicht) bereitet
 
 ### 15. 🤫 Leisemodus Ist (Aurora III)
 
-**ID**: `silent_mode_is`
-**Typ**: Bedingung
+**ID**: `silent_mode_is` **Typ**: Bedingung
 
 ```yaml
 IF: Leisemodus ist (nicht) [Aus/Stufe 1/Stufe 2]
@@ -698,26 +496,12 @@ THEN: Leisemodus einstellen auf Aus
 
 ---
 
-## Einstellungskonfiguration
-
-### Leistungsschwellen-Einstellung
-
-Um benutzerdefinierte Leistungsschwelle zu konfigurieren:
-1. Zu Geräteeinstellungen → Erweitert gehen
-2. "Leistungsschwelle (W)" Einstellung finden
-3. Gewünschte Schwelle setzen (100-10000W)
-4. Standard: 3000W
-
-**Hinweis**: Wenn die Einstellung nicht existiert, verwendet der Trigger den hartcodierten Standard (3000W).
-
----
-
 ## Fehlerbehebungsleitfaden
 
 ### Allgemeine Probleme
 
 **Flow-Karten nicht sichtbar in Homey App**:
-1. App-Version ist 1.0.7 oder höher prüfen
+1. Prüfen Sie im [Flow-Kartenkatalog](FLOW_CARDS_CATALOG.de.md), ob die Karte zu Ihrem Treiber gehört.
 2. Homey App neu starten
 3. Flow-Karten-Einstellungen prüfen: Geräteeinstellungen → Flow-Karten-Steuerung
 4. Sicherstellen, dass relevante Capability Daten hat (nicht null)
@@ -734,22 +518,9 @@ Um benutzerdefinierte Leistungsschwelle zu konfigurieren:
 3. Spezifische Bedingungsanforderungen prüfen (z.B. Kompressor läuft für COP)
 4. Debug-Modus aktivieren und Protokolle prüfen
 
-### Diagnostische Kommandos
+### Messwerte und Benachrichtigungen prüfen
 
-**Capability-Werte prüfen**:
-```javascript
-// In Homey Developer Tools → Device Capabilities
-adlar_cop // Sollte aktuellen COP anzeigen
-adlar_fault // Sollte 0 (keine Störung) oder Störungscode anzeigen
-measure_power // Sollte aktuelle Leistung in Watt anzeigen
-meter_power.electric_total // Sollte kumulative kWh anzeigen
-```
-
-**Getriggerte Meilensteine prüfen**:
-```javascript
-// In Homey Developer Tools → Device Storage
-triggered_energy_milestones // Array der getriggerten Meilensteine
-```
+Öffnen Sie die Wärmepumpe in Homey und prüfen Sie, ob sich der Messwert für Ihren Flow aktualisiert. Im lokalen Dashboard sehen Sie unter **Live** zum Beispiel die Leistung und die verfügbaren COP-Werte. Testen Sie die Benachrichtigungsaktion einzeln, um zu prüfen, ob Homey die Nachricht senden kann.
 
 ---
 
@@ -795,7 +566,6 @@ DANN: In Insights mit allen relevanten Daten protokollieren
 - Zeitbasierte Bedingungen hinzufügen (nicht zwischen 22:00-08:00)
 - Mehrere Prüfungen vor dem Benachrichtigen kombinieren
 
-**Alarme priorisieren**:
-- Kritisch: Störungen, Leistungsüberlastung → Sofortige Benachrichtigung
-- Warnung: Niedriger COP, hoher Verbrauch → Tägliche Zusammenfassung
-- Info: Meilensteine, gute Leistung → Wöchentliche Zusammenfassung
+**Zeitpunkt für Benachrichtigungen wählen**
+
+Lassen Sie sich sofort über Störungscodes benachrichtigen, die Sie direkt sehen möchten. Werte wie Tagesverbrauch oder durchschnittlichen COP können Sie in einer Übersicht sammeln.

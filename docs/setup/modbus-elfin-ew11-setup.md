@@ -109,26 +109,12 @@ Bij verbindingsproblemen:
 
 ## Dashboards openen
 
-Als er een Modbus-apparaat gekoppeld is, start Homey een lokale dashboardserver per model: standaard poort `8090` voor Aurora I/II en `8091` voor Aurora III. De poort is per apparaat instelbaar via de device setting `Dashboardpoort`.
+Open je Modbus-warmtepomp in Homey en klik op het tandwiel. Kopieer onder **Live monitoring** de volledige URL uit **Adres live monitoring**. Open de URL in een browser op hetzelfde lokale netwerk als Homey Pro.
 
-Open vanaf een apparaat op hetzelfde lokale netwerk (`<poort>` = `8090` of `8091`):
+De standaardpoort is **8090** voor Aurora I/II en **8091** voor Aurora III. Gebruik **Poort live monitoring** om de poort aan te passen, sla de instelling op en kopieer de bijgewerkte URL. Dit is de dashboardpoort van Homey. De gateway gebruikt de aparte Modbus TCP-poort die je bij het koppelen hebt ingesteld.
 
-| URL | Doel | Aurora I/II | Aurora III |
-|---|---|---|---|
-| `http://<homey-ip>:<poort>/` | Live read-only dashboard met actuele warmtepompwaarden | ✓ | ✓ |
-| `http://<homey-ip>:<poort>/interactive` | Interactief dashboard voor veelgebruikte bediening; bij Aurora III ook tapwaterfunctie, stille modus, bijverwarming en (experimenteel) aan/uit | ✓ | ✓ |
-| `http://<homey-ip>:<poort>/live` | Live capability-dashboard met status, setpoints, sensoren en diagnostiek | ✓ | ✓ |
-| `http://<homey-ip>:<poort>/expert` | Expertdashboard met Modbus-adressen en live lees-/schrijftools | ✓ | ✓ |
-| `http://<homey-ip>:<poort>/changelog` | Register Change Log met wijzigingsstatistieken per Modbus-register | ✓ | ✓ |
-| `http://<homey-ip>:<poort>/heating-curve` | Editor voor de DIY-stooklijn | ✓ | — |
+Als de pagina niet opent, controleer dan of Homey en je browser op hetzelfde lokale netwerk zitten. Kijk in de apparaatinstellingen of er een adres staat en of de dashboardpoort vrij is.
 
-Vervang `<homey-ip>` door het IP-adres van je Homey Pro.
+In de [Modbus-dashboardhandleiding](MODBUS_DASHBOARD_GUIDE.nl.md) staan de beschikbare weergaven en aandachtspunten voor het wijzigen van registers. De [dashboardcatalogus](guide/DASHBOARD_CATALOG.nl.md) toont de schermen per driver.
 
-Als de pagina niet opent:
-
-1. controleer of Homey en je browser op hetzelfde netwerk zitten;
-2. controleer het IP-adres van Homey en de poort van jouw model;
-3. herstart de app of het apparaat als de dashboardserver nog niet gestart is;
-4. controleer of de poort niet geblokkeerd wordt of al door iets anders gebruikt wordt.
-
-Gebruik het expertdashboard zorgvuldig: schrijfbare Modbus-registers kunnen het gedrag van de warmtepomp wijzigen. De dashboards hebben geen wachtwoord; iedereen op het lokale netwerk kan ze openen.
+Het dashboard is op het lokale netwerk bereikbaar zonder wachtwoord. Houd het op een vertrouwd netwerk.

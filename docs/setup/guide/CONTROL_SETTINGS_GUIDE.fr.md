@@ -52,7 +52,9 @@ pilote](#différences-par-pilote).
 | Vous voulez | Ce que vous faites |
 | --- | --- |
 | D'abord voir ce que l'app ferait | Pas de flow qui applique la recommandation. Laissez la sélection de courbe de chauffe de la pompe à chaleur telle quelle |
-| Laisser l'app réguler | Un flow avec le déclencheur **Contrôle adaptatif recommande un ajustement de température** qui règle la température cible de la pompe à chaleur sur `recommended_temperature`. Mettez la sélection de courbe de chauffe de la pompe à chaleur sur **OFF** |
+| Laisser l'app réguler | Un flow avec le déclencheur **Contrôle adaptatif recommande un ajustement de température** qui règle la température cible de la pompe à chaleur sur `recommended_temperature`. |
+
+Pour **Aurora I/II via Tuya** et **Aurora I/II via Modbus**, mettez la sélection de la courbe de chauffe sur **OFF** lorsqu’un Flow applique la recommandation. Pour **Aurora III via Modbus**, choisissez comme base de la recommandation la courbe de l’application ou la courbe climatique de la pompe à chaleur. Vérifiez d’abord quelle consigne la pompe à chaleur suit.
 
 Dans les deux cas, observez d'abord pendant une journée. Comparez la
 recommandation avec ce que fait la pompe à chaleur elle-même actuellement.
@@ -227,6 +229,8 @@ Sur l'Aurora III, **Courbe de la pompe à chaleur** désigne la courbe climatiqu
 de la pompe à chaleur. Ne la choisissez que si vous avez réglé cette courbe
 vous-même. Tuya n'a pas ce choix.
 
+Pour la **NORDIS Ultima Eco**, la section 10.5.13 décrit sur le contrôleur la courbe de température de l’eau en fonction de la météo, avec des courbes de chauffage distinctes par zone. [Manuel d’installation NORDIS en anglais](../../Heatpump%20specs/modbus/Adlar%20III/NORDIS-Ultima-Eco-Installation-Manual-EN.pdf#page=59)
+
 ### Ajuster la courbe de chauffe
 
 | Ce que vous constatez | Modification |
@@ -397,8 +401,7 @@ pompe à chaleur.
 ## Questions
 
 **La recommandation change, mais pas la pompe à chaleur.**
-Aucun flow n'applique la recommandation, ou la sélection de courbe de chauffe de
-la pompe à chaleur n'est pas sur OFF.
+Vérifiez qu’un Flow applique la recommandation. Pour Tuya et Aurora I/II via Modbus, vérifiez aussi que la sélection de la courbe de chauffe est sur **OFF**.
 
 **La consigne revient en arrière au bout d'un moment.**
 La sélection de courbe de chauffe (Tuya : courbe de chauffe) n'est pas sur OFF.

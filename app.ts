@@ -18,6 +18,7 @@ import {
   FLOW_PATTERNS,
 } from './lib/tuya/flow-helpers';
 import { CurveCalculator } from './lib/shared/curve-calculator';
+import { registerPowerThresholdTrigger } from './lib/shared/power-threshold-monitor';
 import { TimeScheduleCalculator } from './lib/shared/time-schedule-calculator';
 import { resolveHomeyTimezone } from './lib/shared/utils/time-format';
 import { SeasonalModeCalculator } from './lib/shared/seasonal-mode-calculator';
@@ -392,7 +393,7 @@ class MyApp extends App implements Aurora3AppHost {
   registerCustomCards() {
     // Custom triggers that don't fit the pattern
     // this.faultDetectedTrigger = this.homey.flow.getTriggerCard('fault_detected');
-    // this.powerThresholdExceededTrigger = this.homey.flow.getTriggerCard('power_threshold_exceeded');
+    registerPowerThresholdTrigger(this.homey.flow);
 
     // Custom conditions with complex logic
     this.registerComplexConditions();

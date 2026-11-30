@@ -49,7 +49,9 @@ driver](#verschillen-per-driver).
 | U wilt | Wat u doet |
 | --- | --- |
 | Eerst kijken wat de app zou doen | Geen uitvoerende flow. Laat de stooklijnkeuze van de warmtepomp zoals hij is |
-| De app laten regelen | Een flow met de trigger **Adaptieve regeling beveelt temperatuur aanpassing aan** die de doeltemperatuur van de warmtepomp op `recommended_temperature` zet. Zet de stooklijnkeuze van de warmtepomp op **OFF** |
+| De app laten regelen | Een flow met de trigger **Adaptieve regeling beveelt temperatuur aanpassing aan** die de doeltemperatuur van de warmtepomp op `recommended_temperature` zet. |
+
+Zet bij **Aurora I/II via Tuya** of **Aurora I/II via Modbus** de stooklijnkeuze van de warmtepomp op **OFF** wanneer een Flow het advies uitvoert. Gebruik bij **Aurora III via Modbus** de keuze **Basis van het advies** voor de app-stooklijn of de klimaatcurve van de warmtepomp. Controleer eerst welk setpoint de warmtepomp volgt.
 
 Kijk in beide gevallen eerst een dag mee. Vergelijk het advies met wat de
 warmtepomp nu zelf doet.
@@ -215,6 +217,8 @@ Bij de Aurora III betekent **Stooklijn van de warmtepomp** de klimaatcurve van d
 warmtepomp. Kies dit alleen als u die curve zelf heeft ingesteld. Tuya heeft deze
 keuze niet.
 
+Voor de **NORDIS Ultima Eco** beschrijft §10.5.13 de weersafhankelijke watertemperatuurcurve op de controller, met aparte curven voor verwarmen per zone. [NORDIS-installatiehandleiding](../../Heatpump%20specs/modbus/Adlar%20III/NORDIS-Ultima-Eco-Installation-Manual-EN.pdf#page=59)
+
 ### Stooklijn bijstellen
 
 | Wat u merkt | Aanpassing |
@@ -376,8 +380,7 @@ warmtepomp.
 ## Vragen
 
 **Het advies verandert, maar de warmtepomp niet.**
-Er is geen flow die het advies uitvoert, of de stooklijnkeuze van de warmtepomp
-staat niet op OFF.
+Controleer of een Flow het advies uitvoert. Controleer bij Tuya en Aurora I/II via Modbus ook of de stooklijnkeuze op **OFF** staat.
 
 **Het setpoint springt na een tijdje terug.**
 De stooklijnkeuze (Tuya: verwarmingscurve) staat niet op OFF. De warmtepomp zet

@@ -1,5 +1,7 @@
 # Adlar Warmtepomp — Adaptieve Regeling Systeem
 
+> Historisch overzicht van de implementatie. Voor de huidige bediening en stooklijnkeuze, zie [Adaptieve regeling instellen](../setup/guide/CONTROL_SETTINGS_GUIDE.nl.md).
+
 **Versie:** 2.8.x | **Datum:** Maart 2026
 
 ---
@@ -483,14 +485,11 @@ THEN: Get COP metrics
 | DPS | Capability | Beschrijving |
 |-----|------------|--------------|
 | 4 | `target_temperature` | Steltemperatuur (direct control) |
-| 13 | `adlar_enum_countdown_set` | Stooklijn (**MOET OFF zijn!**) |
+| 13 | `adlar_enum_countdown_set` | Stooklijnkeuze |
 | 21 | `measure_temperature.temp_top` | Aanvoertemperatuur |
 | 22 | `measure_temperature.temp_bottom` | Retourtemperatuur |
 | 26 | `measure_temperature.around_temp` | Buitentemperatuur |
 | 27 | `adlar_state_compressor_state` | Compressor status |
-
-> [!CAUTION]
-> Verander **NOOIT** handmatig de stooklijn (DPS 13)! Deze moet altijd op OFF staan voor adaptieve regeling.
 
 ### Formules
 

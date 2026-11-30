@@ -4,6 +4,7 @@
 /* eslint-disable import/extensions */
 import Homey from 'homey';
 import { InternalPowerReading, selectMeasuredPower } from '../../shared/measured-power';
+import { PowerThresholdMonitor } from '../../shared/power-threshold-monitor';
 import { DeviceConstants } from '../constants';
 import { EnergyPriceOptimizer } from '../adaptive/energy-price-optimizer';
 import { nextLocalMidnight, resolveHomeyTimezone } from '../../shared/utils/time-format';
@@ -41,11 +42,7 @@ export class EnergyTrackingService {
   // Overlap protection guard (v1.0.2)
   private energyCalculationInProgress = false;
 
-  // Power threshold monitoring (v1.0.7 - power_threshold_exceeded trigger)
-  private powerAboveThreshold = false;
-  private lastPowerThresholdTrigger = 0;
-  private readonly POWER_THRESHOLD_HYSTERESIS = 0.05; // 5% hysteresis
-  private readonly POWER_THRESHOLD_RATE_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
+  private readonly powerThresholdMonitor: PowerThresholdMonitor;
 
   // Power measurement state (v1.1.0)
   private lastPowerMeasurement: PowerMeasurement | null = null;
@@ -68,6 +65,7 @@ export class EnergyTrackingService {
     this.readInternalPower = options.readInternalPower;
     this.logger = options.logger || (() => { });
     this.energyPriceOptimizer = options.energyPriceOptimizer || null;
+    this.powerThresholdMonitor = new PowerThresholdMonitor(this.device, this.logger);
   }
 
   /**
@@ -111,7 +109,7 @@ export class EnergyTrackingService {
         await this.device.setCapabilityValue('measure_power', measurement ? Math.round(measurement.value) : null);
       }
       if (measurement) {
-        await this.checkPowerThreshold(measurement.value);
+        await this.powerThresholdMonitor.check(measurement.value, now);
         await this.updateCumulativeEnergy(previous, now);
       } else {
         // Break the integration interval: the next reading must not backfill this gap.
@@ -516,54 +514,6 @@ export class EnergyTrackingService {
   }
 
   /**
-   * Check if power exceeds user-defined threshold and trigger flow card (v1.0.7)
-   * Implements hysteresis and rate limiting to prevent trigger spam
-   * @param currentPower - Current power consumption in watts
-   */
-  private async checkPowerThreshold(currentPower: number): Promise<void> {
-    try {
-      // Get user-defined threshold from settings (default 3000W)
-      const userThreshold = (this.device.getSetting('power_threshold_watts') as number) || 3000;
-      const now = Date.now();
-
-      // Hysteresis calculation: 5% below threshold = reset state
-      const thresholdReset = userThreshold * (1 - this.POWER_THRESHOLD_HYSTERESIS);
-      const isAboveThreshold = currentPower > userThreshold;
-      const isBelowReset = currentPower < thresholdReset;
-
-      // Check if we should trigger (crossing threshold upward)
-      if (isAboveThreshold && !this.powerAboveThreshold) {
-        // Rate limiting: max 1 trigger per 5 minutes
-        if (now - this.lastPowerThresholdTrigger > this.POWER_THRESHOLD_RATE_LIMIT_MS) {
-          // Trigger the flow card
-          try {
-            const triggerCard = this.device.homey.flow.getDeviceTriggerCard('power_threshold_exceeded');
-            await triggerCard.trigger(this.device, {
-              current_power: Math.round(currentPower),
-              threshold_power: userThreshold,
-            }, {});
-
-            this.logger(`EnergyTrackingService: ⚡ Power threshold exceeded: ${Math.round(currentPower)}W > ${userThreshold}W`);
-            this.lastPowerThresholdTrigger = now;
-          } catch (err) {
-            this.logger('EnergyTrackingService: Failed to trigger power_threshold_exceeded:', err);
-          }
-        } else {
-          this.logger(`EnergyTrackingService: Power threshold exceeded but rate limited (${Math.round((now - this.lastPowerThresholdTrigger) / 1000)}s since last trigger)`);
-        }
-
-        this.powerAboveThreshold = true;
-      } else if (isBelowReset && this.powerAboveThreshold) {
-        // Reset state when power drops below hysteresis threshold
-        this.powerAboveThreshold = false;
-        this.logger(`EnergyTrackingService: Power below reset threshold: ${Math.round(currentPower)}W < ${Math.round(thresholdReset)}W`);
-      }
-    } catch (error) {
-      this.logger('EnergyTrackingService: Error in power threshold check:', error);
-    }
-  }
-
-  /**
    * Check and trigger daily consumption threshold (v1.0.8)
    * Fires when daily energy consumption exceeds specified threshold
    * Resets daily at midnight
@@ -649,6 +599,7 @@ export class EnergyTrackingService {
   destroy(): void {
     this.logger('EnergyTrackingService: Destroying service');
     this.isEnabled = false;
+    this.powerThresholdMonitor.reset();
     this.lastPowerMeasurement = null;
 
     // Stop energy tracking interval

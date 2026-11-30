@@ -1,234 +1,52 @@
-# Flow Cards Implementation Guide: Basic Device Flow Cards
+# Homey Flows for your heat pump
 
-> **Scope**: This guide documents **basic device flow cards** for device monitoring, energy tracking and calculators.
-> **Advanced features**: See [Advanced Flow Cards Guide](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.en.md) for adaptive control, building model, COP optimizer, energy optimizer, building insights and wind/solar integration.
-> **All cards**: See the [Flow cards reference](FLOW_CARDS_REFERENCE.en.md) for
-> every card with its fields, tokens and an example.
-
-This guide provides practical examples, configuration tips, and troubleshooting advice for the basic flow cards of the Adlar Heat Pump app.
-
----
+Use Homey Flows to get a notification when your heat pump reports a fault or reaches a total energy use you specify. You can also use a reading as a condition, such as checking whether efficiency (COP) is above a value you choose.
 
 ## Overview
 
-Version 1.0.7 introduces **5 new flow cards** that complete critical functionality gaps identified during the comprehensive flow card audit:
+- **When** decides when the Flow starts. For example, start it when the heat pump reports a fault or power exceeds a threshold you set.
+- **And** decides whether the Flow continues. Check the daily or monthly average COP, or the temperature difference between the supply and return.
+- **Then** chooses the action. For example, send a notification through Homey. The app also provides cards for calculating values from a schedule or curve.
 
-| Flow Card | Type | Category | Priority |
-|-----------|------|----------|----------|
-| `fault_detected` | Trigger | Device Safety | 🔴 Critical |
-| `power_threshold_exceeded` | Trigger | Energy Management | 🔴 Critical |
-| `total_consumption_milestone` | Trigger | Goal Tracking | 🔴 Critical |
-| `cop_efficiency_check` | Condition | Performance | 🔴 Critical |
-| `daily_cop_above_threshold` | Condition | Performance | 🔴 Critical |
-| `monthly_cop_above_threshold` | Condition | Performance | 🔴 Critical |
+To start, try **When → Fault detected** on your heat pump and **Then → Send a notification** in Homey. Include the fault code in the notification to see what the heat pump reported.
 
-Additionally, **1 existing flow card** was verified production-ready:
-- `temperature_differential` (Condition) - System Health ✅
-
----
+The [Flow card catalog](FLOW_CARDS_CATALOG.en.md) shows which cards are available for your driver. The [reference](FLOW_CARDS_REFERENCE.en.md) describes each card's inputs and tags. See the [advanced Flow card guide](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.en.md) for adaptive control, energy prices, and weather data.
 
 ## Triggers
 
-### 1. 🚨 Fault Detected
+### 1. Fault detected
 
-**ID**: `fault_detected`
-**Category**: Device Safety
-**When it triggers**: When the heat pump reports a system fault (DPS 15 > 0)
+Use this **When** card to receive a notification for a particular fault. Copy the code shown on the heat pump display or in its fault information.
 
-#### Configuration
+| Driver | Code to enter |
+| --- | --- |
+| Aurora I/II via Tuya | A number between 1 and 100. |
+| Aurora I/II via Modbus | The code as text, for example `F1.1`. |
+| Aurora III via Modbus | The code as text, for example `E03`. |
 
-```yaml
-WHEN: Fault code [fault_code] detected
-```
-
-**Parameters**:
-- `fault_code` (range 1-100): Specific fault code to monitor
-  - Leave blank to trigger on ANY fault
-  - Specify code (e.g., 3) to trigger only on that fault
-
-**Tokens Available**:
-- `fault_code` (number): The fault code number
-- `fault_description` (string): Human-readable description in your language
-
-#### Supported Fault Codes
-
-| Code | English | Dutch |
-|------|---------|------------|
-| 0 | No fault | Geen storing |
-| 1 | High pressure protection | Hogedrukbeveiliging |
-| 2 | Low pressure protection | Lagedrukbeveiliging |
-| 3 | Compressor overheating | Compressor oververhitting |
-| 4 | Discharge temperature too high | Uitlaattemperatuur te hoog |
-| 5 | Water flow sensor fault | Waterdoorstroomsensor storing |
-| 6 | Inlet temperature sensor fault | Inlaattemperatuursensor storing |
-| 7 | Outlet temperature sensor fault | Uitlaattemperatuursensor storing |
-| 8 | Ambient temperature sensor fault | Omgevingstemperatuursensor storing |
-| 9 | Coil temperature sensor fault | Spoeltemperatuursensor storing |
-| 10 | Low water flow protection | Lage waterdoorstroom beveiliging |
-| 11 | Antifreeze protection active | Vorstbeveiliging actief |
-| 12 | Phase loss or reverse phase | Faseuitval of omkeerde fase |
-| 13 | Communication error | Communicatiefout |
-| 14 | EEV valve fault | EEV-klep storing |
-| 15 | System pressure abnormal | Systeemdruk abnormaal |
-
-#### Example Flows
-
-**Critical Fault Notification**:
-```
-WHEN: Fault detected
-  AND fault_code is 1, 2, 3, or 4
-THEN: Send notification "Critical heat pump fault: {{fault_description}}"
-  AND Turn off device
-  AND Send email to maintenance
-```
-
-**Sensor Fault Auto-Recovery**:
-```
-WHEN: Fault detected
-  AND fault_code is 6, 7, 8, or 9
-THEN: Wait 5 minutes
-  AND Restart device
-  AND Check if fault cleared
-```
-
-**Antifreeze Alert**:
-```
-WHEN: Fault detected
-  AND fault_code is 11
-THEN: Send notification "Antifreeze protection activated"
-  AND Increase target temperature by 2°C
-```
-
-#### Technical Details
-
-- **Detection**: Monitors DPS 15 (`adlar_fault` capability)
-- **Trigger Logic**: Only triggers on **new** faults (change detection)
-- **Deduplication**: Same fault code won't retrigger until cleared (code returns to 0)
-- **Language Support**: Fault descriptions automatically localized (EN/NL)
-- **Performance**: Zero overhead when no fault present
-
-#### Troubleshooting
-
-**Problem**: Fault trigger fires repeatedly for same fault
-**Solution**: This should not happen due to change detection. Check device logs for fault code oscillation.
-
-**Problem**: Fault description shows "Unknown fault (code: X)"
-**Solution**: The fault code is not in the standard mapping table. Report code to developer for addition.
+1. Under **When**, choose the heat pump and **Fault detected**. Enter the code you want to monitor.
+2. Under **Then**, select **Send a notification**. Include the **Fault code** and **Fault description** tags in the message.
+3. Test the notification action with a sample message to make sure it arrives.
 
 ---
 
-### 2. ⚡ Power Threshold Exceeded
+### 2. Power threshold exceeded
 
-**ID**: `power_threshold_exceeded`
-**Category**: Energy Management
-**When it triggers**: When power consumption exceeds configured threshold
+Use this **When** card to get a notification when your heat pump’s measured power rises above a limit. Set the threshold in the card, from 100 to 10,000 W in steps of 100 W.
 
-#### Configuration
+For example, use **When → Power consumption exceeded 3500 W** and **Then → Send a notification**. Include the **Current power consumption** tag. If several Flows use different thresholds, each threshold is tracked independently.
 
-```yaml
-WHEN: Power consumption exceeded [threshold] W
-```
-
-**Parameters**:
-- `threshold` (100-10000W): Power threshold in watts
-  - Default: 3000W
-  - Recommended: Set to 120% of normal maximum
-
-**Tokens Available**:
-- `current_power` (number): Current power consumption in watts
-- `threshold_power` (number): The configured threshold
-
-#### Smart Features
-
-**Hysteresis Protection** (5%):
-- Once triggered at 3000W, must drop below 2850W to reset
-- Prevents trigger spam from power oscillations
-- Example: 2990W → 3010W → TRIGGER → 2995W → (no retrigger)
-
-**Rate Limiting** (5 minutes):
-- Maximum 1 trigger per 5 minutes
-- Prevents notification flood during sustained overload
-- Logs rate-limited events for diagnostics
-
-#### Example Flows
-
-**High Consumption Alert**:
-```
-WHEN: Power threshold exceeded 3500W
-THEN: Send notification "High power usage: {{current_power}}W"
-  AND Log to Google Sheets with timestamp
-```
-
-**Overload Protection**:
-```
-WHEN: Power threshold exceeded 4500W
-THEN: Lower target temperature by 2°C
-  AND Wait 5 minutes
-  AND Check if power dropped below 4000W
-```
-
-**Time-of-Use Optimization**:
-```
-WHEN: Power threshold exceeded 3000W
-  AND Time is between 17:00 and 21:00 (peak hours)
-THEN: Switch to Economy mode
-  AND Send notification "Switched to economy mode during peak hours"
-```
+A threshold can trigger again after the power drops more than 5% below it and at least five minutes have passed since the previous notification. For 3500 W, power must first drop below 3325 W.
 
 ---
 
-### 3. 🎯 Total Consumption Milestone
+### 3. Total consumption milestone reached
 
-**ID**: `total_consumption_milestone`
-**Category**: Goal Tracking
-**When it triggers**: When cumulative energy consumption reaches 100 kWh milestones
+Use this **When** card for a milestone in cumulative energy use. The total carries over from month to month. Choose a value from 100 to 50,000 kWh in steps of 100 kWh.
 
-#### Configuration
+For example, use **When → Total consumption reached 300 kWh**. Under **And**, add a Logic card that checks whether **Milestone value** is exactly 300. Under **Then**, send a notification with the **Total consumption** tag. The condition selects the desired milestone if several increments are reached together.
 
-```yaml
-WHEN: Total consumption reached [milestone] kWh
-```
-
-**Parameters**:
-- `milestone` (100-50000 kWh): Milestone value
-  - Auto-triggers at: 100, 200, 300, ..., 1000, 1100, etc.
-  - **Increment**: Fixed at 100 kWh steps
-
-**Tokens Available**:
-- `total_consumption` (number): Current total consumption in kWh
-- `milestone_value` (number): The milestone that was reached
-
-#### Milestone Behavior
-
-**First Run Catch-Up**:
-If you install the app with existing consumption (e.g., 523 kWh):
-- Will trigger for ALL milestones: 100, 200, 300, 400, 500
-- This is intentional to catch up on missed milestones
-- Subsequent milestones trigger normally (only new ones)
-
-**Deduplication**:
-- Each milestone only triggers once (ever)
-- Tracked in device store: `triggered_energy_milestones`
-- Survives app restarts and updates
-- Can be reset manually if needed
-
-#### Example Flows
-
-**Monthly Budget Tracking**:
-```
-WHEN: Milestone reached 300 kWh
-THEN: Send notification "Monthly budget reached: {{total_consumption}} kWh"
-  AND Calculate cost: {{total_consumption}} * €0.30
-  AND Log to Insights
-```
-
-**Seasonal Goal Tracking**:
-```
-WHEN: Milestone reached 1000 kWh
-THEN: Send notification "Seasonal milestone: {{milestone_value}} kWh"
-  AND Compare to last year's data
-  AND Send efficiency report
-```
+The app tracks milestones it has already reported. If the meter already has a total, the app can report earlier milestones.
 
 ---
 
@@ -236,9 +54,7 @@ THEN: Send notification "Seasonal milestone: {{milestone_value}} kWh"
 
 ### 4. 🎯 COP Efficiency Check
 
-**ID**: `cop_efficiency_check`
-**Category**: Performance Monitoring
-**When it's true**: When current COP exceeds threshold AND compressor is running
+**ID**: `cop_efficiency_check` **Category**: Performance Monitoring **When it's true**: When current COP exceeds threshold AND compressor is running
 
 #### Configuration
 
@@ -284,9 +100,7 @@ THEN: Send notification "Excellent efficiency despite cold weather!"
 
 ### 5. 📊 Daily COP Above Threshold
 
-**ID**: `daily_cop_above_threshold`
-**Category**: Performance Monitoring
-**When it's true**: When 24-hour rolling average COP exceeds threshold
+**ID**: `daily_cop_above_threshold` **Category**: Performance Monitoring **When it's true**: When 24-hour rolling average COP exceeds threshold
 
 #### Configuration
 
@@ -315,9 +129,7 @@ IF: Daily COP is above/below [threshold]
 
 ### 6. 📈 Monthly COP Above Threshold
 
-**ID**: `monthly_cop_above_threshold`
-**Category**: Long-Term Performance
-**When it's true**: When 30-day rolling average COP exceeds threshold
+**ID**: `monthly_cop_above_threshold` **Category**: Long-Term Performance **When it's true**: When 30-day rolling average COP exceeds threshold
 
 #### Configuration
 
@@ -353,9 +165,7 @@ THEN: Send alert "Efficiency declining"
 
 ### 7. ✅ Temperature Differential
 
-**ID**: `temperature_differential`
-**Category**: System Health
-**Status**: ✅ **Production-ready** (available in v2.7.x)
+**ID**: `temperature_differential` **Category**: System Health
 
 #### Configuration
 
@@ -394,9 +204,7 @@ THEN: Send alert "Possible flow restriction"
 
 ### 8. 🕐 Calculate Value from Time Schedule
 
-**ID**: `calculate_time_based_value`
-**Category**: Time-Based Automation
-**Purpose**: Evaluate current time against daily schedules to calculate output values
+**ID**: `calculate_time_based_value` **Category**: Time-Based Automation **Purpose**: Evaluate current time against daily schedules to calculate output values
 
 #### Overview
 
@@ -450,9 +258,7 @@ THEN: Calculate value from time schedule
 
 ### 9. 🌡️ Get Seasonal Mode
 
-**ID**: `get_seasonal_mode`
-**Category**: Seasonal Automation
-**Purpose**: Automatically detect heating/cooling season based on current date
+**ID**: `get_seasonal_mode` **Category**: Seasonal Automation **Purpose**: Automatically detect heating/cooling season based on current date
 
 #### Overview
 
@@ -511,9 +317,7 @@ THEN: Get seasonal mode
 
 ### 10. 📊 Calculate Value from Curve
 
-**ID**: `calculate_curve_value`
-**Category**: Dynamic Optimization
-**Purpose**: Calculate output values based on input conditions using configurable curves
+**ID**: `calculate_curve_value` **Category**: Dynamic Optimization **Purpose**: Calculate output values based on input conditions using configurable curves
 
 #### Overview
 
@@ -630,8 +434,7 @@ The cards below are **Aurora III only**.
 
 ### 11. 🔥 Switch Forced Backup Heater (Aurora III)
 
-**ID**: `set_backup_heater`
-**Type**: Action
+**ID**: `set_backup_heater` **Type**: Action
 
 ```yaml
 THEN: Switch forced backup heater [on/off]
@@ -643,8 +446,7 @@ THEN: Switch forced backup heater [on/off]
 
 ### 12. 🚿 Switch Hot Water Function (Aurora III)
 
-**ID**: `set_dhw_function`
-**Type**: Action
+**ID**: `set_dhw_function` **Type**: Action
 
 ```yaml
 THEN: Switch hot water function [on/off]
@@ -656,8 +458,7 @@ THEN: Switch hot water function [on/off]
 
 ### 13. 🤫 Set Silent Mode (Aurora III)
 
-**ID**: `set_silent_mode`
-**Type**: Action
+**ID**: `set_silent_mode` **Type**: Action
 
 ```yaml
 THEN: Set silent mode to [Off/Level 1/Level 2]
@@ -669,8 +470,7 @@ THEN: Set silent mode to [Off/Level 1/Level 2]
 
 ### 14. 🚿 Hot Water Is Being Heated (Aurora III)
 
-**ID**: `dhw_heating_active`
-**Type**: Condition
+**ID**: `dhw_heating_active` **Type**: Condition
 
 ```yaml
 IF: Hot water is (not) being heated
@@ -678,8 +478,7 @@ IF: Hot water is (not) being heated
 
 ### 15. 🤫 Silent Mode Is (Aurora III)
 
-**ID**: `silent_mode_is`
-**Type**: Condition
+**ID**: `silent_mode_is` **Type**: Condition
 
 ```yaml
 IF: Silent mode is (not) [Off/Level 1/Level 2]
@@ -698,26 +497,12 @@ THEN: Set silent mode to Off
 
 ---
 
-## Settings Configuration
-
-### Power Threshold Setting
-
-To configure custom power threshold:
-1. Go to Device Settings → Advanced
-2. Find "Power Threshold (W)" setting
-3. Set desired threshold (100-10000W)
-4. Default: 3000W
-
-**Note**: If setting doesn't exist, trigger will use hardcoded default (3000W).
-
----
-
 ## Troubleshooting Guide
 
 ### General Issues
 
 **Flow cards not visible in Homey app**:
-1. Check app version is 1.0.7 or higher
+1. Check the [Flow card catalog](FLOW_CARDS_CATALOG.en.md) for your driver.
 2. Restart Homey app
 3. Check flow card settings: Device Settings → Flow Card Control
 4. Ensure relevant capability has data (not null)
@@ -734,22 +519,9 @@ To configure custom power threshold:
 3. Check specific condition requirements (e.g., compressor running for COP)
 4. Enable debug mode and check logs
 
-### Diagnostic Commands
+### Check readings and notifications
 
-**Check capability values**:
-```javascript
-// In Homey Developer Tools → Device Capabilities
-adlar_cop // Should show current COP
-adlar_fault // Should show 0 (no fault) or fault code
-measure_power // Should show current power in watts
-meter_power.electric_total // Should show cumulative kWh
-```
-
-**Check triggered milestones**:
-```javascript
-// In Homey Developer Tools → Device Storage
-triggered_energy_milestones // Array of triggered milestones
-```
+Open the heat pump in Homey and check that the reading your Flow uses is being updated. The local dashboard’s **Live** tab shows values such as power and available COP readings. Test the notification action on its own to check that Homey can send the message.
 
 ---
 
@@ -795,9 +567,8 @@ THEN: Log to Insights with all relevant data
 - Add time-based conditions (not between 22:00-08:00)
 - Combine multiple checks before notifying
 
-**Prioritize Alerts**:
-- Critical: Faults, power overload → Immediate notification
-- Warning: Low COP, high consumption → Daily digest
-- Info: Milestones, good performance → Weekly summary
+**Choose when to receive a notification**
+
+Send a notification immediately for fault codes you want to see as they occur. Use a summary for readings such as daily consumption or average COP.
 
 ---

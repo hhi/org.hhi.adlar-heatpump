@@ -4,8 +4,7 @@
 
 ## Begin bij uw driver
 
-Deze app ondersteunt drie drivers. Kies de handleiding die past bij uw model
-en aansluiting. Tuya en Modbus gebruiken verschillende koppelgegevens.
+Deze app ondersteunt drie drivers. Kies de handleiding die past bij uw model en aansluiting. Tuya en Modbus gebruiken verschillende koppelgegevens.
 
 | Driver | Installatie | Standaardpoort dashboard |
 | --- | --- | --- |
@@ -30,9 +29,8 @@ en aansluiting. Tuya en Modbus gebruiken verschillende koppelgegevens.
 | Lokaal dashboard | [Dashboardcatalogus per driver](setup/guide/DASHBOARD_CATALOG.nl.md) · [Modbus-dashboardhandleiding](setup/MODBUS_DASHBOARD_GUIDE.nl.md) |
 | Homey Flow-kaarten | [Kaartcatalogus per driver](setup/guide/FLOW_CARDS_CATALOG.nl.md) · [Naslag van Adlar-kaarten](setup/guide/FLOW_CARDS_REFERENCE.nl.md) · [Flow-handleiding](setup/guide/FLOW_CARDS_GUIDE.nl.md) · [geavanceerde Flow-kaarten](setup/advanced-control/ADVANCED_FLOWCARDS_GUIDE.nl.md) |
 | Externe bronnen aansluiten | [Stappen en Flow-voorbeelden voor Tuya en Aurora I/II Modbus](setup/guide/EXTERNAL_SOURCES_SETUP.nl.md) |
-| Stooklijnen en adaptieve regeling | [Geavanceerde functies](setup/advanced-control/Advanced_Features_Intro.nl.md), [overzicht regeling](ADAPTIVE_CONTROL_OVERVIEW.nl.md), [praktische handleiding](setup/guide/ADAPTIVE_CONTROL_GUIDE.nl.md) |
+| Stooklijnen en adaptieve regeling | [Regelmodus en stooklijn instellen](setup/guide/CONTROL_SETTINGS_GUIDE.nl.md) · [Geavanceerde functies](setup/advanced-control/Advanced_Features_Intro.nl.md), [overzicht regeling](ADAPTIVE_CONTROL_OVERVIEW.nl.md), [praktische handleiding](setup/guide/ADAPTIVE_CONTROL_GUIDE.nl.md) |
 | COP, SCOP en gebouwinzichten | [COP instellen](setup/COP%20flow-card-setup.nl.md), [berekeningsmethoden](COP%20calculation/), [gebouwmodel](BUILDINGMODEL_INSIGHTS_OVERVIEW.nl.md), [gebouwinzichten gebruiken](setup/guide/BUILDING_INSIGHTS_GUIDE.nl.md) |
 | Problemen of overstappen | [Tuya-probleemoplossing](setup/USER_QUICK_FIX.nl.md), [Modbus-diagnose](setup/MODBUS_DASHBOARD_GUIDE.nl.md), [Aurora III-migratie](setup/MIGRATION_AURORA3.nl.md) |
 
-In de catalogus ziet u welke kaarten in Homey bij uw driver verschijnen.
-In de naslag vindt u de argumenten en tags van de kaarten die de app levert.
+In de catalogus ziet u welke kaarten in Homey bij uw driver verschijnen. In de naslag vindt u de argumenten en tags van de kaarten die de app levert.

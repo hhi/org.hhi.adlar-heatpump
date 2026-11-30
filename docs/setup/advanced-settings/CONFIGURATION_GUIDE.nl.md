@@ -117,6 +117,9 @@ COP (Coefficient of Performance) meet de efficiëntie van je warmtepomp: hoeveel
 - **Aanbeveling**: Altijd ingeschakeld laten
 
 ### COP Berekenings Methode
+
+**Aurora I/II via Tuya.** Deze driver biedt het keuzeveld voor de COP-berekeningsmethode. Bij Aurora I/II via Modbus en Aurora III via Modbus kun je de COP-berekening in- of uitschakelen.
+
 De app ondersteunt 6 verschillende berekeningsmethoden met verschillende nauwkeurigheid:
 
 | Methode | Nauwkeurigheid | Vereiste Sensoren | Wanneer Gebruiken |

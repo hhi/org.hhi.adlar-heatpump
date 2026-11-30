@@ -46,5 +46,11 @@
     "nl": "De instellingencatalogus is nu beschikbaar in het Nederlands, Engels, Duits en Frans.",
     "de": "Der Katalog der Geräteeinstellungen ist jetzt auf Deutsch, Englisch, Niederländisch und Französisch verfügbar.",
     "fr": "Le catalogue des réglages est désormais disponible en français, en anglais, en néerlandais et en allemand."
+  },
+  "3.13.4": {
+    "en": "Power alerts now use the threshold set in each Flow. The Flow card catalog is available in English, Dutch, German and French.",
+    "nl": "Vermogensmeldingen gebruiken nu de drempel die je per Flow instelt. De Flow-kaartcatalogus is beschikbaar in het Nederlands, Engels, Duits en Frans.",
+    "de": "Leistungsalarme verwenden jetzt den Schwellenwert des jeweiligen Flows. Der Flow-Kartenkatalog ist auf Deutsch, Englisch, Niederländisch und Französisch verfügbar.",
+    "fr": "Les alertes de puissance utilisent désormais le seuil défini dans chaque Flow. Le catalogue des cartes Flow est disponible en français, en anglais, en néerlandais et en allemand."
   }
 }

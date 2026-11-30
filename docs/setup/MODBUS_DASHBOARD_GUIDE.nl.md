@@ -6,7 +6,7 @@ Deze handleiding beschrijft de ingebouwde lokale diagnose- en servicetools van d
 
 ## 1. Overzicht
 
-Beide Modbus-drivers (`intelligent-heatpump-modbus` voor Aurora I/II, `intelligent-heatpump-aurora3` voor Aurora III) bevatten een optionele, lokale HTTP-service voor diepgaande diagnose, live-monitoring en geavanceerde registerinspectie. Deze tool draait direct op uw Homey Pro en is toegankelijk via uw lokale webbrowser. Elk model heeft een eigen dashboardserver op een eigen poort.
+Beide drivers hebben een eigen dashboard op Homey Pro. U opent het op uw lokale netwerk om metingen te bekijken, ondersteunde instellingen te wijzigen of Modbus-registers te inspecteren.
 
 ### Belangrijkste eigenschappen
 
@@ -19,32 +19,20 @@ Beide Modbus-drivers (`intelligent-heatpump-modbus` voor Aurora I/II, `intellige
 
 ## 2. Toegang en Configuratie
 
+### Het dashboard openen
+
+1. Open uw Modbus-warmtepomp in Homey en klik op het tandwiel.
+2. Kopieer onder **Live monitoring** de volledige URL uit **Adres live monitoring**, inclusief de poort.
+3. Open de URL in een browser op hetzelfde lokale netwerk als uw Homey Pro.
+
 ### Poortinstelling
 
 | Model | Standaardpoort |
-|---|---|
-| Aurora I/II | **8090** |
-| Aurora III | **8091** |
+| --- | --- |
+| Aurora I/II | `8090` |
+| Aurora III | `8091` |
 
-De dashboardserver start zodra er een apparaat van dat model gekoppeld is. U kunt de poort wijzigen in de Homey-app:
-
-1. Open de Homey-app op uw smartphone of desktop.
-2. Ga naar het Modbus-warmtepompapparaat.
-3. Open **Instellingen** (tandwielicoon) → **Geavanceerde instellingen**.
-4. Zoek de sectie **Lokale dashboards** en pas het veld **Dashboardpoort** aan indien de poort reeds bezet is.
-
-Kies voor de twee modellen niet dezelfde poort: dan start alleen de eerste dashboardserver.
-
-### Het dashboard openen
-
-Open een webbrowser op een computer of tablet verbonden met hetzelfde lokale netwerk en navigeer naar:
-
-```text
-http://<homey-ip>:8090/   (Aurora I/II)
-http://<homey-ip>:8091/   (Aurora III)
-```
-
-*(Vervang `<homey-ip>` door het lokale IP-adres van uw Homey Pro, bijvoorbeeld `http://192.168.1.50:8090/`)*
+Als een poort al in gebruik is, pas dan **Poort live monitoring** aan, sla de instelling op en kopieer de bijgewerkte URL. Gebruik voor Aurora I/II en Aurora III aparte poorten als u beide drivers gebruikt.
 
 ---
 
@@ -64,8 +52,7 @@ http://<homey-ip>:8091/   (Aurora III)
 ## 4. Veiligheidsinstructies voor Expert-tools
 
 > [!WARNING]
-> **Voorzichtigheid geboden bij registerschrijfopdrachten**
-> Het handmatig wijzigen van Modbus-registers via de `/expert` weergave beïnvloedt direct de interne werking van de warmtepompcontroller.
+> **Voorzichtigheid geboden bij registerschrijfopdrachten** Het handmatig wijzigen van Modbus-registers via de `/expert` weergave beïnvloedt direct de interne werking van de warmtepompcontroller.
 >
 > - Wijzig registers uitsluitend als u bekend bent met de fabrikantspecificaties van Adlar.
 > - Noteer altijd de oorspronkelijke registerwaarde vóórdat u een wijziging doorvoert.
@@ -74,5 +61,4 @@ http://<homey-ip>:8091/   (Aurora III)
 <!-- aparte callouts -->
 
 > [!IMPORTANT]
-> **Geen wachtwoord op de dashboards**
-> De dashboards zijn zonder aanmelding bereikbaar voor ieder apparaat op uw lokale netwerk, inclusief de schrijffuncties. Met een apparaat van beide modellen staan er twee van zulke poorten open. Gebruik de dashboards alleen op een vertrouwd netwerk en stel ze niet open naar internet.
+> **Geen wachtwoord op de dashboards** De dashboards zijn zonder aanmelding bereikbaar voor ieder apparaat op uw lokale netwerk, inclusief de schrijffuncties. Met een apparaat van beide modellen staan er twee van zulke poorten open. Gebruik de dashboards alleen op een vertrouwd netwerk en stel ze niet open naar internet.

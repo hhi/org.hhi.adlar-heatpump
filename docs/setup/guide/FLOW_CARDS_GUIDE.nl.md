@@ -1,234 +1,52 @@
-# Flow Cards Implementatiegids: Basis Device Flow Cards
+# Homey Flows voor je warmtepomp
 
-> **Scope**: Deze gids documenteert **basis device flow cards** voor apparaatmonitoring, energie tracking en calculators.
-> **Geavanceerde features**: Zie [Advanced Flow Cards Guide](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.nl.md) voor adaptieve regeling, building model, COP optimizer, energy optimizer, building insights en wind/solar integratie.
-> **Alle kaarten**: Zie de [naslag Flow-kaarten](FLOW_CARDS_REFERENCE.nl.md)
-> voor elke kaart met velden, tokens en een voorbeeld.
-
-Deze gids biedt praktische voorbeelden, configuratietips en probleemoplossingadvies voor de basis flow cards van de Adlar Warmtepomp app.
-
----
+Met Homey Flows kun je een melding krijgen als je warmtepomp een storing meldt of een ingesteld stroomverbruik bereikt. Je kunt ook een meting gebruiken als voorwaarde, bijvoorbeeld om te controleren of het rendement (COP) boven een zelfgekozen waarde ligt.
 
 ## Overzicht
 
-Versie 1.0.7 introduceert **5 nieuwe flow cards** die kritieke functionaliteitslacunes vullen die tijdens de uitgebreide flow card audit zijn geïdentificeerd:
+- **Als** bepaalt wanneer de Flow start. Bijvoorbeeld als de warmtepomp een storing meldt of het vermogen boven een ingestelde drempel komt.
+- **En** bepaalt of de Flow verdergaat. Controleer bijvoorbeeld het dag- of maandgemiddelde van de COP, of het verschil tussen de aanvoer- en retourtemperatuur.
+- **Dan** kiest de actie. Laat Homey bijvoorbeeld een melding sturen. De app biedt ook kaarten om waarden uit een tijdschema of curve te berekenen.
 
-| Flow Card | Type | Categorie | Prioriteit |
-|-----------|------|-----------|------------|
-| `fault_detected` | Trigger | Apparaatveiligheid | 🔴 Kritiek |
-| `power_threshold_exceeded` | Trigger | Energiebeheer | 🔴 Kritiek |
-| `total_consumption_milestone` | Trigger | Doelen Tracking | 🔴 Kritiek |
-| `cop_efficiency_check` | Voorwaarde | Prestaties | 🔴 Kritiek |
-| `daily_cop_above_threshold` | Voorwaarde | Prestaties | 🔴 Kritiek |
-| `monthly_cop_above_threshold` | Voorwaarde | Prestaties | 🔴 Kritiek |
+Begin bijvoorbeeld met **Als → Storing gedetecteerd** bij je warmtepomp en **Dan → Stuur een melding** in Homey. Voeg de storingscode aan de melding toe om te zien wat je warmtepomp heeft gemeld.
 
-Daarnaast is **1 bestaande flow card** geverifieerd als productie-klaar:
-- `temperature_differential` (Voorwaarde) - Systeemgezondheid ✅
-
----
+In de [Flow-kaartcatalogus](FLOW_CARDS_CATALOG.nl.md) zie je welke kaarten bij jouw driver horen. De [naslag](FLOW_CARDS_REFERENCE.nl.md) beschrijft de invoervelden en tags per kaart. Voor adaptieve regeling, energieprijzen en weersgegevens is er de [handleiding voor geavanceerde Flow-kaarten](../advanced-control/ADVANCED_FLOWCARDS_GUIDE.nl.md).
 
 ## Triggers
 
-### 1. 🚨 Storing Gedetecteerd
+### 1. Storing gedetecteerd
 
-**ID**: `fault_detected`
-**Categorie**: Apparaatveiligheid
-**Wanneer het triggert**: Wanneer de warmtepomp een systeemstoring meldt (DPS 15 > 0)
+Gebruik deze **Als**-kaart als je een melding wilt krijgen bij een bepaalde storing. Neem de code over van het display of uit de storingsinformatie van je warmtepomp.
 
-#### Configuratie
+| Driver | Code invullen |
+| --- | --- |
+| Aurora I/II via Tuya | Een getal tussen 1 en 100. |
+| Aurora I/II via Modbus | De code als tekst, bijvoorbeeld `F1.1`. |
+| Aurora III via Modbus | De code als tekst, bijvoorbeeld `E03`. |
 
-```yaml
-WHEN: Storingscode [fault_code] gedetecteerd
-```
-
-**Parameters**:
-- `fault_code` (bereik 1-100): Specifieke storingscode om te monitoren
-  - Laat leeg om te triggeren op ELKE storing
-  - Specificeer code (bijv. 3) om alleen op die storing te triggeren
-
-**Beschikbare Tokens**:
-- `fault_code` (nummer): Het storingscodenummer
-- `fault_description` (tekst): Leesbare beschrijving in jouw taal
-
-#### Ondersteunde Storingscodes
-
-| Code | Engels | Nederlands |
-|------|--------|------------|
-| 0 | No fault | Geen storing |
-| 1 | High pressure protection | Hogedrukbeveiliging |
-| 2 | Low pressure protection | Lagedrukbeveiliging |
-| 3 | Compressor overheating | Compressor oververhitting |
-| 4 | Discharge temperature too high | Uitlaattemperatuur te hoog |
-| 5 | Water flow sensor fault | Waterdoorstroomsensor storing |
-| 6 | Inlet temperature sensor fault | Inlaattemperatuursensor storing |
-| 7 | Outlet temperature sensor fault | Uitlaattemperatuursensor storing |
-| 8 | Ambient temperature sensor fault | Omgevingstemperatuursensor storing |
-| 9 | Coil temperature sensor fault | Spoeltemperatuursensor storing |
-| 10 | Low water flow protection | Lage waterdoorstroom beveiliging |
-| 11 | Antifreeze protection active | Vorstbeveiliging actief |
-| 12 | Phase loss or reverse phase | Faseuitval of omkeerde fase |
-| 13 | Communication error | Communicatiefout |
-| 14 | EEV valve fault | EEV-klep storing |
-| 15 | System pressure abnormal | Systeemdruk abnormaal |
-
-#### Voorbeeld Flows
-
-**Kritieke Storingsnotificatie**:
-```
-WHEN: Storing gedetecteerd
-  AND fault_code is 1, 2, 3, of 4
-THEN: Stuur notificatie "Kritieke warmtepomp storing: {{fault_description}}"
-  AND Schakel apparaat uit
-  AND Stuur e-mail naar onderhoud
-```
-
-**Sensor Storing Auto-Herstel**:
-```
-WHEN: Storing gedetecteerd
-  AND fault_code is 6, 7, 8, of 9
-THEN: Wacht 5 minuten
-  AND Herstart apparaat
-  AND Controleer of storing is opgeheven
-```
-
-**Vorstbeveiliging Alarm**:
-```
-WHEN: Storing gedetecteerd
-  AND fault_code is 11
-THEN: Stuur notificatie "Vorstbeveiliging geactiveerd"
-  AND Verhoog doeltemperatuur met 2°C
-```
-
-#### Technische Details
-
-- **Detectie**: Monitort DPS 15 (`adlar_fault` capability)
-- **Trigger Logica**: Triggert alleen op **nieuwe** storingen (wijzigingsdetectie)
-- **Deduplicatie**: Dezelfde storingscode hertriggert niet totdat opgeheven (code keert terug naar 0)
-- **Taalondersteuning**: Storingsbeschrijvingen automatisch gelokaliseerd (EN/NL)
-- **Prestaties**: Nul overhead wanneer geen storing aanwezig
-
-#### Probleemoplossing
-
-**Probleem**: Storing trigger vuurt herhaaldelijk voor dezelfde storing
-**Oplossing**: Dit zou niet moeten gebeuren door wijzigingsdetectie. Controleer apparaatlogs op storingscode oscillatie.
-
-**Probleem**: Storingsbeschrijving toont "Unknown fault (code: X)"
-**Oplossing**: De storingscode zit niet in de standaard mappingtabel. Meld code aan ontwikkelaar voor toevoeging.
+1. Kies bij **Als** de warmtepomp en **Storing gedetecteerd**. Vul de code in die je wilt volgen.
+2. Kies bij **Dan** **Stuur een melding**. Voeg de tags **Storing code** en **Storing beschrijving** toe aan je melding.
+3. Test de meldingsactie met een testbericht om te zien of het bericht aankomt.
 
 ---
 
-### 2. ⚡ Vermogensdrempel Overschreden
+### 2. Vermogen drempel overschreden
 
-**ID**: `power_threshold_exceeded`
-**Categorie**: Energiebeheer
-**Wanneer het triggert**: Wanneer vermogensverbruik geconfigureerde drempel overschrijdt
+Gebruik deze **Als**-kaart om een melding te krijgen wanneer het gemeten vermogen van je warmtepomp boven een grens komt. Vul de gewenste drempel in op de kaart, van 100 tot 10.000 W in stappen van 100 W.
 
-#### Configuratie
+Bijvoorbeeld: kies **Als → Stroomverbruik overschreed 3500 W** en **Dan → Stuur een melding**. Gebruik de tag **Huidig stroomverbruik** in de melding. Bij meerdere Flows met verschillende drempels werkt elke drempel afzonderlijk.
 
-```yaml
-WHEN: Vermogensverbruik overschreed [threshold] W
-```
-
-**Parameters**:
-- `threshold` (100-10000W): Vermogensdrempel in watts
-  - Standaard: 3000W
-  - Aanbevolen: Stel in op 120% van normaal maximum
-
-**Beschikbare Tokens**:
-- `current_power` (nummer): Huidig vermogensverbruik in watts
-- `threshold_power` (nummer): De geconfigureerde drempel
-
-#### Slimme Functies
-
-**Hysterese Bescherming** (5%):
-- Eenmaal getriggerd op 3000W, moet onder 2850W zakken om te resetten
-- Voorkomt trigger spam van vermogensoscillaties
-- Voorbeeld: 2990W → 3010W → TRIGGER → 2995W → (geen hertrigger)
-
-**Rate Limiting** (5 minuten):
-- Maximum 1 trigger per 5 minuten
-- Voorkomt notificatie-overvloed tijdens aanhoudende overbelasting
-- Logt rate-limited events voor diagnostiek
-
-#### Voorbeeld Flows
-
-**Hoog Verbruik Alarm**:
-```
-WHEN: Vermogensdrempel overschreden 3500W
-THEN: Stuur notificatie "Hoog vermogensgebruik: {{current_power}}W"
-  AND Log naar Google Sheets met timestamp
-```
-
-**Overbelasting Bescherming**:
-```
-WHEN: Vermogensdrempel overschreden 4500W
-THEN: Verlaag doeltemperatuur met 2°C
-  AND Wacht 5 minuten
-  AND Controleer of vermogen onder 4000W is gezakt
-```
-
-**Tijd-van-Gebruik Optimalisatie**:
-```
-WHEN: Vermogensdrempel overschreden 3000W
-  AND Tijd is tussen 17:00 en 21:00 (piekuren)
-THEN: Schakel naar Economy modus
-  AND Stuur notificatie "Geschakeld naar economy modus tijdens piekuren"
-```
+Een drempel kan opnieuw afgaan wanneer het vermogen eerst meer dan 5% onder die drempel is gezakt en er sinds de vorige melding minstens vijf minuten zijn verstreken. Bij 3500 W moet het vermogen eerst onder 3325 W komen.
 
 ---
 
-### 3. 🎯 Totaal Verbruik Mijlpaal
+### 3. Totaalverbruik mijlpaal bereikt
 
-**ID**: `total_consumption_milestone`
-**Categorie**: Doelen Tracking
-**Wanneer het triggert**: Wanneer cumulatief energieverbruik 100 kWh mijlpalen bereikt
+Gebruik deze **Als**-kaart voor een mijlpaal in het opgetelde energieverbruik. Het totaal loopt door van maand tot maand. Kies een waarde van 100 tot 50.000 kWh in stappen van 100 kWh.
 
-#### Configuratie
+Bijvoorbeeld: kies **Als → Totaalverbruik bereikte 300 kWh**. Voeg bij **En** een Logica-kaart toe die controleert of **Mijlpaal waarde** precies 300 is. Kies bij **Dan** een melding met de tag **Totaalverbruik**. De extra voorwaarde selecteert de gewenste mijlpaal als meerdere stappen tegelijk worden bereikt.
 
-```yaml
-WHEN: Totaal verbruik bereikt [milestone] kWh
-```
-
-**Parameters**:
-- `milestone` (100-50000 kWh): Mijlpaalwaarde
-  - Auto-triggert op: 100, 200, 300, ..., 1000, 1100, etc.
-  - **Increment**: Vast op 100 kWh stappen
-
-**Beschikbare Tokens**:
-- `total_consumption` (nummer): Huidig totaal verbruik in kWh
-- `milestone_value` (nummer): De mijlpaal die is bereikt
-
-#### Mijlpaal Gedrag
-
-**Eerste Run Inhaalslag**:
-Als je de app installeert met bestaand verbruik (bijv. 523 kWh):
-- Zal triggeren voor ALLE mijlpalen: 100, 200, 300, 400, 500
-- Dit is opzettelijk om gemiste mijlpalen in te halen
-- Volgende mijlpalen triggeren normaal (alleen nieuwe)
-
-**Deduplicatie**:
-- Elke mijlpaal triggert slechts één keer (ooit)
-- Bijgehouden in device store: `triggered_energy_milestones`
-- Overleeft app herstarten en updates
-- Kan handmatig worden gereset indien nodig
-
-#### Voorbeeld Flows
-
-**Maandelijks Budget Tracking**:
-```
-WHEN: Mijlpaal bereikt 300 kWh
-THEN: Stuur notificatie "Maandelijks budget bereikt: {{total_consumption}} kWh"
-  AND Bereken kosten: {{total_consumption}} * €0.30
-  AND Log naar Insights
-```
-
-**Seizoensgebonden Doel Tracking**:
-```
-WHEN: Mijlpaal bereikt 1000 kWh
-THEN: Stuur notificatie "Seizoensmijlpaal: {{milestone_value}} kWh"
-  AND Vergelijk met vorig jaar data
-  AND Stuur efficiëntierapport
-```
+De app houdt bij welke mijlpalen al zijn gemeld. Bij een bestaand verbruik kan de app ook eerder bereikte mijlpalen doorgeven.
 
 ---
 
@@ -236,9 +54,7 @@ THEN: Stuur notificatie "Seizoensmijlpaal: {{milestone_value}} kWh"
 
 ### 4. 🎯 COP Efficiëntie Check
 
-**ID**: `cop_efficiency_check`
-**Categorie**: Prestatiemonitoring
-**Wanneer waar**: Wanneer huidige COP drempel overschrijdt EN compressor draait
+**ID**: `cop_efficiency_check` **Categorie**: Prestatiemonitoring **Wanneer waar**: Wanneer huidige COP drempel overschrijdt EN compressor draait
 
 #### Configuratie
 
@@ -285,9 +101,7 @@ THEN: Stuur notificatie "Uitstekende efficiëntie ondanks koud weer!"
 
 ### 5. 📊 Dagelijkse COP Boven Drempel
 
-**ID**: `daily_cop_above_threshold`
-**Categorie**: Prestatiemonitoring
-**Wanneer waar**: Wanneer 24-uurs voortschrijdend gemiddelde COP drempel overschrijdt
+**ID**: `daily_cop_above_threshold` **Categorie**: Prestatiemonitoring **Wanneer waar**: Wanneer 24-uurs voortschrijdend gemiddelde COP drempel overschrijdt
 
 #### Configuratie
 
@@ -316,9 +130,7 @@ IF: Dagelijkse COP is boven/onder [threshold]
 
 ### 6. 📈 Maandelijkse COP Boven Drempel
 
-**ID**: `monthly_cop_above_threshold`
-**Categorie**: Lange-Termijn Prestaties
-**Wanneer waar**: Wanneer 30-dagen voortschrijdend gemiddelde COP drempel overschrijdt
+**ID**: `monthly_cop_above_threshold` **Categorie**: Lange-Termijn Prestaties **Wanneer waar**: Wanneer 30-dagen voortschrijdend gemiddelde COP drempel overschrijdt
 
 #### Configuratie
 
@@ -355,9 +167,7 @@ THEN: Stuur alarm "Efficiëntie daalt"
 
 ### 7. ✅ Temperatuurverschil
 
-**ID**: `temperature_differential`
-**Categorie**: Systeemgezondheid
-**Status**: ✅ **Productie-klaar** (beschikbaar in v2.7.x)
+**ID**: `temperature_differential` **Categorie**: Systeemgezondheid
 
 #### Configuratie
 
@@ -396,9 +206,7 @@ THEN: Stuur alarm "Mogelijke debietbeperking"
 
 ### 8. 🕐 Bereken Waarde van Tijdschema
 
-**ID**: `calculate_time_based_value`
-**Categorie**: Tijdgebaseerde Automatisering
-**Doel**: Evalueer huidige tijd tegen dagelijkse schema's om outputwaarden te berekenen
+**ID**: `calculate_time_based_value` **Categorie**: Tijdgebaseerde Automatisering **Doel**: Evalueer huidige tijd tegen dagelijkse schema's om outputwaarden te berekenen
 
 #### Overzicht
 
@@ -450,9 +258,7 @@ THEN: Bereken waarde van tijdschema
 
 ### 9. 🌡️ Ontvang Seizoensmodus
 
-**ID**: `get_seasonal_mode`
-**Categorie**: Seizoensgebonden Automatisering
-**Doel**: Automatisch verwarming/koeling seizoen detecteren op basis van huidige datum
+**ID**: `get_seasonal_mode` **Categorie**: Seizoensgebonden Automatisering **Doel**: Automatisch verwarming/koeling seizoen detecteren op basis van huidige datum
 
 #### Overzicht
 
@@ -511,9 +317,7 @@ THEN: Ontvang seizoensmodus
 
 ### 10. 📊 Bereken Waarde van Curve
 
-**ID**: `calculate_curve_value`
-**Categorie**: Dynamische Optimalisatie
-**Doel**: Bereken outputwaarden op basis van inputcondities met configureerbare curves
+**ID**: `calculate_curve_value` **Categorie**: Dynamische Optimalisatie **Doel**: Bereken outputwaarden op basis van inputcondities met configureerbare curves
 
 #### Overzicht
 
@@ -624,8 +428,7 @@ De kaarten hieronder zijn **alleen voor Aurora III**.
 
 ### 11. 🔥 Geforceerde Bijverwarming Schakelen (Aurora III)
 
-**ID**: `set_backup_heater`
-**Type**: Actie
+**ID**: `set_backup_heater` **Type**: Actie
 
 ```yaml
 THEN: Geforceerde bijverwarming [aan/uit] schakelen
@@ -637,8 +440,7 @@ THEN: Geforceerde bijverwarming [aan/uit] schakelen
 
 ### 12. 🚿 Tapwaterfunctie Schakelen (Aurora III)
 
-**ID**: `set_dhw_function`
-**Type**: Actie
+**ID**: `set_dhw_function` **Type**: Actie
 
 ```yaml
 THEN: Tapwaterfunctie [aan/uit] schakelen
@@ -650,8 +452,7 @@ THEN: Tapwaterfunctie [aan/uit] schakelen
 
 ### 13. 🤫 Stille Modus Instellen (Aurora III)
 
-**ID**: `set_silent_mode`
-**Type**: Actie
+**ID**: `set_silent_mode` **Type**: Actie
 
 ```yaml
 THEN: Stille modus instellen op [Uit/Niveau 1/Niveau 2]
@@ -663,8 +464,7 @@ THEN: Stille modus instellen op [Uit/Niveau 1/Niveau 2]
 
 ### 14. 🚿 Tapwater Wordt Verwarmd (Aurora III)
 
-**ID**: `dhw_heating_active`
-**Type**: Voorwaarde
+**ID**: `dhw_heating_active` **Type**: Voorwaarde
 
 ```yaml
 IF: Tapwater wordt wel/niet verwarmd
@@ -672,8 +472,7 @@ IF: Tapwater wordt wel/niet verwarmd
 
 ### 15. 🤫 Stille Modus Is (Aurora III)
 
-**ID**: `silent_mode_is`
-**Type**: Voorwaarde
+**ID**: `silent_mode_is` **Type**: Voorwaarde
 
 ```yaml
 IF: Stille modus is (niet) [Uit/Niveau 1/Niveau 2]
@@ -692,26 +491,12 @@ THEN: Stille modus instellen op Uit
 
 ---
 
-## Instellingen Configuratie
-
-### Vermogensdrempel Instelling
-
-Om aangepaste vermogensdrempel te configureren:
-1. Ga naar Apparaatinstellingen → Geavanceerd
-2. Vind "Power Threshold (W)" instelling
-3. Stel gewenste drempel in (100-10000W)
-4. Standaard: 3000W
-
-**Opmerking**: Als instelling niet bestaat, gebruikt trigger hardcoded default (3000W).
-
----
-
 ## Probleemoplossingsgids
 
 ### Algemene Problemen
 
 **Flow cards niet zichtbaar in Homey app**:
-1. Controleer app versie is 1.0.7 of hoger
+1. Kijk in de [Flow-kaartcatalogus](FLOW_CARDS_CATALOG.nl.md) of de kaart bij jouw driver hoort.
 2. Herstart Homey app
 3. Check flow card instellingen: Apparaatinstellingen → Flow Card Control
 4. Verzeker dat relevante capability data heeft (niet null)
@@ -728,22 +513,9 @@ Om aangepaste vermogensdrempel te configureren:
 3. Check specifieke voorwaarde vereisten (bijv. compressor draait voor COP)
 4. Schakel debug modus in en controleer logs
 
-### Diagnostische Commando's
+### Metingen en meldingen controleren
 
-**Controleer capability waarden**:
-```javascript
-// In Homey Developer Tools → Device Capabilities
-adlar_cop // Zou huidige COP moeten tonen
-adlar_fault // Zou 0 (geen storing) of storingscode moeten tonen
-measure_power // Zou huidig vermogen in watts moeten tonen
-meter_power.electric_total // Zou cumulatieve kWh moeten tonen
-```
-
-**Controleer getriggerde mijlpalen**:
-```javascript
-// In Homey Developer Tools → Device Storage
-triggered_energy_milestones // Array van getriggerde mijlpalen
-```
+Controleer bij je warmtepomp in Homey of de meting die je in de Flow gebruikt wordt bijgewerkt. Op het lokale dashboard kun je onder **Live** bijvoorbeeld het vermogen en de beschikbare COP-waarden bekijken. Test de meldingsactie los van de trigger als je wilt weten of Homey het bericht kan sturen.
 
 ---
 
@@ -789,9 +561,8 @@ THEN: Log naar Insights met alle relevante data
 - Voeg tijdgebaseerde condities toe (niet tussen 22:00-08:00)
 - Combineer meerdere checks voor notificeren
 
-**Prioriteer Alarmen**:
-- Kritiek: Storingen, vermogen overbelasting → Directe notificatie
-- Waarschuwing: Lage COP, hoog verbruik → Dagelijks overzicht
-- Info: Mijlpalen, goede prestaties → Wekelijkse samenvatting
+**Kies wanneer je een melding krijgt**
+
+Laat een melding meteen sturen voor een storingscode die je direct wilt zien. Neem waarden zoals het dagelijkse verbruik of de gemiddelde COP desgewenst op in een overzicht.
 
 ---

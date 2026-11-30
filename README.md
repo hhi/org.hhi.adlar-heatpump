@@ -19,7 +19,7 @@ Local control and monitoring for Adlar Castra Aurora heat pumps on Homey Pro.
 
 **Screenshot catalogs** · [Device settings](docs/setup/guide/SETTINGS_CATALOG.en.md) ·
 [Dashboards](docs/setup/guide/DASHBOARD_CATALOG.nl.md) (Dutch) ·
-[Flow cards](docs/setup/guide/FLOW_CARDS_CATALOG.nl.md) (Dutch)
+[Flow cards](docs/setup/guide/FLOW_CARDS_CATALOG.en.md)
 
 Choose the driver that matches your heat-pump model and connection.
 
@@ -142,9 +142,9 @@ dynamic electricity prices.
 
 ## Homey Flows
 
-- [Flow card catalog by driver](docs/setup/guide/FLOW_CARDS_CATALOG.nl.md)
-  (Dutch) to see the cards in Homey, including Homey-generated cards and
-  Logic conditions.
+- [Flow card catalog by driver](docs/setup/guide/FLOW_CARDS_CATALOG.en.md)
+  to see the cards in Homey, including Homey-generated cards and Logic
+  conditions. The screenshots show Homey in Dutch.
 - [Adlar Flow card reference](docs/setup/guide/FLOW_CARDS_REFERENCE.en.md) to
   look up arguments, tags and examples for the cards provided by the app.
 - [Flow guide](docs/setup/guide/FLOW_CARDS_GUIDE.en.md) to build your first Flows.

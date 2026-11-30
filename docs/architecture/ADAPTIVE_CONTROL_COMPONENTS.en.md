@@ -1,5 +1,7 @@
 # Adlar Heat Pump — Adaptive Control System
 
+> Historical implementation overview. For current controls and heating curve settings, see [Adaptive control settings](../setup/guide/CONTROL_SETTINGS_GUIDE.en.md).
+
 **Version:** 2.8.x | **Date:** March 2026
 
 ---
@@ -482,14 +484,11 @@ THEN: Get COP metrics
 | DPS | Capability | Description |
 |-----|------------|-------------|
 | 4 | `target_temperature` | Target temperature (direct control) |
-| 13 | `adlar_enum_countdown_set` | Heating curve (**MUST be OFF!**) |
+| 13 | `adlar_enum_countdown_set` | Heating curve selection |
 | 21 | `measure_temperature.temp_top` | Supply temperature |
 | 22 | `measure_temperature.temp_bottom` | Return temperature |
 | 26 | `measure_temperature.around_temp` | Outdoor temperature |
 | 27 | `adlar_state_compressor_state` | Compressor status |
-
-> [!CAUTION]
-> **NEVER** manually change the heating curve (DPS 13)! It must always be OFF for adaptive control.
 
 ### Formulas
 
