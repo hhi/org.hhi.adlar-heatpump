@@ -22,6 +22,8 @@ interface TelemetryCheck {
   optimal?: string;
   ok: boolean;
   interpretation?: string;
+  /** Shown in the report but not counted in the telemetry score */
+  informational?: boolean;
   [key: string]: unknown;
 }
 
@@ -96,7 +98,6 @@ const TRANSLATIONS: Record<string, Translations> = {
       supply_low: 'Aanvoertemperatuur is laag — controleer of warmtevraag wordt gehaald',
       superheat_high: 'Discharge superheat is hoog — EEV-afstelling kan inefficiënt zijn',
       superheat_low: 'Discharge superheat is laag — risico op nat koelmiddel bij compressor',
-      condenser_dirty: 'Condensatie approach is hoog — warmtewisselaar mogelijk vervuild of kalk',
       pressure_high: 'Druktemperatuurverschil is hoog — mogelijk overbelasting of koudemiddeltekort',
       no_flow: 'Geen waterdebiet bij actieve compressor — controleer circulatiepomp',
       disconnect_high: 'Veel verbindingsonderbrekingen — controleer WiFi-signaalsterkte',
@@ -126,6 +127,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       optimal_range: 'Optimaal bereik',
       too_high: 'Te hoog ingesteld',
       too_low: 'Onderdimensionering of laag vermogen',
+      informational: 'Alleen ter informatie; geen bevestigde grenswaarde voor dit model',
     },
   },
   en: {
@@ -145,7 +147,6 @@ const TRANSLATIONS: Record<string, Translations> = {
       supply_low: 'Supply temperature is low — check if heat demand is being met',
       superheat_high: 'Discharge superheat is high — EEV adjustment may be inefficient',
       superheat_low: 'Discharge superheat is low — risk of liquid refrigerant at compressor',
-      condenser_dirty: 'Condensation approach is high — heat exchanger may be fouled or scaled',
       pressure_high: 'Pressure temperature spread is high — possible overload or refrigerant shortage',
       no_flow: 'No water flow with active compressor — check circulation pump',
       disconnect_high: 'Many connection interruptions — check WiFi signal strength',
@@ -175,6 +176,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       optimal_range: 'Optimal range',
       too_high: 'Set too high',
       too_low: 'Undersized or low power',
+      informational: 'For information only; no confirmed limit for this model',
     },
   },
   de: {
@@ -194,7 +196,6 @@ const TRANSLATIONS: Record<string, Translations> = {
       supply_low: 'Vorlauftemperatur ist niedrig — prüfen ob Wärmebedarf gedeckt wird',
       superheat_high: 'Heißgas-Überhitzung ist hoch — EEV-Einstellung kann ineffizient sein',
       superheat_low: 'Heißgas-Überhitzung ist niedrig — Risiko von flüssigem Kältemittel am Kompressor',
-      condenser_dirty: 'Kondensationsannäherung ist hoch — Wärmetauscher möglicherweise verschmutzt oder verkalkt',
       pressure_high: 'Drucktemperaturunterschied ist hoch — mögliche Überlastung oder Kältemittelmangel',
       no_flow: 'Kein Wasserdurchfluss bei aktivem Kompressor — Umwälzpumpe prüfen',
       disconnect_high: 'Viele Verbindungsunterbrechungen — WiFi-Signalstärke prüfen',
@@ -224,6 +225,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       optimal_range: 'Optimaler Bereich',
       too_high: 'Zu hoch eingestellt',
       too_low: 'Unterdimensioniert oder geringe Leistung',
+      informational: 'Nur zur Information; kein bestätigter Grenzwert für dieses Modell',
     },
   },
   fr: {
@@ -243,7 +245,6 @@ const TRANSLATIONS: Record<string, Translations> = {
       supply_low: 'Température de départ faible — vérifier si la demande de chaleur est satisfaite',
       superheat_high: 'Surchauffe de refoulement élevée — le réglage EEV peut être inefficace',
       superheat_low: 'Surchauffe de refoulement faible — risque de réfrigérant liquide au compresseur',
-      condenser_dirty: 'Approche de condensation élevée — échangeur de chaleur possiblement encrassé ou entartré',
       pressure_high: 'Écart de température de pression élevé — surcharge possible ou manque de réfrigérant',
       no_flow: 'Pas de débit d\'eau avec compresseur actif — vérifier la pompe de circulation',
       disconnect_high: 'Nombreuses interruptions de connexion — vérifier la force du signal WiFi',
@@ -273,6 +274,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       optimal_range: 'Plage optimale',
       too_high: 'Réglage trop élevé',
       too_low: 'Sous-dimensionné ou faible puissance',
+      informational: 'À titre indicatif uniquement ; aucune limite confirmée pour ce modèle',
     },
   },
 };
@@ -610,7 +612,8 @@ export class PerformanceReportService {
 
     // ── Refrigerant circuit checks ──
     const dischargeSuperHeatCheck: TelemetryCheck = { ok: true };
-    const condensationApproachCheck: TelemetryCheck = { ok: true };
+    // Condensation approach: not measured for Aurora III; shown as informational, not scored
+    const condensationApproachCheck: TelemetryCheck = { ok: true, informational: true };
     const pressureTempSpreadCheck: TelemetryCheck = { ok: true };
 
     // ── Operational efficiency checks ──
@@ -659,12 +662,12 @@ export class PerformanceReportService {
     // ── Calculate telemetry score ──
     const allChecks = [
       waterDeltaCheck, deltaVsCompressorCheck, flowIndicationCheck,
-      dischargeSuperHeatCheck, condensationApproachCheck, pressureTempSpreadCheck,
+      dischargeSuperHeatCheck, pressureTempSpreadCheck,
       temperatureLiftCheck, supplyTempCheck,
     ];
 
-    // Operational efficiency checks (cat 3) weight double
-    const checkWeights = [1, 1, 1, 1, 1, 1, 2, 2]; // Last two are cat 3
+    // Operational efficiency checks (cat 3) weight double; the condensation approach is not scored
+    const checkWeights = [1, 1, 1, 1, 1, 2, 2]; // Last two are cat 3
     let totalWeight = 0;
     let weightedOk = 0;
     allChecks.forEach((check, i) => {
@@ -704,7 +707,8 @@ export class PerformanceReportService {
   private scoreHealth(t: Translations): DomainScore {
     const disconnects = this.getCapNum('adlar_daily_disconnect_count');
     const fault = this.device.getCapabilityValue('adlar_fault') as string | null;
-    const connectionStatus = this.device.getCapabilityValue('adlar_connection_status') as string | null;
+    // Boolean capability: independent of the localized, timestamped status text
+    const connectionActive = this.device.getCapabilityValue('adlar_connection_active') as boolean | null;
 
     let score = 100;
 
@@ -719,13 +723,8 @@ export class PerformanceReportService {
       score -= 25;
     }
 
-    // Connection status
-    const normalizedConnectionStatus = connectionStatus?.trim().toLowerCase() ?? '';
-    const isConnectedStatus = normalizedConnectionStatus === ''
-      || normalizedConnectionStatus === 'connected'
-      || normalizedConnectionStatus === 'online'
-      || normalizedConnectionStatus.startsWith('connected:');
-    if (!isConnectedStatus) {
+    // Connection status: only a confirmed lost connection costs points; null = unknown, no penalty
+    if (connectionActive === false) {
       score -= 20;
     }
 
@@ -821,10 +820,6 @@ export class PerformanceReportService {
       if (tel.refrigerantCircuit?.dischargeSuperHeat && !tel.refrigerantCircuit.dischargeSuperHeat.ok) {
         const sh = tel.refrigerantCircuit.dischargeSuperHeat.value ?? 25;
         recs.push(sh < 10 ? t.recommendations.superheat_low : t.recommendations.superheat_high);
-      }
-
-      if (tel.refrigerantCircuit?.condensationApproach && !tel.refrigerantCircuit.condensationApproach.ok) {
-        recs.push(t.recommendations.condenser_dirty);
       }
 
       if (tel.refrigerantCircuit?.pressureTempSpread && !tel.refrigerantCircuit.pressureTempSpread.ok) {

@@ -52,5 +52,11 @@
     "nl": "Vermogensmeldingen gebruiken nu de drempel die je per Flow instelt. De Flow-kaartcatalogus is beschikbaar in het Nederlands, Engels, Duits en Frans.",
     "de": "Leistungsalarme verwenden jetzt den Schwellenwert des jeweiligen Flows. Der Flow-Kartenkatalog ist auf Deutsch, Englisch, Niederländisch und Französisch verfügbar.",
     "fr": "Les alertes de puissance utilisent désormais le seuil défini dans chaque Flow. Le catalogue des cartes Flow est disponible en français, en anglais, en néerlandais et en allemand."
+  },
+  "3.13.6": {
+    "en": "The performance report no longer deducts health points while the connection works and no longer reports that the heat exchanger may be dirty. SCOP now counts at most one measurement per hour.",
+    "nl": "Het prestatierapport trekt bij een werkende verbinding geen gezondheidspunten meer af en meldt niet langer dat de warmtewisselaar mogelijk vervuild is. SCOP telt nu hoogstens één meting per uur.",
+    "de": "Der Leistungsbericht zieht bei funktionierender Verbindung keine Gesundheitspunkte mehr ab und meldet nicht mehr, dass der Wärmetauscher verschmutzt sein könnte. SCOP zählt jetzt höchstens eine Messung pro Stunde.",
+    "fr": "Le rapport de performance ne retire plus de points de santé lorsque la connexion fonctionne et ne signale plus que l'échangeur de chaleur pourrait être encrassé. Le SCOP compte désormais au plus une mesure par heure."
   }
 }

@@ -88,6 +88,8 @@ export class SCOPCalculator {
   private homey: HomeyLogger;
   private dailyData: Map<string, DailyCOPSummary> = new Map();
   private currentSeasonStart: number = 0;
+  /** Last logged data sufficiency, so the warning is logged on a change only */
+  private lastInsufficientData: boolean | null = null;
 
   constructor(homey: HomeyLogger) {
     this.homey = homey;
@@ -113,11 +115,14 @@ export class SCOPCalculator {
   }
 
   /**
-   * Add a COP measurement to the seasonal data
+   * Add a COP measurement to the seasonal data.
+   * Only the first measurement of each UTC hour is kept, so every hour with data counts once,
+   * whatever the measuring interval of the driver.
+   * @returns true if the measurement was added, false if it was ignored
    */
-  public addCOPMeasurement(measurement: COPMeasurement): void {
+  public addCOPMeasurement(measurement: COPMeasurement): boolean {
     if (!this.isInHeatingSeason(measurement.timestamp)) {
-      return; // Ignore measurements outside heating season
+      return false; // Ignore measurements outside heating season
     }
 
     const date = this.getDateString(measurement.timestamp);
@@ -128,9 +133,14 @@ export class SCOPCalculator {
       this.dailyData.set(date, dailySummary);
     }
 
+    const hourKey = this.getHourKey(measurement.timestamp);
+    if (dailySummary.measurements.some((m) => this.getHourKey(m.timestamp) === hourKey)) {
+      return false; // This UTC hour already has a measurement
+    }
+
     // Add measurement to daily summary
     dailySummary.measurements.push(measurement);
-    dailySummary.totalHours += 1; // Assuming hourly measurements
+    dailySummary.totalHours += 1; // One measurement per UTC hour
 
     // Update method breakdown
     const { method } = measurement;
@@ -141,6 +151,7 @@ export class SCOPCalculator {
 
     // Cleanup old data if needed
     this.cleanupOldSeasonalData();
+    return true;
   }
 
   /**
@@ -155,8 +166,15 @@ export class SCOPCalculator {
 
     // Check minimum data requirements
     const totalHours = seasonalData.reduce((sum, day) => sum + day.totalHours, 0);
-    if (totalHours < DeviceConstants.SCOP_QUALITY_REQUIREMENTS.HIGH_QUALITY_HOURS_MIN) {
-      this.homey.log(`⚠️ SCOP: Insufficient data (${totalHours}h < ${DeviceConstants.SCOP_QUALITY_REQUIREMENTS.HIGH_QUALITY_HOURS_MIN}h required)`);
+    const minHours = DeviceConstants.SCOP_QUALITY_REQUIREMENTS.HIGH_QUALITY_HOURS_MIN;
+    const insufficientData = totalHours < minHours;
+    if (insufficientData !== this.lastInsufficientData) {
+      this.lastInsufficientData = insufficientData;
+      if (insufficientData) {
+        this.homey.log(`⚠️ SCOP: Insufficient data (${totalHours} hours with measurements < ${minHours} required)`);
+      } else {
+        this.homey.log(`SCOP: Enough data (${totalHours} hours with measurements)`);
+      }
     }
 
     // Map daily data to temperature bins
@@ -385,6 +403,11 @@ export class SCOPCalculator {
     return new Date(timestamp).toISOString().split('T')[0];
   }
 
+  /** UTC hour of a timestamp, e.g. 2026-12-07T14 */
+  private getHourKey(timestamp: number): string {
+    return new Date(timestamp).toISOString().slice(0, 13);
+  }
+
   private getCurrentSeasonData(): DailyCOPSummary[] {
     const currentSeason: DailyCOPSummary[] = [];
 
@@ -443,8 +466,9 @@ export class SCOPCalculator {
   private formatDataQualityDescription(qualityMetrics: QualityMetrics, totalHours: number): string {
     const { overallQualityScore, method3Contribution } = qualityMetrics;
 
-    if (totalHours < 100) {
-      return 'Insufficient data - collect more measurements';
+    const minHours = DeviceConstants.SCOP_QUALITY_REQUIREMENTS.HIGH_QUALITY_HOURS_MIN;
+    if (totalHours < minHours) {
+      return `Insufficient data - ${totalHours} of ${minHours} hours with measurements`;
     }
 
     if (method3Contribution > 0.5) {
@@ -515,11 +539,52 @@ export class SCOPCalculator {
     if (data.dailyData && Array.isArray(data.dailyData)) {
       this.dailyData = new Map(data.dailyData);
       this.homey.log(`SCOPCalculator: Imported ${this.dailyData.size} daily summaries from storage`);
+      this.regroupToHourlyMeasurements();
     }
 
     if (typeof data.currentSeasonStart === 'number') {
       this.currentSeasonStart = data.currentSeasonStart;
       this.homey.log(`SCOPCalculator: Restored season start year: ${this.currentSeasonStart}`);
+    }
+  }
+
+  /**
+   * Rebuild the stored daily summaries with one measurement per UTC hour (the first one).
+   * Older data could count a measurement every 30 seconds as an hour. Running this again on
+   * already regrouped data gives the same totals.
+   */
+  private regroupToHourlyMeasurements(): void {
+    let hoursBefore = 0;
+    let hoursAfter = 0;
+
+    for (const daily of this.dailyData.values()) {
+      if (!Array.isArray(daily.measurements)) continue;
+      hoursBefore += daily.totalHours;
+
+      const byHour = new Map<string, COPMeasurement>();
+      const sorted = [...daily.measurements].sort((a, b) => a.timestamp - b.timestamp);
+      for (const measurement of sorted) {
+        const hourKey = this.getHourKey(measurement.timestamp);
+        if (!byHour.has(hourKey)) byHour.set(hourKey, measurement);
+      }
+
+      daily.measurements = Array.from(byHour.values());
+      daily.totalHours = daily.measurements.length;
+      daily.methodBreakdown = {};
+      for (const measurement of daily.measurements) {
+        daily.methodBreakdown[measurement.method] = (daily.methodBreakdown[measurement.method] || 0) + 1;
+      }
+      if (daily.measurements.length === 0) {
+        daily.weightedCOP = 0;
+        daily.qualityScore = 0;
+      } else {
+        this.updateDailySummary(daily);
+      }
+      hoursAfter += daily.totalHours;
+    }
+
+    if (hoursBefore !== hoursAfter) {
+      this.homey.log(`SCOPCalculator: Regrouped stored data to one measurement per UTC hour (${hoursBefore} → ${hoursAfter} hours)`);
     }
   }
 
