@@ -26,6 +26,7 @@ See the [contributing guide](../CONTRIBUTING.md) and the
 - [Historical adaptive control components](architecture/ADAPTIVE_CONTROL_COMPONENTS.en.md)
 - [Architecture decision records](architecture/)
 - [Tuya dashboard design (ADR-068)](architecture/ADR-068-TUYA-DASHBOARD.md)
+- [Performance report (ADR-069)](architecture/ADR-069-PRESTATIERAPPORT.md)
 - [Tuya datapoint mapping](architecture/DPS_MAPPING.md)
 - [Error handling](architecture/ERROR_HANDLING.md) and
   [heartbeat mechanism](architecture/HEARTBEAT_MECHANISM.md)

@@ -58,5 +58,11 @@
     "nl": "Het prestatierapport trekt bij een werkende verbinding geen gezondheidspunten meer af en meldt niet langer dat de warmtewisselaar mogelijk vervuild is. SCOP telt nu hoogstens één meting per uur.",
     "de": "Der Leistungsbericht zieht bei funktionierender Verbindung keine Gesundheitspunkte mehr ab und meldet nicht mehr, dass der Wärmetauscher verschmutzt sein könnte. SCOP zählt jetzt höchstens eine Messung pro Stunde.",
     "fr": "Le rapport de performance ne retire plus de points de santé lorsque la connexion fonctionne et ne signale plus que l'échangeur de chaleur pourrait être encrassé. Le SCOP compte désormais au plus une mesure par heure."
+  },
+  "3.14.0": {
+    "en": "The performance report now only scores efficiency, the water circuit and health, and compares the COP with what is possible at the supply and outdoor temperature. Building, defrost, energy and prices are shown for information, and all texts appear in your own language.",
+    "nl": "Het prestatierapport geeft alleen nog een score voor efficiëntie, watercircuit en gezondheid, en vergelijkt de COP met wat bij de aanvoer- en buitentemperatuur mogelijk is. Gebouw, ontdooiing, energie en prijzen staan erbij ter informatie, en alle teksten verschijnen in je eigen taal.",
+    "de": "Der Leistungsbericht bewertet jetzt nur noch Effizienz, Wasserkreislauf und Gesundheit und vergleicht die COP mit dem, was bei der Vorlauf- und Außentemperatur möglich ist. Gebäude, Abtauung, Energie und Preise werden zur Information angezeigt, und alle Texte erscheinen in Ihrer Sprache.",
+    "fr": "Le rapport de performance ne note plus que l'efficacité, le circuit d'eau et la santé, et compare le COP à ce qui est possible pour la température de départ et la température extérieure. Le bâtiment, le dégivrage, l'énergie et les prix sont affichés à titre indicatif, et tous les textes apparaissent dans votre langue."
   }
 }

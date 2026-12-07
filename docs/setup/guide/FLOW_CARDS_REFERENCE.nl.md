@@ -1845,9 +1845,9 @@ installateur dat aangeeft; gebruik de kaart niet in een automatische flow.
 **Actie** · Aurora I/II via Tuya · Aurora I/II via Modbus · Aurora III via
 Modbus
 
-Genereer een uitgebreid warmtepomp prestatierapport met scores over 7 domeinen
-(efficiëntie, gebouw, ontdooiing, energie, prijzen, telemetrie, gezondheid).
-Retourneert totaalscore, beoordeling en bruikbare aanbevelingen.
+Genereer een prestatierapport. Efficiëntie, watercircuit en gezondheid krijgen
+een score; gebouw, ontdooiing, energie en prijzen staan erbij ter informatie.
+Retourneert totaalscore, beoordeling en aanbevelingen.
 
 Tokens: Totaalscore (0-100), Beoordeling, Samenvatting, Aanbevelingen, Volledig
 rapport (JSON)

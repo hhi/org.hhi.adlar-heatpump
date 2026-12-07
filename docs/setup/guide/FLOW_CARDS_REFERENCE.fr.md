@@ -1884,9 +1884,9 @@ ALORS Régler le mode silencieux sur Arrêt
 **Action** · Aurora I/II via Tuya · Aurora I/II via Modbus · Aurora III via
 Modbus
 
-Générez un rapport complet de performance de la pompe à chaleur avec des scores
-dans 7 domaines (efficacité, bâtiment, dégivrage, énergie, prix, télémétrie,
-santé). Retourne le score global, l'évaluation et des recommandations pratiques.
+Génère un rapport de performance. L'efficacité, le circuit d'eau et la santé
+sont notés ; le bâtiment, le dégivrage, l'énergie et les prix sont affichés à
+titre indicatif. Retourne le score global, l'évaluation et les recommandations.
 
 Tokens: Score global (0-100), Évaluation, Résumé, Recommandations, Rapport
 complet (JSON)
