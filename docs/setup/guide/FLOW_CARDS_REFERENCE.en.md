@@ -1812,9 +1812,9 @@ THEN Switch hot water function off
 **Action** · Aurora I/II via Tuya · Aurora I/II via Modbus · Aurora III via
 Modbus
 
-Generate a comprehensive heat pump performance report with scores across 7
-domains (efficiency, building, defrost, energy, pricing, telemetry, health).
-Returns overall score, rating, and actionable recommendations.
+Generate a performance report. Efficiency, the water circuit and health are
+scored; building, defrost, energy and prices are shown for information. Returns
+overall score, rating and recommendations.
 
 Tokens: Overall score (0-100), Rating, Summary, Recommendations, Full report
 (JSON)

@@ -189,13 +189,6 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
 
 // v3.4.3 (G12): diagnostics status follows the insights rule and the confidence threshold
 // v3.4.3 (G12b): the performance report reads confidence from learning.confidence
-const T = {
-  domainNames: { building: 'building' },
-  ratings: {
-    excellent: 'excellent', good: 'good', fair: 'fair', poor: 'poor',
-  },
-};
-
 for (const driver of ['tuya', 'modbus', 'aurora3']) {
   // A learned model: past the initial phase, with a fixed confidence (private in TS; isolates the status rule)
   const learnedService = (confidence) => {
@@ -237,10 +230,13 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
       getCapabilityValue: (key) => caps[key] ?? null,
       homey: { i18n: { getLanguage: () => 'en' } },
     };
-    const report = new PerformanceReportService({ device, logger: () => {} });
-    assert.strictEqual(report.scoreBuilding(T).score, 99);
+    // v3.14.0 (ADR-069): the building model is informational; the confidence is reported, not scored
+    const service = new PerformanceReportService({ device, logger: () => {} });
+    const { building } = service.generateReport().scores;
+    assert.strictEqual(building.status, 'informational');
+    assert.strictEqual(building.confidence, 99);
 
     caps.building_model_diagnostics = JSON.stringify({ learning: { confidence: 20 } });
-    assert.strictEqual(report.scoreBuilding(T).status, 'learning');
+    assert.strictEqual(service.generateReport().scores.building.status, 'learning');
   });
 }

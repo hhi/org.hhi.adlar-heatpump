@@ -4,9 +4,44 @@
 /* eslint-disable import/extensions */
 import Homey from 'homey';
 
+/**
+ * Performance report (v3.14.0, see ADR-069).
+ *
+ * The report is a list of signals with a score. Only what is measured is scored:
+ * efficiency (COP against the Carnot limit for the supply and outdoor temperature),
+ * the water circuit while heating, and health. Building, defrost, energy and pricing
+ * are shown for information. Refrigerant values are informational: their measuring
+ * points and limits are not confirmed for these models.
+ *
+ * Efficiency and water circuit use samples of the last 24 hours, kept in the device
+ * store, so that the hourly score does not depend on whether the compressor happens
+ * to run at the moment of the report.
+ *
+ * The three driver copies of this service (Tuya, Aurora I/II, Aurora III) differ only
+ * in the CAPS table below.
+ */
+
+// ─── Driver capabilities ─────────────────────────────────────────────────────
+
+type CapKey = 'inlet' | 'outlet' | 'ambient' | 'discharge' | 'highPressureSat' | 'lowPressureSat'
+  | 'condenser' | 'compressorFreq' | 'waterTarget';
+
+/** Capability IDs of this driver; null = not available on this model. */
+const CAPS: Record<CapKey, string | null> = {
+  inlet: 'measure_temperature.inlet',
+  outlet: 'measure_temperature.outlet',
+  ambient: 'measure_temperature.ambient',
+  discharge: 'measure_temperature.exhaust',
+  highPressureSat: null,
+  lowPressureSat: null,
+  condenser: null,
+  compressorFreq: 'measure_frequency.compressor_freq',
+  waterTarget: 'target_temperature',
+};
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type DomainStatus = 'scored' | 'learning' | 'disabled' | 'unavailable';
+type DomainStatus = 'scored' | 'informational' | 'learning' | 'disabled' | 'unavailable';
 
 interface DomainScore {
   status: DomainStatus;
@@ -20,18 +55,18 @@ interface DomainScore {
 interface TelemetryCheck {
   value?: number;
   optimal?: string;
-  ok: boolean;
-  interpretation?: string;
+  /** Present on scored checks only */
+  ok?: boolean;
   /** Shown in the report but not counted in the telemetry score */
   informational?: boolean;
+  interpretation?: string;
   [key: string]: unknown;
 }
 
 interface TelemetrySubCategories {
   waterCircuit: {
     waterDelta: TelemetryCheck;
-    deltaVsCompressor: TelemetryCheck & { correlation?: number };
-    flowIndication: TelemetryCheck & { flow?: number; compressorActive?: boolean };
+    flowIndication: TelemetryCheck;
   };
   refrigerantCircuit: {
     dischargeSuperHeat: TelemetryCheck;
@@ -39,7 +74,7 @@ interface TelemetrySubCategories {
     pressureTempSpread: TelemetryCheck;
   };
   operationalEfficiency: {
-    temperatureLift: TelemetryCheck & { rating?: string };
+    temperatureLift: TelemetryCheck;
     supplyTempOptimality: TelemetryCheck;
   };
 }
@@ -68,16 +103,61 @@ export interface PerformanceReportServiceOptions {
   logger?: (message: string, ...args: unknown[]) => void;
 }
 
+/** One sample per report run (at most one per SAMPLE_MIN_INTERVAL_MS), kept for 24 hours */
+interface ReportSample {
+  at: number;
+  ambient?: number;
+  /** Only while heating: COP divided by the Carnot COP of supply and outdoor temperature */
+  carnot?: number;
+  /** Only while heating: |supply − return| in K */
+  delta?: number;
+  /** Only while heating and with a flow sensor: false = no flow */
+  flowOk?: boolean;
+}
+
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const SAMPLE_STORE_KEY = 'performance_report_samples';
+const SAMPLE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const SAMPLE_MIN_INTERVAL_MS = 50 * 60 * 1000;
+const SAMPLE_MAX_COUNT = 48;
+
+/**
+ * Carnot ratio bands: COP / (T_supply / (T_supply − T_outdoor)), water-side temperatures in K.
+ * Rule of thumb for air-to-water heat pumps: about 0.35–0.45 is usual.
+ */
+const CARNOT_BANDS: Array<[number, number]> = [[0.45, 95], [0.40, 85], [0.35, 75], [0.30, 60], [0.25, 45]];
+const CARNOT_FLOOR_SCORE = 25;
+/** Below this supply − outdoor difference the Carnot COP is too sensitive to compare */
+const MIN_LIFT_K = 10;
+/** Supply − return above this points to a low water flow (design ΔT is usually about 5 K) */
+const WATER_DELTA_MAX_K = 7;
+/** A signal counts when it shows in at least this share of the samples */
+const SIGNAL_SHARE = 0.5;
+/** Defrosting is usual at or below this outdoor temperature */
+const DEFROST_USUAL_UP_TO_C = 7;
+const DEFROST_ADVICE_MIN_COUNT = 4;
+const DISCONNECT_ADVICE_ABOVE = 5;
+
+/** Domains that can receive a score; the others are informational */
+const SCORABLE_DOMAINS = ['efficiency', 'telemetry', 'health'] as const;
+const DOMAIN_WEIGHTS: Record<string, number> = {
+  efficiency: 2.0,
+  telemetry: 1.5,
+  health: 1.5,
+};
+
 // ─── Translations ────────────────────────────────────────────────────────────
 
 interface Translations {
-  ratings: Record<string, string>;
+  ratings: Record<'excellent' | 'good' | 'fair' | 'poor', string>;
   recommendations: Record<string, string>;
   summaryTemplate: string;
-  summaryPartial: string;
+  summaryNotScored: string;
   summaryDisabled: string;
   domainNames: Record<string, string>;
   telemetry: Record<string, string>;
+  detail: Record<string, string>;
 }
 
 const TRANSLATIONS: Record<string, Translations> = {
@@ -86,26 +166,19 @@ const TRANSLATIONS: Record<string, Translations> = {
       excellent: 'uitstekend', good: 'goed', fair: 'matig', poor: 'slecht',
     },
     recommendations: {
-      defrost_high: 'Defrost-frequentie is hoger dan normaal bij deze temperatuur — controleer buitenunit',
-      cop_stable: 'COP-trend is stabiel — goede prestatie',
-      cop_low: 'COP is lager dan verwacht — controleer verwarmingscurve-instelling',
-      cop_excellent: 'Uitstekende COP-waarde — warmtepomp werkt zeer efficiënt',
-      building_learning: 'Gebouwmodel is nog aan het leren — scores worden nauwkeuriger na meer data',
-      delta_high: 'Water ΔT is hoog — controleer waterdebiet en filter',
-      delta_low: 'Water ΔT is laag — debiet mogelijk te hoog of lage warmtevraag',
-      lift_high: 'Temperature lift is hoog — verwarmingscurve mogelijk te steil ingesteld',
-      supply_high: 'Aanvoertemperatuur is hoger dan optimaal — overweeg lagere curve-instelling',
-      supply_low: 'Aanvoertemperatuur is laag — controleer of warmtevraag wordt gehaald',
-      superheat_high: 'Discharge superheat is hoog — EEV-afstelling kan inefficiënt zijn',
-      superheat_low: 'Discharge superheat is laag — risico op nat koelmiddel bij compressor',
-      pressure_high: 'Druktemperatuurverschil is hoog — mogelijk overbelasting of koudemiddeltekort',
-      no_flow: 'Geen waterdebiet bij actieve compressor — controleer circulatiepomp',
-      disconnect_high: 'Veel verbindingsonderbrekingen — controleer WiFi-signaalsterkte',
-      energy_high: 'Energieverbruik is hoger dan gemiddeld voor dit seizoen',
-      pricing_savings: 'Dynamisch tarief: er is bespaard door slim gebruik van goedkope uren',
+      cop_high: 'COP is hoog voor de aanvoer- en buitentemperatuur van de afgelopen 24 uur',
+      cop_normal: 'COP past bij de aanvoer- en buitentemperatuur van de afgelopen 24 uur',
+      cop_low: 'COP is laag voor de aanvoer- en buitentemperatuur van de afgelopen 24 uur — houd de COP de komende dagen in de gaten',
+      building_learning: 'Gebouwmodel is nog aan het leren — de gegevens worden nauwkeuriger na meer metingen',
+      defrost_frequent: 'Veel ontdooicycli ({count} in 24 uur) bij een buitentemperatuur boven {limit} °C — controleer of de buitenunit vrij en schoon is',
+      delta_high: 'Groot verschil tussen aanvoer- en retourtemperatuur (gemiddeld {value} K) — controleer waterdebiet en filter',
+      no_flow: 'Geen waterdebiet gemeten terwijl de compressor verwarmde — controleer de circulatiepomp',
+      disconnect_high: 'Veel verbindingsonderbrekingen vandaag ({count}) — controleer de netwerkverbinding',
+      fault_active: 'Storingscode {fault} is actief — zie de storingsmelding van de warmtepomp',
+      connection_lost: 'Geen verbinding met de warmtepomp op het moment van het rapport',
     },
-    summaryTemplate: 'Je warmtepomp presteert {rating} ({score}/100 op basis van {scored} van {total} domeinen).',
-    summaryPartial: ' {missing} niet beschikbaar.',
+    summaryTemplate: 'Je warmtepomp presteert {rating} ({score}/100 op basis van {scored} van {total} beoordeelde onderdelen).',
+    summaryNotScored: ' Niet beoordeeld: {list}.',
     summaryDisabled: ' Activeer {disabled} voor een vollediger rapport.',
     domainNames: {
       efficiency: 'Efficiëntie',
@@ -117,17 +190,38 @@ const TRANSLATIONS: Record<string, Translations> = {
       health: 'Gezondheid',
     },
     telemetry: {
-      normal_flow: 'Normaal debiet',
-      high_flow: 'Te hoog debiet of lage last',
-      low_flow: 'Te laag debiet, pomp/filter controleren',
-      linear: 'Lineair verband',
-      nonlinear: 'Niet-lineair, lucht in systeem?',
-      curve_ok: 'Verwarmingscurve passend',
-      curve_steep: 'Verwarmingscurve te steil',
-      optimal_range: 'Optimaal bereik',
-      too_high: 'Te hoog ingesteld',
-      too_low: 'Onderdimensionering of laag vermogen',
+      delta_ok: 'Normaal temperatuurverschil',
+      delta_high: 'Groot temperatuurverschil; mogelijk te laag debiet',
+      flow_ok: 'Debiet gemeten tijdens verwarmen',
+      flow_none: 'Geen debiet tijdens verwarmen',
       informational: 'Alleen ter informatie; geen bevestigde grenswaarde voor dit model',
+    },
+    detail: {
+      carnot: 'Carnot-rendement {ratio} (gemiddelde van {n} momentopnames in 24 uur)',
+      cop: 'COP {value}',
+      cop_daily: 'dag-COP {value}',
+      scop: 'SCOP {value}',
+      not_heating: 'Geen momentopname tijdens verwarmen in de afgelopen 24 uur',
+      no_cop: 'Geen COP-gegevens',
+      ua: 'UA {value}',
+      tau: 'τ {value} uur',
+      profile: 'profiel {value}',
+      confidence: 'zekerheid {value}%',
+      no_building: 'Geen gegevens van het gebouwmodel',
+      defrost: '{count} cycli, {minutes} min ({share}% van de dag)',
+      no_defrost: 'Geen ontdooigegevens',
+      energy_today: '{value} kWh vandaag',
+      power_now: '{value} W nu',
+      cost_today: '€{value} vandaag',
+      no_energy: 'Geen energiegegevens',
+      price_now: '€{value}/kWh nu',
+      dynamic_tariff: 'dynamisch tarief',
+      no_dynamic: 'Geen dynamische energieprijzen',
+      telemetry: '{ok} van {n} controles in orde ({samples} momentopnames in 24 uur)',
+      disconnects: '{count} verbindingsonderbrekingen vandaag',
+      no_fault: 'geen storing',
+      fault: 'storing {value}',
+      connection_lost: 'geen verbinding',
     },
   },
   en: {
@@ -135,26 +229,19 @@ const TRANSLATIONS: Record<string, Translations> = {
       excellent: 'excellent', good: 'good', fair: 'fair', poor: 'poor',
     },
     recommendations: {
-      defrost_high: 'Defrost frequency is higher than normal for this temperature — check outdoor unit',
-      cop_stable: 'COP trend is stable — good performance',
-      cop_low: 'COP is lower than expected — check heating curve setting',
-      cop_excellent: 'Excellent COP value — heat pump operates very efficiently',
-      building_learning: 'Building model is still learning — scores will become more accurate with more data',
-      delta_high: 'Water ΔT is high — check water flow rate and filter',
-      delta_low: 'Water ΔT is low — flow rate may be too high or low heat demand',
-      lift_high: 'Temperature lift is high — heating curve may be set too steep',
-      supply_high: 'Supply temperature is higher than optimal — consider lower curve setting',
-      supply_low: 'Supply temperature is low — check if heat demand is being met',
-      superheat_high: 'Discharge superheat is high — EEV adjustment may be inefficient',
-      superheat_low: 'Discharge superheat is low — risk of liquid refrigerant at compressor',
-      pressure_high: 'Pressure temperature spread is high — possible overload or refrigerant shortage',
-      no_flow: 'No water flow with active compressor — check circulation pump',
-      disconnect_high: 'Many connection interruptions — check WiFi signal strength',
-      energy_high: 'Energy consumption is higher than average for this season',
-      pricing_savings: 'Dynamic tariff: savings achieved by smart use of cheap hours',
+      cop_high: 'COP is high for the supply and outdoor temperature of the last 24 hours',
+      cop_normal: 'COP matches the supply and outdoor temperature of the last 24 hours',
+      cop_low: 'COP is low for the supply and outdoor temperature of the last 24 hours — keep an eye on the COP in the coming days',
+      building_learning: 'Building model is still learning — the data becomes more accurate with more measurements',
+      defrost_frequent: 'Many defrost cycles ({count} in 24 hours) at an outdoor temperature above {limit} °C — check that the outdoor unit is clear and clean',
+      delta_high: 'Large difference between supply and return temperature (average {value} K) — check water flow and filter',
+      no_flow: 'No water flow measured while the compressor was heating — check the circulation pump',
+      disconnect_high: 'Many connection interruptions today ({count}) — check the network connection',
+      fault_active: 'Fault code {fault} is active — see the heat pump\'s fault message',
+      connection_lost: 'No connection to the heat pump at the time of the report',
     },
-    summaryTemplate: 'Your heat pump is performing {rating} ({score}/100 based on {scored} of {total} domains).',
-    summaryPartial: ' {missing} not available.',
+    summaryTemplate: 'Your heat pump is performing {rating} ({score}/100 based on {scored} of {total} assessed parts).',
+    summaryNotScored: ' Not assessed: {list}.',
     summaryDisabled: ' Enable {disabled} for a more complete report.',
     domainNames: {
       efficiency: 'Efficiency',
@@ -166,17 +253,38 @@ const TRANSLATIONS: Record<string, Translations> = {
       health: 'Health',
     },
     telemetry: {
-      normal_flow: 'Normal flow',
-      high_flow: 'Too high flow or low demand',
-      low_flow: 'Too low flow, check pump/filter',
-      linear: 'Linear relation',
-      nonlinear: 'Non-linear, air in system?',
-      curve_ok: 'Heating curve fitting',
-      curve_steep: 'Heating curve too steep',
-      optimal_range: 'Optimal range',
-      too_high: 'Set too high',
-      too_low: 'Undersized or low power',
+      delta_ok: 'Normal temperature difference',
+      delta_high: 'Large temperature difference; flow may be too low',
+      flow_ok: 'Flow measured while heating',
+      flow_none: 'No flow while heating',
       informational: 'For information only; no confirmed limit for this model',
+    },
+    detail: {
+      carnot: 'Carnot efficiency {ratio} (average of {n} samples in 24 hours)',
+      cop: 'COP {value}',
+      cop_daily: 'daily COP {value}',
+      scop: 'SCOP {value}',
+      not_heating: 'No sample while heating in the last 24 hours',
+      no_cop: 'No COP data',
+      ua: 'UA {value}',
+      tau: 'τ {value} h',
+      profile: 'profile {value}',
+      confidence: 'confidence {value}%',
+      no_building: 'No building model data',
+      defrost: '{count} cycles, {minutes} min ({share}% of the day)',
+      no_defrost: 'No defrost data',
+      energy_today: '{value} kWh today',
+      power_now: '{value} W now',
+      cost_today: '€{value} today',
+      no_energy: 'No energy data',
+      price_now: '€{value}/kWh now',
+      dynamic_tariff: 'dynamic tariff',
+      no_dynamic: 'No dynamic energy prices',
+      telemetry: '{ok} of {n} checks OK ({samples} samples in 24 hours)',
+      disconnects: '{count} connection interruptions today',
+      no_fault: 'no fault',
+      fault: 'fault {value}',
+      connection_lost: 'no connection',
     },
   },
   de: {
@@ -184,26 +292,19 @@ const TRANSLATIONS: Record<string, Translations> = {
       excellent: 'ausgezeichnet', good: 'gut', fair: 'mäßig', poor: 'schlecht',
     },
     recommendations: {
-      defrost_high: 'Abtaufrequenz ist höher als normal bei dieser Temperatur — Außengerät prüfen',
-      cop_stable: 'COP-Trend ist stabil — gute Leistung',
-      cop_low: 'COP ist niedriger als erwartet — Heizkurve-Einstellung prüfen',
-      cop_excellent: 'Ausgezeichneter COP-Wert — Wärmepumpe arbeitet sehr effizient',
-      building_learning: 'Gebäudemodell lernt noch — Bewertungen werden mit mehr Daten genauer',
-      delta_high: 'Wasser ΔT ist hoch — Wasserdurchfluss und Filter prüfen',
-      delta_low: 'Wasser ΔT ist niedrig — Durchfluss möglicherweise zu hoch oder geringe Wärmenachfrage',
-      lift_high: 'Temperaturdifferenz ist hoch — Heizkurve möglicherweise zu steil eingestellt',
-      supply_high: 'Vorlauftemperatur ist höher als optimal — niedrigere Kurveneinstellung erwägen',
-      supply_low: 'Vorlauftemperatur ist niedrig — prüfen ob Wärmebedarf gedeckt wird',
-      superheat_high: 'Heißgas-Überhitzung ist hoch — EEV-Einstellung kann ineffizient sein',
-      superheat_low: 'Heißgas-Überhitzung ist niedrig — Risiko von flüssigem Kältemittel am Kompressor',
-      pressure_high: 'Drucktemperaturunterschied ist hoch — mögliche Überlastung oder Kältemittelmangel',
-      no_flow: 'Kein Wasserdurchfluss bei aktivem Kompressor — Umwälzpumpe prüfen',
-      disconnect_high: 'Viele Verbindungsunterbrechungen — WiFi-Signalstärke prüfen',
-      energy_high: 'Energieverbrauch ist höher als üblich für diese Jahreszeit',
-      pricing_savings: 'Dynamischer Tarif: Einsparungen durch kluge Nutzung günstiger Stunden',
+      cop_high: 'COP ist hoch für die Vorlauf- und Außentemperatur der letzten 24 Stunden',
+      cop_normal: 'COP passt zur Vorlauf- und Außentemperatur der letzten 24 Stunden',
+      cop_low: 'COP ist niedrig für die Vorlauf- und Außentemperatur der letzten 24 Stunden — COP in den nächsten Tagen beobachten',
+      building_learning: 'Gebäudemodell lernt noch — die Daten werden mit mehr Messungen genauer',
+      defrost_frequent: 'Viele Abtauzyklen ({count} in 24 Stunden) bei einer Außentemperatur über {limit} °C — prüfen, ob das Außengerät frei und sauber ist',
+      delta_high: 'Großer Unterschied zwischen Vorlauf- und Rücklauftemperatur (durchschnittlich {value} K) — Wasserdurchfluss und Filter prüfen',
+      no_flow: 'Kein Wasserdurchfluss gemessen, während der Kompressor heizte — Umwälzpumpe prüfen',
+      disconnect_high: 'Viele Verbindungsunterbrechungen heute ({count}) — Netzwerkverbindung prüfen',
+      fault_active: 'Fehlercode {fault} ist aktiv — siehe Fehlermeldung der Wärmepumpe',
+      connection_lost: 'Keine Verbindung zur Wärmepumpe zum Zeitpunkt des Berichts',
     },
-    summaryTemplate: 'Ihre Wärmepumpe arbeitet {rating} ({score}/100 basierend auf {scored} von {total} Bereichen).',
-    summaryPartial: ' {missing} nicht verfügbar.',
+    summaryTemplate: 'Ihre Wärmepumpe arbeitet {rating} ({score}/100 basierend auf {scored} von {total} bewerteten Bereichen).',
+    summaryNotScored: ' Nicht bewertet: {list}.',
     summaryDisabled: ' Aktivieren Sie {disabled} für einen vollständigeren Bericht.',
     domainNames: {
       efficiency: 'Effizienz',
@@ -215,17 +316,38 @@ const TRANSLATIONS: Record<string, Translations> = {
       health: 'Gesundheit',
     },
     telemetry: {
-      normal_flow: 'Normaler Durchfluss',
-      high_flow: 'Zu hoher Durchfluss oder geringe Last',
-      low_flow: 'Zu geringer Durchfluss, Pumpe/Filter prüfen',
-      linear: 'Linearer Zusammenhang',
-      nonlinear: 'Nicht-linear, Luft im System?',
-      curve_ok: 'Heizkurve passend',
-      curve_steep: 'Heizkurve zu steil',
-      optimal_range: 'Optimaler Bereich',
-      too_high: 'Zu hoch eingestellt',
-      too_low: 'Unterdimensioniert oder geringe Leistung',
+      delta_ok: 'Normaler Temperaturunterschied',
+      delta_high: 'Großer Temperaturunterschied; Durchfluss möglicherweise zu gering',
+      flow_ok: 'Durchfluss beim Heizen gemessen',
+      flow_none: 'Kein Durchfluss beim Heizen',
       informational: 'Nur zur Information; kein bestätigter Grenzwert für dieses Modell',
+    },
+    detail: {
+      carnot: 'Carnot-Gütegrad {ratio} (Durchschnitt aus {n} Momentaufnahmen in 24 Stunden)',
+      cop: 'COP {value}',
+      cop_daily: 'Tages-COP {value}',
+      scop: 'SCOP {value}',
+      not_heating: 'Keine Momentaufnahme beim Heizen in den letzten 24 Stunden',
+      no_cop: 'Keine COP-Daten',
+      ua: 'UA {value}',
+      tau: 'τ {value} h',
+      profile: 'Profil {value}',
+      confidence: 'Sicherheit {value}%',
+      no_building: 'Keine Daten des Gebäudemodells',
+      defrost: '{count} Zyklen, {minutes} Min. ({share}% des Tages)',
+      no_defrost: 'Keine Abtaudaten',
+      energy_today: '{value} kWh heute',
+      power_now: '{value} W jetzt',
+      cost_today: '€{value} heute',
+      no_energy: 'Keine Energiedaten',
+      price_now: '€{value}/kWh jetzt',
+      dynamic_tariff: 'dynamischer Tarif',
+      no_dynamic: 'Keine dynamischen Energiepreise',
+      telemetry: '{ok} von {n} Prüfungen in Ordnung ({samples} Momentaufnahmen in 24 Stunden)',
+      disconnects: '{count} Verbindungsunterbrechungen heute',
+      no_fault: 'keine Störung',
+      fault: 'Störung {value}',
+      connection_lost: 'keine Verbindung',
     },
   },
   fr: {
@@ -233,26 +355,19 @@ const TRANSLATIONS: Record<string, Translations> = {
       excellent: 'excellent', good: 'bon', fair: 'moyen', poor: 'mauvais',
     },
     recommendations: {
-      defrost_high: 'La fréquence de dégivrage est supérieure à la normale pour cette température — vérifier l\'unité extérieure',
-      cop_stable: 'Tendance COP stable — bonne performance',
-      cop_low: 'COP inférieur aux attentes — vérifier le réglage de la courbe de chauffe',
-      cop_excellent: 'Excellente valeur COP — la pompe à chaleur fonctionne très efficacement',
-      building_learning: 'Le modèle de bâtiment est en cours d\'apprentissage — les scores deviendront plus précis avec plus de données',
-      delta_high: 'ΔT eau élevé — vérifier le débit d\'eau et le filtre',
-      delta_low: 'ΔT eau faible — débit possiblement trop élevé ou faible demande de chaleur',
-      lift_high: 'L\'élévation de température est élevée — la courbe de chauffe est peut-être trop raide',
-      supply_high: 'Température de départ supérieure à l\'optimal — envisager un réglage de courbe plus bas',
-      supply_low: 'Température de départ faible — vérifier si la demande de chaleur est satisfaite',
-      superheat_high: 'Surchauffe de refoulement élevée — le réglage EEV peut être inefficace',
-      superheat_low: 'Surchauffe de refoulement faible — risque de réfrigérant liquide au compresseur',
-      pressure_high: 'Écart de température de pression élevé — surcharge possible ou manque de réfrigérant',
-      no_flow: 'Pas de débit d\'eau avec compresseur actif — vérifier la pompe de circulation',
-      disconnect_high: 'Nombreuses interruptions de connexion — vérifier la force du signal WiFi',
-      energy_high: 'Consommation d\'énergie supérieure à la moyenne pour cette saison',
-      pricing_savings: 'Tarif dynamique : économies réalisées par une utilisation intelligente des heures creuses',
+      cop_high: 'COP élevé pour la température de départ et la température extérieure des dernières 24 heures',
+      cop_normal: 'COP conforme à la température de départ et à la température extérieure des dernières 24 heures',
+      cop_low: 'COP faible pour la température de départ et la température extérieure des dernières 24 heures — surveillez le COP dans les prochains jours',
+      building_learning: 'Le modèle de bâtiment est encore en apprentissage — les données deviennent plus précises avec plus de mesures',
+      defrost_frequent: 'Nombreux cycles de dégivrage ({count} en 24 heures) avec une température extérieure supérieure à {limit} °C — vérifiez que l\'unité extérieure est dégagée et propre',
+      delta_high: 'Grand écart entre la température de départ et de retour (en moyenne {value} K) — vérifiez le débit d\'eau et le filtre',
+      no_flow: 'Aucun débit d\'eau mesuré pendant que le compresseur chauffait — vérifiez la pompe de circulation',
+      disconnect_high: 'Nombreuses interruptions de connexion aujourd\'hui ({count}) — vérifiez la connexion réseau',
+      fault_active: 'Le code de défaut {fault} est actif — voir le message de défaut de la pompe à chaleur',
+      connection_lost: 'Aucune connexion avec la pompe à chaleur au moment du rapport',
     },
-    summaryTemplate: 'Votre pompe à chaleur fonctionne {rating} ({score}/100 basé sur {scored} sur {total} domaines).',
-    summaryPartial: ' {missing} non disponible(s).',
+    summaryTemplate: 'Votre pompe à chaleur fonctionne {rating} ({score}/100 sur la base de {scored} des {total} parties évaluées).',
+    summaryNotScored: ' Non évalué : {list}.',
     summaryDisabled: ' Activez {disabled} pour un rapport plus complet.',
     domainNames: {
       efficiency: 'Efficacité',
@@ -264,42 +379,60 @@ const TRANSLATIONS: Record<string, Translations> = {
       health: 'Santé',
     },
     telemetry: {
-      normal_flow: 'Débit normal',
-      high_flow: 'Débit trop élevé ou faible demande',
-      low_flow: 'Débit trop faible, vérifier pompe/filtre',
-      linear: 'Relation linéaire',
-      nonlinear: 'Non-linéaire, air dans le système?',
-      curve_ok: 'Courbe de chauffe adaptée',
-      curve_steep: 'Courbe de chauffe trop raide',
-      optimal_range: 'Plage optimale',
-      too_high: 'Réglage trop élevé',
-      too_low: 'Sous-dimensionné ou faible puissance',
+      delta_ok: 'Écart de température normal',
+      delta_high: 'Grand écart de température ; débit peut-être trop faible',
+      flow_ok: 'Débit mesuré pendant le chauffage',
+      flow_none: 'Aucun débit pendant le chauffage',
       informational: 'À titre indicatif uniquement ; aucune limite confirmée pour ce modèle',
+    },
+    detail: {
+      carnot: 'Rendement de Carnot {ratio} (moyenne de {n} instantanés sur 24 heures)',
+      cop: 'COP {value}',
+      cop_daily: 'COP journalier {value}',
+      scop: 'SCOP {value}',
+      not_heating: 'Aucun instantané pendant le chauffage au cours des dernières 24 heures',
+      no_cop: 'Aucune donnée COP',
+      ua: 'UA {value}',
+      tau: 'τ {value} h',
+      profile: 'profil {value}',
+      confidence: 'fiabilité {value} %',
+      no_building: 'Aucune donnée du modèle de bâtiment',
+      defrost: '{count} cycles, {minutes} min ({share} % de la journée)',
+      no_defrost: 'Aucune donnée de dégivrage',
+      energy_today: '{value} kWh aujourd\'hui',
+      power_now: '{value} W maintenant',
+      cost_today: '{value} € aujourd\'hui',
+      no_energy: 'Aucune donnée énergétique',
+      price_now: '{value} €/kWh maintenant',
+      dynamic_tariff: 'tarif dynamique',
+      no_dynamic: 'Aucun prix dynamique de l\'énergie',
+      telemetry: '{ok} contrôles sur {n} en ordre ({samples} instantanés sur 24 heures)',
+      disconnects: '{count} interruptions de connexion aujourd\'hui',
+      no_fault: 'aucun défaut',
+      fault: 'défaut {value}',
+      connection_lost: 'pas de connexion',
     },
   },
 };
 
+/** Fill {placeholders} in a translated template */
+function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (
+    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
+  ));
+}
+
+function mean(values: number[]): number {
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
+}
+
 // ─── Service ─────────────────────────────────────────────────────────────────
-
-const TOTAL_DOMAINS = 7;
-
-/**
- * Domain weight configuration for overall score calculation.
- * Higher weight = more impact on overall score.
- */
-const DOMAIN_WEIGHTS: Record<string, number> = {
-  efficiency: 2.0,
-  building: 1.0,
-  defrost: 1.0,
-  energy: 1.5,
-  pricing: 1.0,
-  telemetry: 1.5,
-  health: 1.5,
-};
 
 export class PerformanceReportService {
   private device: Homey.Device;
   private logger: (message: string, ...args: unknown[]) => void;
+  /** Samples of the last 24 hours, including the sample of this run */
+  private samples: ReportSample[] = [];
 
   constructor(options: PerformanceReportServiceOptions) {
     this.device = options.device;
@@ -310,8 +443,8 @@ export class PerformanceReportService {
 
   /**
    * Generate a complete performance report.
-   * Reads all available data from capabilities and services, scores each domain,
-   * and produces a structured JSON report with recommendations.
+   * Takes a sample of the current state, combines it with the samples of the last
+   * 24 hours, scores the scorable domains and produces a structured report.
    */
   public generateReport(): PerformanceReport {
     this.logger('PerformanceReportService: Generating performance report...');
@@ -319,7 +452,8 @@ export class PerformanceReportService {
     const lang = this.getLanguage();
     const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
-    // Score each domain
+    this.samples = this.updateSamples(Date.now());
+
     const scores = {
       efficiency: this.scoreEfficiency(t),
       building: this.scoreBuilding(t),
@@ -330,11 +464,11 @@ export class PerformanceReportService {
       health: this.scoreHealth(t),
     };
 
-    // Collect recommendations
     const recommendations = this.collectRecommendations(scores, t);
 
-    // Calculate overall score (weighted average of scored domains only)
-    const scoredEntries = Object.entries(scores)
+    // Overall score: weighted average of the scored domains only
+    const scoredEntries = SCORABLE_DOMAINS
+      .map((key) => [key, scores[key]] as const)
       .filter(([, v]) => v.status === 'scored' && typeof v.score === 'number');
     const scoredDomains = scoredEntries.length;
 
@@ -357,15 +491,79 @@ export class PerformanceReportService {
       timestamp: new Date().toISOString(),
       overallScore,
       scoredDomains,
-      totalDomains: TOTAL_DOMAINS,
+      totalDomains: SCORABLE_DOMAINS.length,
       rating: rating.toUpperCase(),
       scores,
       recommendations,
       summary,
     };
 
-    this.logger(`PerformanceReportService: Report generated — score ${overallScore}, ${scoredDomains}/${TOTAL_DOMAINS} domains scored`);
+    this.logger(`PerformanceReportService: Report generated — score ${overallScore}, ${scoredDomains}/${SCORABLE_DOMAINS.length} domains scored`);
     return report;
+  }
+
+  // ─── Samples ───────────────────────────────────────────────────────────────
+
+  /** Whether the compressor is heating now: frequency above 0 Hz and defrost known to be off */
+  private isHeatingNow(): boolean {
+    const freq = this.getCapNum(CAPS.compressorFreq);
+    const defrost = this.device.getCapabilityValue('adlar_state_defrost_state') as boolean | null;
+    return freq !== null && freq > 0 && defrost === false;
+  }
+
+  /** Take a sample of the current state; null when there is nothing to record */
+  private takeSample(now: number): ReportSample | null {
+    const sample: ReportSample = { at: now };
+    const ambient = this.getCapNum(CAPS.ambient);
+    if (ambient !== null) sample.ambient = ambient;
+
+    if (this.isHeatingNow()) {
+      const outlet = this.getCapNum(CAPS.outlet);
+      const inlet = this.getCapNum(CAPS.inlet);
+      const cop = this.getCapNum('adlar_cop');
+      const flow = this.getCapNum('measure_water');
+
+      if (cop !== null && cop > 0 && outlet !== null && ambient !== null && outlet - ambient >= MIN_LIFT_K) {
+        const carnotCop = (outlet + 273.15) / (outlet - ambient);
+        sample.carnot = Number((cop / carnotCop).toFixed(3));
+      }
+      if (outlet !== null && inlet !== null) {
+        sample.delta = Number(Math.abs(outlet - inlet).toFixed(1));
+      }
+      if (flow !== null) {
+        sample.flowOk = flow > 0;
+      }
+    }
+
+    return Object.keys(sample).length > 1 ? sample : null;
+  }
+
+  /** Load the stored samples, add the current one (at most once per interval) and store them */
+  private updateSamples(now: number): ReportSample[] {
+    let stored: ReportSample[] = [];
+    try {
+      const raw = typeof this.device.getStoreValue === 'function'
+        ? this.device.getStoreValue(SAMPLE_STORE_KEY) as unknown
+        : null;
+      if (Array.isArray(raw)) {
+        stored = raw.filter((s): s is ReportSample => !!s && typeof (s as ReportSample).at === 'number');
+      }
+    } catch { /* store not available */ }
+
+    const samples = stored.filter((s) => now - s.at < SAMPLE_WINDOW_MS && s.at <= now);
+    const current = this.takeSample(now);
+    const last = samples[samples.length - 1];
+    if (current && (!last || now - last.at >= SAMPLE_MIN_INTERVAL_MS)) {
+      samples.push(current);
+    }
+    const kept = samples.slice(-SAMPLE_MAX_COUNT);
+
+    if (typeof this.device.setStoreValue === 'function') {
+      this.device.setStoreValue(SAMPLE_STORE_KEY, kept).catch((error: unknown) => {
+        this.logger('PerformanceReportService: Could not store samples:', error);
+      });
+    }
+    return kept;
   }
 
   // ─── Domain Scoring ────────────────────────────────────────────────────────
@@ -380,32 +578,30 @@ export class PerformanceReportService {
     const copDaily = this.getCapNum('adlar_cop_daily');
     const scop = this.getCapNum('adlar_scop');
 
-    // Need at least instant COP
-    if (cop === null && copDaily === null) {
-      return { status: 'unavailable', reason: 'No COP data' };
+    const parts: string[] = [];
+    if (cop !== null) parts.push(fill(t.detail.cop, { value: cop.toFixed(1) }));
+    if (copDaily !== null) parts.push(fill(t.detail.cop_daily, { value: copDaily.toFixed(1) }));
+    if (scop !== null) parts.push(fill(t.detail.scop, { value: scop.toFixed(1) }));
+
+    const ratios = this.samples.map((s) => s.carnot).filter((r): r is number => typeof r === 'number');
+    if (ratios.length === 0) {
+      const reason = cop === null && copDaily === null ? t.detail.no_cop : t.detail.not_heating;
+      return { status: 'unavailable', reason, detail: parts.join(', ') || undefined };
     }
 
-    const primaryCop = copDaily ?? cop ?? 0;
-    let score: number;
+    const carnotRatio = Number(mean(ratios).toFixed(2));
+    const band = CARNOT_BANDS.find(([min]) => carnotRatio >= min);
+    const score = band ? band[1] : CARNOT_FLOOR_SCORE;
 
-    if (primaryCop >= 4.0) score = 95;
-    else if (primaryCop >= 3.5) score = 85;
-    else if (primaryCop >= 3.0) score = 75;
-    else if (primaryCop >= 2.5) score = 60;
-    else if (primaryCop >= 2.0) score = 45;
-    else score = 25;
-
-    // SCOP bonus: if available and good, boost score
-    if (scop !== null && scop >= 3.5) {
-      score = Math.min(100, score + 5);
-    }
-
-    const detail = `COP ${(cop ?? 0).toFixed(1)}${
-      copDaily !== null ? `, dag-COP ${copDaily.toFixed(1)}` : ''
-    }${scop !== null ? `, SCOP ${scop.toFixed(1)}` : ''}`;
+    const detail = [fill(t.detail.carnot, { ratio: carnotRatio.toFixed(2), n: ratios.length }), ...parts].join(', ');
 
     return {
-      status: 'scored', score, rating: this.scoreToRating(score, t), detail,
+      status: 'scored',
+      score,
+      rating: this.scoreToRating(score, t),
+      detail,
+      carnotRatio,
+      samples: ratios.length,
     };
   }
 
@@ -433,27 +629,26 @@ export class PerformanceReportService {
     } catch { /* diagnostics not available */ }
 
     if (ua === null && tau === null) {
-      return { status: 'unavailable', reason: 'No building model data' };
+      return { status: 'unavailable', reason: t.detail.no_building };
     }
+
+    const parts: string[] = [];
+    if (ua !== null) parts.push(fill(t.detail.ua, { value: ua.toFixed(2) }));
+    if (tau !== null) parts.push(fill(t.detail.tau, { value: tau.toFixed(1) }));
+    const profile = this.device.getSetting('building_profile');
+    if (typeof profile === 'string' && profile) parts.push(fill(t.detail.profile, { value: profile }));
+    if (confidence !== null) parts.push(fill(t.detail.confidence, { value: confidence.toFixed(0) }));
 
     if (confidence !== null && confidence < 30) {
-      return { status: 'learning', reason: `Confidence ${confidence.toFixed(0)}%` };
+      return { status: 'learning', reason: fill(t.detail.confidence, { value: confidence.toFixed(0) }), detail: parts.join(', ') };
     }
 
-    // Score based on confidence level and building parameters
-    let score = confidence !== null ? Math.min(100, Math.round(confidence)) : 70;
-
-    // Well-insulated buildings (low UA) get a bonus
-    if (ua !== null && ua < 0.1) score = Math.min(100, score + 5);
-    else if (ua !== null && ua > 0.3) score = Math.max(0, score - 10);
-
-    const profile = this.device.getSetting('building_profile') || 'medium';
-    const detail = `${(ua !== null ? `UA ${ua.toFixed(2)}` : '')
-      + (tau !== null ? `${ua !== null ? ', ' : ''}τ ${tau.toFixed(1)}h` : '')
-    }, ${profile} profiel`;
-
     return {
-      status: 'scored', score, rating: this.scoreToRating(score, t), detail,
+      status: 'informational',
+      detail: parts.join(', '),
+      ua: ua ?? undefined,
+      tau: tau ?? undefined,
+      confidence: confidence ?? undefined,
     };
   }
 
@@ -462,31 +657,24 @@ export class PerformanceReportService {
     const minutes = this.getCapNum('adlar_defrost_minutes_24h');
 
     if (count === null && minutes === null) {
-      return { status: 'unavailable', reason: 'No defrost data' };
+      return { status: 'unavailable', reason: t.detail.no_defrost };
     }
 
     const defrostCount = count ?? 0;
     const defrostMinutes = minutes ?? 0;
+    const shareOfDay = Math.round((defrostMinutes / 1440) * 100);
 
-    // Scoring: fewer defrost cycles = better
-    let score: number;
-    if (defrostCount === 0) score = 100;
-    else if (defrostCount <= 3) score = 90;
-    else if (defrostCount <= 6) score = 75;
-    else if (defrostCount <= 10) score = 55;
-    else score = 35;
-
-    // Penalize long defrost durations
-    if (defrostMinutes > 30) score = Math.max(0, score - 15);
-    else if (defrostMinutes > 15) score = Math.max(0, score - 5);
-
-    // Estimate COP penalty from defrost
-    const copPenaltyPct = defrostMinutes > 0 ? Math.round((defrostMinutes / 1440) * 100) : 0;
-
-    const detail = `${defrostCount} cycli, ${defrostMinutes}min, ${copPenaltyPct}% COP-verlies`;
+    // Outdoor temperature: average of the samples of the last 24 hours, else the current value
+    const ambients = this.samples.map((s) => s.ambient).filter((a): a is number => typeof a === 'number');
+    const ambientNow = this.getCapNum(CAPS.ambient);
+    const ambient24h = ambients.length > 0 ? Number(mean(ambients).toFixed(1)) : ambientNow;
 
     return {
-      status: 'scored', score, rating: this.scoreToRating(score, t), detail,
+      status: 'informational',
+      detail: fill(t.detail.defrost, { count: defrostCount, minutes: Math.round(defrostMinutes), share: shareOfDay }),
+      count: defrostCount,
+      minutes: defrostMinutes,
+      ambient24h: ambient24h ?? undefined,
     };
   }
 
@@ -496,34 +684,15 @@ export class PerformanceReportService {
     const power = this.getCapNum('measure_power');
 
     if (costDaily === null && energyDaily === null && power === null) {
-      return { status: 'unavailable', reason: 'No energy data' };
-    }
-
-    // Score based on reasonable consumption patterns
-    // Lower daily cost relative to running hours = better efficiency
-    let score = 80; // Default: assume reasonable
-
-    // If daily energy available, check average power
-    if (energyDaily !== null && energyDaily > 0) {
-      const avgPower = (energyDaily / 24) * 1000; // rough kWh to W average
-      if (avgPower < 400) score = 95;
-      else if (avgPower < 700) score = 85;
-      else if (avgPower < 1200) score = 70;
-      else if (avgPower < 2000) score = 55;
-      else score = 40;
+      return { status: 'unavailable', reason: t.detail.no_energy };
     }
 
     const parts: string[] = [];
-    if (energyDaily !== null) parts.push(`${energyDaily.toFixed(1)} kWh vandaag`);
-    if (power !== null) parts.push(`${Math.round(power)}W huidig`);
-    if (costDaily !== null) parts.push(`€${costDaily.toFixed(2)}/dag`);
+    if (energyDaily !== null) parts.push(fill(t.detail.energy_today, { value: energyDaily.toFixed(1) }));
+    if (power !== null) parts.push(fill(t.detail.power_now, { value: Math.round(power) }));
+    if (costDaily !== null) parts.push(fill(t.detail.cost_today, { value: costDaily.toFixed(2) }));
 
-    return {
-      status: 'scored',
-      score,
-      rating: this.scoreToRating(score, t),
-      detail: parts.join(', ') || 'Energie tracking actief',
-    };
+    return { status: 'informational', detail: parts.join(', ') };
   }
 
   private scorePricing(t: Translations): DomainScore {
@@ -532,176 +701,116 @@ export class PerformanceReportService {
       return { status: 'disabled', reason: t.domainNames.pricing };
     }
 
-    // Check if dynamic pricing data is available via adaptive control
-    const hasDynamic = this.checkHasDynamicPricing();
-    if (!hasDynamic) {
-      return { status: 'unavailable', reason: 'Geen dynamische energieprijzen' };
+    if (!this.checkHasDynamicPricing()) {
+      return { status: 'unavailable', reason: t.detail.no_dynamic };
     }
 
     const currentPrice = this.getCapNum('adlar_energy_price_current');
     const costDaily = this.getCapNum('adlar_energy_cost_daily');
 
-    const score = 75; // Default for having dynamic pricing
-    const detail = `${(currentPrice !== null ? `€${currentPrice.toFixed(4)}/kWh` : '')
-      + (costDaily !== null ? `, €${costDaily.toFixed(2)}/dag` : '')
-    }, dynamisch tarief`;
+    const parts: string[] = [];
+    if (currentPrice !== null) parts.push(fill(t.detail.price_now, { value: currentPrice.toFixed(4) }));
+    if (costDaily !== null) parts.push(fill(t.detail.cost_today, { value: costDaily.toFixed(2) }));
+    parts.push(t.detail.dynamic_tariff);
 
-    return {
-      status: 'scored', score, rating: this.scoreToRating(score, t), detail,
-    };
+    return { status: 'informational', detail: parts.join(', ') };
   }
 
   private scoreTelemetry(t: Translations): DomainScore & Partial<TelemetrySubCategories> {
-    const inlet = this.getCapNum('measure_temperature.inlet');
-    const outlet = this.getCapNum('measure_temperature.outlet');
-    const ambient = this.getCapNum('measure_temperature.ambient');
-    const compressorFreq = this.getCapNum('measure_frequency.compressor_freq');
-    const flow = this.getCapNum('measure_water');
-    const compressorState = this.device.getCapabilityValue('adlar_state_compressor_state') as boolean | null;
+    // ── Scored: water circuit over the samples taken while heating ──
+    const deltas = this.samples.map((s) => s.delta).filter((d): d is number => typeof d === 'number');
+    const flows = this.samples.map((s) => s.flowOk).filter((f): f is boolean => typeof f === 'boolean');
 
-    const isCompressorActive = compressorState === true || (compressorFreq !== null && compressorFreq > 0);
-
-    // ── Water circuit checks ──
     let waterDeltaCheck: TelemetryCheck;
-    let deltaVsCompressorCheck: TelemetryCheck & { correlation?: number };
-
-    if (inlet !== null && outlet !== null && isCompressorActive) {
-      const deltaT = outlet - inlet; // Heating mode: supply/outlet > return/inlet
-      const absDelta = Math.abs(deltaT);
-
-      let deltaOk: boolean;
-      let deltaInterp: string;
-      if (absDelta >= 3 && absDelta <= 6) {
-        deltaOk = true; deltaInterp = t.telemetry.normal_flow;
-      } else if (absDelta < 3) {
-        deltaOk = false; deltaInterp = t.telemetry.high_flow;
-      } else {
-        deltaOk = false; deltaInterp = t.telemetry.low_flow;
-      }
-
+    if (deltas.length > 0) {
+      const highShare = deltas.filter((d) => d > WATER_DELTA_MAX_K).length / deltas.length;
+      const ok = highShare < SIGNAL_SHARE;
       waterDeltaCheck = {
-        value: Number(absDelta.toFixed(1)), optimal: '3-6', ok: deltaOk, interpretation: deltaInterp,
+        value: Number(mean(deltas).toFixed(1)),
+        optimal: `≤ ${WATER_DELTA_MAX_K}`,
+        ok,
+        interpretation: ok ? t.telemetry.delta_ok : t.telemetry.delta_high,
+        samples: deltas.length,
       };
     } else {
-      waterDeltaCheck = { ok: true, interpretation: 'Compressor inactief' };
+      waterDeltaCheck = { informational: true };
     }
 
-    // ΔT vs compressor correlation (simplified: check if compressor freq and delta are proportional)
-    if (compressorFreq !== null && inlet !== null && outlet !== null && isCompressorActive) {
-      const absDelta = Math.abs(outlet - inlet);
-      // At higher frequencies we expect higher ΔT; simple ratio check
-      const expectedDeltaPerHz = 0.1; // ~0.1°C per Hz as rough baseline
-      const expectedDelta = compressorFreq * expectedDeltaPerHz;
-      const ratio = expectedDelta > 0 ? absDelta / expectedDelta : 1;
-      const corrOk = ratio >= 0.3 && ratio <= 3.0; // Wide tolerance
-      deltaVsCompressorCheck = {
-        correlation: Number(Math.min(1, ratio).toFixed(2)),
-        ok: corrOk,
-        interpretation: corrOk ? t.telemetry.linear : t.telemetry.nonlinear,
+    let flowIndicationCheck: TelemetryCheck;
+    if (flows.length > 0) {
+      const noFlowShare = flows.filter((f) => !f).length / flows.length;
+      const ok = noFlowShare < SIGNAL_SHARE;
+      flowIndicationCheck = {
+        ok,
+        interpretation: ok ? t.telemetry.flow_ok : t.telemetry.flow_none,
+        samples: flows.length,
       };
     } else {
-      deltaVsCompressorCheck = { ok: true, interpretation: 'N/A' };
+      flowIndicationCheck = { informational: true };
     }
 
-    // Flow indication
-    const flowIndicationCheck: TelemetryCheck & { flow?: number; compressorActive?: boolean } = {
-      flow: flow ?? undefined,
-      compressorActive: isCompressorActive,
-      ok: !isCompressorActive || flow === null || flow > 0,
-    };
+    // ── Informational: values at this moment, only while heating ──
+    const heating = this.isHeatingNow();
+    const outlet = this.getCapNum(CAPS.outlet);
+    const ambient = this.getCapNum(CAPS.ambient);
+    const discharge = this.getCapNum(CAPS.discharge);
+    const highPressureSat = this.getCapNum(CAPS.highPressureSat);
+    const lowPressureSat = this.getCapNum(CAPS.lowPressureSat);
+    const condenser = this.getCapNum(CAPS.condenser);
+    const waterTarget = this.getCapNum(CAPS.waterTarget);
 
-    // ── Refrigerant circuit checks ──
-    const dischargeSuperHeatCheck: TelemetryCheck = { ok: true };
-    // Condensation approach: not measured for Aurora III; shown as informational, not scored
-    const condensationApproachCheck: TelemetryCheck = { ok: true, informational: true };
-    const pressureTempSpreadCheck: TelemetryCheck = { ok: true };
+    const info = (value: number | null): TelemetryCheck => (
+      heating && value !== null
+        ? { value: Number(value.toFixed(1)), informational: true, interpretation: t.telemetry.informational }
+        : { informational: true }
+    );
+    const diff = (a: number | null, b: number | null): number | null => (a !== null && b !== null ? a - b : null);
 
-    // ── Operational efficiency checks ──
-    let temperatureLiftCheck: TelemetryCheck & { rating?: string };
-    let supplyTempCheck: TelemetryCheck;
-
-    if (outlet !== null && ambient !== null && isCompressorActive) {
-      const lift = outlet - ambient;
-      let liftRating: string;
-      let liftOk: boolean;
-      if (lift < 30) {
-        liftRating = 'bonus'; liftOk = true;
-      } else if (lift <= 45) {
-        liftRating = 'normaal'; liftOk = true;
-      } else {
-        liftRating = 'penalty'; liftOk = false;
-      }
-
-      temperatureLiftCheck = {
-        value: Number(lift.toFixed(1)),
-        ok: liftOk,
-        rating: liftRating,
-        interpretation: liftOk ? t.telemetry.curve_ok : t.telemetry.curve_steep,
-      };
-    } else {
-      temperatureLiftCheck = { ok: true, rating: 'N/A' };
+    const supplyTempCheck = info(outlet);
+    if (supplyTempCheck.value !== undefined && waterTarget !== null) {
+      supplyTempCheck.target = waterTarget;
     }
 
-    if (outlet !== null && isCompressorActive) {
-      const supplyOk = outlet >= 35 && outlet <= 45;
-      let interpretation: string;
-      if (supplyOk) interpretation = t.telemetry.optimal_range;
-      else if (outlet > 45) interpretation = t.telemetry.too_high;
-      else interpretation = t.telemetry.too_low;
-
-      supplyTempCheck = {
-        value: Number(outlet.toFixed(1)),
-        optimal: '35-45',
-        ok: supplyOk,
-        interpretation,
-      };
-    } else {
-      supplyTempCheck = { ok: true };
-    }
-
-    // ── Calculate telemetry score ──
-    const allChecks = [
-      waterDeltaCheck, deltaVsCompressorCheck, flowIndicationCheck,
-      dischargeSuperHeatCheck, pressureTempSpreadCheck,
-      temperatureLiftCheck, supplyTempCheck,
+    // ── Score: flow weighs double, the water temperature difference once ──
+    const scored: Array<[TelemetryCheck, number]> = [
+      [waterDeltaCheck, 1],
+      [flowIndicationCheck, 2],
     ];
+    const measured = scored.filter(([check]) => typeof check.ok === 'boolean');
 
-    // Operational efficiency checks (cat 3) weight double; the condensation approach is not scored
-    const checkWeights = [1, 1, 1, 1, 1, 2, 2]; // Last two are cat 3
-    let totalWeight = 0;
-    let weightedOk = 0;
-    allChecks.forEach((check, i) => {
-      totalWeight += checkWeights[i];
-      if (check.ok) weightedOk += checkWeights[i];
-    });
-
-    const score = totalWeight > 0 ? Math.round((weightedOk / totalWeight) * 100) : 100;
-    const okCount = allChecks.filter((c) => c.ok).length;
-
-    const detail = isCompressorActive
-      ? `ΔT ${waterDeltaCheck.value ?? '?'}°C, lift ${temperatureLiftCheck.value ?? '?'}°C, supply ${supplyTempCheck.value ?? '?'}°C, ${okCount}/${allChecks.length} checks OK`
-      : `Compressor inactief, ${okCount}/${allChecks.length} checks OK`;
-
-    return {
-      status: 'scored',
-      score,
-      rating: this.scoreToRating(score, TRANSLATIONS[this.getLanguage()] || TRANSLATIONS.en),
-      detail,
+    const telemetry: DomainScore & TelemetrySubCategories = {
+      status: 'unavailable',
       waterCircuit: {
         waterDelta: waterDeltaCheck,
-        deltaVsCompressor: deltaVsCompressorCheck,
         flowIndication: flowIndicationCheck,
       },
       refrigerantCircuit: {
-        dischargeSuperHeat: dischargeSuperHeatCheck,
-        condensationApproach: condensationApproachCheck,
-        pressureTempSpread: pressureTempSpreadCheck,
+        dischargeSuperHeat: info(diff(discharge, highPressureSat)),
+        condensationApproach: info(diff(condenser, outlet)),
+        pressureTempSpread: info(diff(highPressureSat, lowPressureSat)),
       },
       operationalEfficiency: {
-        temperatureLift: temperatureLiftCheck,
+        temperatureLift: info(diff(outlet, ambient)),
         supplyTempOptimality: supplyTempCheck,
       },
     };
+
+    if (measured.length === 0) {
+      telemetry.reason = t.detail.not_heating;
+      return telemetry;
+    }
+
+    const totalWeight = measured.reduce((sum, [, w]) => sum + w, 0);
+    const okWeight = measured.reduce((sum, [check, w]) => sum + (check.ok ? w : 0), 0);
+    const score = Math.round((okWeight / totalWeight) * 100);
+    const okCount = measured.filter(([check]) => check.ok).length;
+    const sampleCount = Math.max(deltas.length, flows.length);
+
+    telemetry.status = 'scored';
+    telemetry.score = score;
+    telemetry.rating = this.scoreToRating(score, t);
+    telemetry.detail = fill(t.detail.telemetry, { ok: okCount, n: measured.length, samples: sampleCount });
+    return telemetry;
   }
 
   private scoreHealth(t: Translations): DomainScore {
@@ -719,7 +828,8 @@ export class PerformanceReportService {
     else if (dc > 2) score -= 5;
 
     // Fault penalty
-    if (fault && fault !== '0' && fault !== '' && fault !== 'none') {
+    const faultActive = this.isFaultActive(fault);
+    if (faultActive) {
       score -= 25;
     }
 
@@ -730,17 +840,29 @@ export class PerformanceReportService {
 
     score = Math.max(0, Math.min(100, score));
 
-    const detail = `${dc} disconnects${
-      fault && fault !== '0' ? `, fault: ${fault}` : ', geen fouten'}`;
+    const parts = [fill(t.detail.disconnects, { count: dc })];
+    parts.push(faultActive ? fill(t.detail.fault, { value: String(fault) }) : t.detail.no_fault);
+    if (connectionActive === false) parts.push(t.detail.connection_lost);
 
     return {
-      status: 'scored', score, rating: this.scoreToRating(score, t), detail,
+      status: 'scored',
+      score,
+      rating: this.scoreToRating(score, t),
+      detail: parts.join(', '),
+      disconnects: dc,
+      fault: faultActive ? String(fault) : undefined,
+      connectionLost: connectionActive === false,
     };
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
 
-  private getCapNum(capabilityId: string): number | null {
+  private isFaultActive(fault: unknown): boolean {
+    return !!fault && fault !== '0' && fault !== '' && fault !== 'none';
+  }
+
+  private getCapNum(capabilityId: string | null): number | null {
+    if (!capabilityId) return null;
     try {
       if (!this.device.hasCapability(capabilityId)) return null;
       const val = this.device.getCapabilityValue(capabilityId);
@@ -786,11 +908,11 @@ export class PerformanceReportService {
   ): string[] {
     const recs: string[] = [];
 
-    // Efficiency recommendations
+    // Efficiency: against the Carnot limit of the last 24 hours
     if (scores.efficiency.status === 'scored') {
       const s = scores.efficiency.score ?? 0;
-      if (s >= 90) recs.push(t.recommendations.cop_excellent);
-      else if (s >= 70) recs.push(t.recommendations.cop_stable);
+      if (s >= 95) recs.push(t.recommendations.cop_high);
+      else if (s >= 60) recs.push(t.recommendations.cop_normal);
       else recs.push(t.recommendations.cop_low);
     }
 
@@ -799,46 +921,33 @@ export class PerformanceReportService {
       recs.push(t.recommendations.building_learning);
     }
 
-    // Defrost
-    if (scores.defrost.status === 'scored' && (scores.defrost.score ?? 100) < 60) {
-      recs.push(t.recommendations.defrost_high);
+    // Defrost: frequent defrosting is only unusual above the outdoor temperature where it is common
+    const { defrost } = scores;
+    if (defrost.status === 'informational'
+      && typeof defrost.count === 'number' && defrost.count >= DEFROST_ADVICE_MIN_COUNT
+      && typeof defrost.ambient24h === 'number' && defrost.ambient24h > DEFROST_USUAL_UP_TO_C) {
+      recs.push(fill(t.recommendations.defrost_frequent, { count: defrost.count, limit: DEFROST_USUAL_UP_TO_C }));
     }
 
-    // Telemetry — operational recommendations
-    if (scores.telemetry.status === 'scored') {
-      const tel = scores.telemetry as DomainScore & Partial<TelemetrySubCategories>;
-
-      if (tel.waterCircuit?.waterDelta && !tel.waterCircuit.waterDelta.ok) {
-        const delta = tel.waterCircuit.waterDelta.value ?? 0;
-        recs.push(delta < 3 ? t.recommendations.delta_low : t.recommendations.delta_high);
-      }
-
-      if (tel.waterCircuit?.flowIndication && !tel.waterCircuit.flowIndication.ok) {
-        recs.push(t.recommendations.no_flow);
-      }
-
-      if (tel.refrigerantCircuit?.dischargeSuperHeat && !tel.refrigerantCircuit.dischargeSuperHeat.ok) {
-        const sh = tel.refrigerantCircuit.dischargeSuperHeat.value ?? 25;
-        recs.push(sh < 10 ? t.recommendations.superheat_low : t.recommendations.superheat_high);
-      }
-
-      if (tel.refrigerantCircuit?.pressureTempSpread && !tel.refrigerantCircuit.pressureTempSpread.ok) {
-        recs.push(t.recommendations.pressure_high);
-      }
-
-      if (tel.operationalEfficiency?.temperatureLift && !tel.operationalEfficiency.temperatureLift.ok) {
-        recs.push(t.recommendations.lift_high);
-      }
-
-      if (tel.operationalEfficiency?.supplyTempOptimality && !tel.operationalEfficiency.supplyTempOptimality.ok) {
-        const sv = tel.operationalEfficiency.supplyTempOptimality.value ?? 40;
-        recs.push(sv > 45 ? t.recommendations.supply_high : t.recommendations.supply_low);
-      }
+    // Water circuit
+    const water = scores.telemetry.waterCircuit;
+    if (water?.flowIndication.ok === false) {
+      recs.push(t.recommendations.no_flow);
+    }
+    if (water?.waterDelta.ok === false) {
+      recs.push(fill(t.recommendations.delta_high, { value: water.waterDelta.value ?? '?' }));
     }
 
-    // Health
-    if (scores.health.status === 'scored' && (scores.health.score ?? 100) < 70) {
-      recs.push(t.recommendations.disconnect_high);
+    // Health: one recommendation per cause
+    const { health } = scores;
+    if (health.connectionLost === true) {
+      recs.push(t.recommendations.connection_lost);
+    }
+    if (typeof health.fault === 'string') {
+      recs.push(fill(t.recommendations.fault_active, { fault: health.fault }));
+    }
+    if (typeof health.disconnects === 'number' && health.disconnects > DISCONNECT_ADVICE_ABOVE) {
+      recs.push(fill(t.recommendations.disconnect_high, { count: health.disconnects }));
     }
 
     return recs;
@@ -851,27 +960,23 @@ export class PerformanceReportService {
     scores: PerformanceReport['scores'],
     t: Translations,
   ): string {
-    let summary = t.summaryTemplate
-      .replace('{rating}', rating)
-      .replace('{score}', String(overallScore))
-      .replace('{scored}', String(scoredDomains))
-      .replace('{total}', String(TOTAL_DOMAINS));
+    let summary = fill(t.summaryTemplate, {
+      rating, score: overallScore, scored: scoredDomains, total: SCORABLE_DOMAINS.length,
+    });
 
-    // List unavailable/learning domains separately from disabled domains
-    const unavailableDomains = Object.entries(scores)
-      .filter(([, v]) => v.status === 'unavailable' || v.status === 'learning')
-      .map(([k]) => t.domainNames[k] || k);
+    // Scorable domains that could not be scored this time
+    const notScored = SCORABLE_DOMAINS
+      .filter((key) => scores[key].status === 'unavailable')
+      .map((key) => t.domainNames[key]);
+    if (notScored.length > 0) {
+      summary += fill(t.summaryNotScored, { list: notScored.join(', ') });
+    }
 
     const disabledDomains = Object.entries(scores)
       .filter(([, v]) => v.status === 'disabled')
       .map(([k]) => t.domainNames[k] || k);
-
-    if (unavailableDomains.length > 0) {
-      summary += t.summaryPartial.replace('{missing}', unavailableDomains.join(', '));
-    }
-
     if (disabledDomains.length > 0) {
-      summary += t.summaryDisabled.replace('{disabled}', disabledDomains.join(', '));
+      summary += fill(t.summaryDisabled, { disabled: disabledDomains.join(', ') });
     }
 
     return summary;

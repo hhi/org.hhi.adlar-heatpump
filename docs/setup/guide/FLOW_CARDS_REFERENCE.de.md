@@ -1886,10 +1886,9 @@ DANN Zieltemperatur (Sollwert) einstellen auf
 **Aktion** · Aurora I/II über Tuya · Aurora I/II über Modbus · Aurora III über
 Modbus
 
-Erstellen Sie einen umfassenden Wärmepumpen-Leistungsbericht mit Bewertungen in
-7 Bereichen (Effizienz, Gebäude, Abtauung, Energie, Preise, Telemetrie,
-Gesundheit). Gibt Gesamtbewertung, Einstufung und umsetzbare Empfehlungen
-zurück.
+Erstellt einen Leistungsbericht. Effizienz, Wasserkreislauf und Gesundheit
+werden bewertet; Gebäude, Abtauung, Energie und Preise werden zur Information
+angezeigt. Gibt Gesamtbewertung, Einstufung und Empfehlungen zurück.
 
 Tokens: Gesamtbewertung (0-100), Bewertung, Zusammenfassung, Empfehlungen,
 Vollständiger Bericht (JSON)

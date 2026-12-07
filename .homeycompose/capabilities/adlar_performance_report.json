@@ -1,26 +1,26 @@
 {
-    "id": "adlar_performance_report",
-    "type": "string",
-    "title": {
-        "en": "Performance Report",
-        "nl": "Prestatierapport",
-        "de": "Leistungsbericht",
-        "fr": "Rapport de Performance"
-    },
-    "desc": {
-        "en": "Structured JSON performance scorecard with 7 domains: efficiency, building, defrost, energy, pricing, telemetry, health (0-100 scores with recommendations)",
-        "nl": "Gestructureerd JSON prestatierapport met 7 domeinen: efficiëntie, gebouw, ontdooiing, energie, prijzen, telemetrie, gezondheid (0-100 scores met aanbevelingen)",
-        "de": "Strukturierter JSON-Leistungsbericht mit 7 Bereichen: Effizienz, Gebäude, Abtauung, Energie, Preise, Telemetrie, Gesundheit (0-100 Bewertungen mit Empfehlungen)",
-        "fr": "Rapport de performance JSON structuré avec 7 domaines : efficacité, bâtiment, dégivrage, énergie, prix, télémétrie, santé (scores 0-100 avec recommandations)"
-    },
-    "units": {
-        "en": "",
-        "nl": "",
-        "de": "",
-        "fr": ""
-    },
-    "getable": true,
-    "setable": false,
-    "uiComponent": null,
-    "icon": "/assets/adaptive-control-diagnostics.svg"
+  "id": "adlar_performance_report",
+  "type": "string",
+  "title": {
+    "en": "Performance Report",
+    "nl": "Prestatierapport",
+    "de": "Leistungsbericht",
+    "fr": "Rapport de Performance"
+  },
+  "desc": {
+    "en": "Structured JSON performance report: efficiency, water circuit and health scored (0-100), building, defrost, energy and prices for information, with recommendations",
+    "nl": "Gestructureerd JSON-prestatierapport: efficiëntie, watercircuit en gezondheid met score (0-100), gebouw, ontdooiing, energie en prijzen ter informatie, met aanbevelingen",
+    "de": "Strukturierter JSON-Leistungsbericht: Effizienz, Wasserkreislauf und Gesundheit bewertet (0-100), Gebäude, Abtauung, Energie und Preise zur Information, mit Empfehlungen",
+    "fr": "Rapport de performance JSON structuré : efficacité, circuit d'eau et santé notés (0-100), bâtiment, dégivrage, énergie et prix à titre indicatif, avec recommandations"
+  },
+  "units": {
+    "en": "",
+    "nl": "",
+    "de": "",
+    "fr": ""
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": null,
+  "icon": "/assets/adaptive-control-diagnostics.svg"
 }
