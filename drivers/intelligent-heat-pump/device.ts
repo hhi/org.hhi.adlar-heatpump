@@ -679,8 +679,10 @@ class MyDevice extends Homey.Device {
         confidence: copResult.confidence,
       };
 
-      // Add measurement to SCOP calculator
-      this.scopCalculator.addCOPMeasurement(scopMeasurement);
+      // Add measurement to SCOP calculator: the COP runs every 30 s, SCOP keeps the first valid
+      // measurement of each UTC hour. Recalculate only when a new hour was added.
+      const added = this.scopCalculator.addCOPMeasurement(scopMeasurement);
+      if (!added) return;
 
       // Calculate current SCOP
       const scopResult = this.scopCalculator.calculateSCOP();
