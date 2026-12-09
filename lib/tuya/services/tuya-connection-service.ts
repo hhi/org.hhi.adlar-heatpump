@@ -85,6 +85,9 @@ export class TuyaConnectionService {
   private logger: (message: string, ...args: unknown[]) => void;
   private tuya: TuyAPI | null = null;
   private isConnected = false;
+  private connectionOperation: Promise<void> | null = null;
+  private reinitialization: Promise<boolean> | null = null;
+  private cancelConnectionWait: ((error: Error) => void) | null = null;
 
   // Daily disconnect counter tracking (vNext)
   private readonly DAILY_DISCONNECT_COUNT_KEY = 'daily_disconnect_count';
@@ -147,7 +150,6 @@ export class TuyaConnectionService {
   private lastDataEventTime: number = Date.now();
   private lastHeartbeatTime: number = 0;
   private heartbeatInProgress = false;
-  private forceReconnectInProgress = false; // v1.0.31 - Prevent concurrent forceReconnect calls
   private queryInProgress = false; // v1.3.11 - Prevent concurrent TuyaAPI queries that cause disconnect events
 
   // Layer 0: Native heartbeat monitoring (v1.1.2)
@@ -212,7 +214,11 @@ export class TuyaConnectionService {
    * - Does not necessarily connect immediately (see connectTuya()).
    * @param config - Tuya device config (id, key, ip, version)
    */
-  async initialize(config: TuyaDeviceConfig): Promise<void> {
+  initialize(config: TuyaDeviceConfig): Promise<void> {
+    return this.runConnectionOperation(() => this.initializeConnection(config));
+  }
+
+  private async initializeConnection(config: TuyaDeviceConfig): Promise<void> {
     this.logger('TuyaConnectionService: Initializing Tuya device connection');
 
     try {
@@ -254,6 +260,7 @@ export class TuyaConnectionService {
       await this.initializeDailyDisconnectCounter();
       await this.initializeConnectionTelemetry();
       await this.publishTelemetryCapabilities();
+      if (this.publicStatusDestroyed) throw new Error('Tuya connection service has stopped');
 
       // Create Tuya device instance
       this.tuya = new TuyAPI({
@@ -270,13 +277,11 @@ export class TuyaConnectionService {
 
       // Startup delay: allow previous app instance's TCP socket to be released (ADR-026 Optie B)
       // Best-effort: covers fast restarts; persistent zombies handled by Optie A escalation
-      await new Promise((resolve) => {
-        this.device.homey.setTimeout(resolve, 5000);
-      });
+      await this.waitForConnection(5000);
       this.logger('TuyaConnectionService: Startup delay complete — proceeding with initial connection');
 
       // Attempt initial connection
-      await this.connectTuya();
+      await this.establishConnection();
 
       // Install deep socket error handler AFTER connection (v0.99.49)
       // CRITICAL: TuyAPI creates the .device object during .connect(), not during constructor
@@ -312,7 +317,26 @@ export class TuyaConnectionService {
    * - Reattaches event handlers and attempts connection
    * @param config - Updated Tuya device config (id, key, ip, version)
    */
-  async reinitialize(config: TuyaDeviceConfig): Promise<void> {
+  reinitialize(config: TuyaDeviceConfig): Promise<boolean> {
+    // Let an active attempt finish, but apply only the newest queued settings.
+    const request: Promise<boolean> = Promise.resolve(this.connectionOperation).catch(() => undefined).then(async (): Promise<boolean> => {
+      if (this.reinitialization !== request) return false;
+
+      try {
+        await this.runConnectionOperation(() => this.reinitializeConnection(config));
+      } catch (error) {
+        if (this.reinitialization !== request) return false;
+        throw error;
+      }
+      return this.reinitialization === request;
+    }).finally(() => {
+      if (this.reinitialization === request) this.reinitialization = null;
+    });
+    this.reinitialization = request;
+    return request;
+  }
+
+  private async reinitializeConnection(config?: TuyaDeviceConfig): Promise<void> {
     this.logger('TuyaConnectionService: Reinitializing with new credentials (repair mode)');
 
     try {
@@ -328,27 +352,11 @@ export class TuyaConnectionService {
       // Step 3: Reset error recovery state for fresh start
       this.resetErrorRecoveryState();
 
-      // Step 4: Store new config for future reconnections (v1.3.8)
-      this.deviceConfig = config;
+      // Automatic recovery uses the current config. A settings change supplies a new one.
+      if (config) this.deviceConfig = config;
 
-      // Step 5: Create new TuyAPI instance with new credentials
-      this.logger('TuyaConnectionService: Creating new Tuya instance with updated credentials');
-      this.tuya = new TuyAPI({
-        id: config.id,
-        key: config.key,
-        ip: config.ip,
-        version: config.version || '3.3',
-      });
-      this.recordConnectionTelemetry((day) => {
-        day.instancesCreated += 1;
-      });
-
-      // Step 5: Reattach event handlers
-      this.setupTuyaEventHandlers();
-
-      // Step 6: Attempt connection with new credentials
       this.logger('TuyaConnectionService: Attempting connection with new credentials');
-      await this.connectTuya();
+      await this.establishConnection();
 
       // Step 7: Install deep socket error handler
       this.installDeepSocketErrorHandler();
@@ -365,13 +373,12 @@ export class TuyaConnectionService {
       await this.notifyRecoveryAndCompleteOutage();
 
       this.logger('TuyaConnectionService: Reinitialization completed successfully');
-      this.logger(`TuyaConnectionService: Now using device ${config.id} at ${config.ip} (Protocol: ${config.version || '3.3'})`);
 
     } catch (error) {
       this.logger('TuyaConnectionService: Error during reinitialization:', error);
 
       // Even if connection fails, ensure reconnection monitoring is active
-      this.startReconnectInterval();
+      if (!this.publicStatusDestroyed) this.startReconnectInterval();
 
       throw error;
     }
@@ -384,6 +391,63 @@ export class TuyaConnectionService {
    * v1.3.8: Recreates TuyAPI instance if null (fixes v1.0.36 regression)
    */
   async connectTuya(): Promise<void> {
+    const active = this.reinitialization ?? this.connectionOperation;
+    if (active) {
+      await this.joinConnection(active);
+      return;
+    }
+    await this.runConnectionOperation(() => this.establishConnection());
+  }
+
+  private runConnectionOperation(run: () => Promise<void>): Promise<void> {
+    if (this.connectionOperation) return Promise.reject(new Error('A Tuya connection attempt is already running'));
+
+    const operation = Promise.resolve().then(() => {
+      if (this.publicStatusDestroyed) throw new Error('Tuya connection service has stopped');
+      return run();
+    }).finally(() => {
+      this.connectionOperation = null;
+    });
+    this.connectionOperation = operation;
+    return operation;
+  }
+
+  private async joinConnection(active: Promise<unknown>): Promise<void> {
+    let attempt = active;
+    for (;;) {
+      try {
+        await attempt;
+      } catch (error) {
+        if (!this.reinitialization || this.reinitialization === attempt) throw error;
+      }
+      const latest = this.reinitialization;
+      if (!latest || latest === attempt) break;
+      attempt = latest;
+    }
+    if (!this.isConnected) throw new Error('Tuya connection could not be established');
+  }
+
+  private async waitForConnection(timeoutMs: number, work?: () => Promise<void>): Promise<void> {
+    if (this.publicStatusDestroyed) throw new Error('Tuya connection service has stopped');
+
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const elapsed = new Promise<void>((resolve, reject) => {
+        this.cancelConnectionWait = reject;
+        timer = this.device.homey.setTimeout(() => {
+          if (work) reject(new Error('Tuya connection timed out during discovery or session negotiation'));
+          else resolve();
+        }, timeoutMs);
+      });
+      await (work ? Promise.race([elapsed, work()]) : elapsed);
+    } finally {
+      if (timer) this.device.homey.clearTimeout(timer);
+      this.cancelConnectionWait = null;
+    }
+  }
+
+  private async establishConnection(): Promise<void> {
+    if (this.publicStatusDestroyed) throw new Error('Tuya connection service has stopped');
     if (this.isConnected) {
       return;
     }
@@ -426,6 +490,7 @@ export class TuyaConnectionService {
 
     this.connectionAttempts++;
     this.passiveReconnectionAttempts++; // v1.0.12
+    const client = this.tuya;
 
     try {
       this.logger('TuyaConnectionService: Attempting connection...');
@@ -442,87 +507,39 @@ export class TuyaConnectionService {
       const shouldTryWakeUp = this.passiveReconnectionAttempts >= DeviceConstants.WAKE_UP_ATTEMPT_THRESHOLD;
 
       if (shouldTryWakeUp) {
-        this.logger(`TuyaConnectionService: 🔔 Attempting wake-up (after ${this.passiveReconnectionAttempts} passive attempts)...`);
-
         try {
-          // Get current onoff state for idempotent write
           const currentOnOff = this.device.getCapabilityValue('onoff') || false;
-
-          // Attempt wake-up with timeout
-          let wakeUpTimeoutHandle: NodeJS.Timeout | null = null;
-          try {
-            await Promise.race([
-              this.tuya.set({ dps: 1, set: currentOnOff }), // Idempotent write
-              new Promise((_, reject) => {
-                wakeUpTimeoutHandle = this.device.homey.setTimeout(
-                  () => reject(new Error('Wake-up timeout')),
-                  DeviceConstants.WAKE_UP_TIMEOUT_MS,
-                );
-              }),
-            ]);
-
-            // Wake-up successful! Device is responsive
-            this.logger('TuyaConnectionService: ✅ Wake-up successful - device responsive to commands');
-
-            // Now connect normally (device should be awake and discoverable)
-            await this.tuya.find();
-            await this.tuya.connect();
-
-          } finally {
-            if (wakeUpTimeoutHandle) {
-              clearTimeout(wakeUpTimeoutHandle);
-            }
-          }
-
-        } catch (wakeUpError) {
-          // Wake-up failed - fall back to standard passive reconnection
-          this.logger(`TuyaConnectionService: ⚠️ Wake-up failed: ${wakeUpError} - trying passive reconnection...`);
-
-          // Continue with standard passive discovery
-          await this.tuya.find();
-          await this.tuya.connect();
+          await this.waitForConnection(DeviceConstants.WAKE_UP_TIMEOUT_MS, async () => {
+            await client.set({ dps: 1, set: currentOnOff });
+          });
+        } catch (error) {
+          this.logger('TuyaConnectionService: Wake-up failed, trying passive reconnection:', error);
         }
-
-      } else {
-        // Standard passive reconnection (first 5 attempts)
-        this.logger(`TuyaConnectionService: Passive reconnection attempt ${this.passiveReconnectionAttempts}/${DeviceConstants.WAKE_UP_ATTEMPT_THRESHOLD}...`);
-
-        // Discover the device on the network first
-        await this.tuya.find();
-
-        // Then connect to the device
-        await this.tuya.connect();
       }
+      if (this.tuya !== client) throw new Error('Tuya connection attempt cancelled');
+
+      await this.waitForConnection(DeviceConstants.CONNECTION_ATTEMPT_TIMEOUT_MS, async () => {
+        await client.find();
+        if (this.tuya !== client) throw new Error('Tuya connection attempt cancelled');
+        await client.connect();
+      });
+      if (this.tuya !== client) throw new Error('Tuya connection attempt cancelled');
 
       this.isConnected = true;
-      this.hasEverConnected = true; // Mark successful connection (v1.0.6)
+      this.hasEverConnected = true;
       this.logger('TuyaConnectionService: Connected to Tuya device successfully');
-
-      // Synchronously update status to prevent race condition with initializeConnectionStatusTracking() (v1.0.6)
       await this.updateStatusTimestamp('connected');
+      if (this.tuya !== client) throw new Error('Tuya connection attempt cancelled');
 
-      // Install deep socket error handler after successful connection (v0.99.49)
-      // CRITICAL: Must reinstall after every reconnection because TuyAPI recreates the socket
       this.installDeepSocketErrorHandler();
-
-      // Install TCP keep-alive after successful connection (v1.0.32)
-      // CRITICAL: Must reinstall after every reconnection because TuyAPI recreates the socket
       this.installTCPKeepAlive();
-
-      // Update timestamp immediately on successful connection (v1.0.25)
-      // Zombie detection handled by heartbeat mechanism (5min interval) + DPS refresh (3min interval)
-      // Pre-v1.0.18 health check was causing false-positive unavailable states on slow networks
       this.lastDataEventTime = Date.now();
-      this.logger('✅ TuyaConnectionService: Connection verified and healthy');
-
     } catch (error) {
-      const categorizedError = this.handleTuyaError(error as Error, 'Tuya device connection');
-
-      // Notify error handler
-      if (this.onErrorHandler) {
-        this.onErrorHandler(categorizedError);
-      }
-
+      if (this.tuya !== client) throw error;
+      await this.destroyTuyaInstance();
+      const cause = error instanceof Error ? error : new Error(String(error));
+      const categorizedError = this.handleTuyaError(cause, 'Tuya device connection');
+      this.onErrorHandler?.(categorizedError);
       throw categorizedError;
     }
   }
@@ -536,6 +553,8 @@ export class TuyaConnectionService {
     const socketErrorHandler = this.deepSocketErrorHandler;
     this.tuya = null;
     this.isConnected = false;
+    this.queryInProgress = false;
+    this.heartbeatInProgress = false;
     this.stopNativeHeartbeatMonitoring();
     this.deepSocketErrorHandler = null;
 
@@ -544,22 +563,26 @@ export class TuyaConnectionService {
     }
 
     try {
-      // The deep handler sits on the raw net.Socket, which removeAllListeners() on the
-      // TuyAPI emitter does not touch (keeps the v2.9.22 fix intact).
-      if (socketErrorHandler) {
-        try {
-          // @ts-expect-error - Accessing TuyAPI internal socket for cleanup
-          const tuyaSocket = tuya.client;
-          if (tuyaSocket) {
-            tuyaSocket.removeListener('error', socketErrorHandler);
-          }
-        } catch (error) {
-          this.logger('TuyaConnectionService: Error removing deep socket handler:', error);
-        }
-      }
-
+      const retired = new TypeError('Tuya connection attempt cancelled');
+      // Requests in TuyAPI's retry queue must not reopen a discarded connection.
+      tuya.connect = () => Promise.reject(retired);
       tuya.removeAllListeners();
-      await tuya.disconnect();
+      tuya.on('error', () => {}); // Late errors from the discarded socket or initial GET.
+
+      // @ts-expect-error - TuyAPI does not expose the socket or cancel an unfinished handshake.
+      const socket: import('net').Socket | undefined = tuya.client;
+      // @ts-expect-error - Settle the library's pending connect when shutdown interrupts it.
+      const pending: { reject: (error: Error) => void } | undefined = tuya.connectPromise;
+      try {
+        if (socketErrorHandler) socket?.removeListener('error', socketErrorHandler);
+        socket?.removeAllListeners('connect');
+        socket?.removeAllListeners('data');
+        socket?.removeAllListeners('timeout');
+        tuya.disconnect();
+      } finally {
+        socket?.destroy();
+        pending?.reject(retired);
+      }
       this.logger('TuyaConnectionService: TuyAPI instance destroyed');
     } catch (error) {
       this.logger('TuyaConnectionService: Error destroying TuyAPI instance:', error);
@@ -570,6 +593,7 @@ export class TuyaConnectionService {
    * Disconnect from Tuya and cleanup event handlers.
    */
   async disconnect(): Promise<void> {
+    this.cancelConnectionWait?.(new Error('Tuya connection attempt cancelled'));
     await this.destroyTuyaInstance();
   }
 
@@ -612,21 +636,15 @@ export class TuyaConnectionService {
    * Force immediate reconnection to the device (v0.99.66).
    * Bypasses automatic reconnection delays, resets error recovery state, and attempts fresh connection.
    * Use this when user manually triggers reconnection from device settings.
-   * @returns Promise that resolves when reconnection attempt completes (success or failure)
+   * @returns Promise that resolves on connection, or rejects if the attempt fails
    */
   async forceReconnect(): Promise<void> {
-    // Prevent concurrent forceReconnect calls (v1.0.31)
-    if (this.forceReconnectInProgress) {
-      this.logger('TuyaConnectionService: Force reconnect already in progress, skipping duplicate call');
+    const active = this.reinitialization ?? this.connectionOperation;
+    if (active) {
+      await this.joinConnection(active);
       return;
     }
-
-    this.forceReconnectInProgress = true;
-    try {
-      await this.forceReconnectImpl();
-    } finally {
-      this.forceReconnectInProgress = false;
-    }
+    await this.runConnectionOperation(() => this.forceReconnectImpl());
   }
 
   private async forceReconnectImpl(): Promise<void> {
@@ -642,9 +660,7 @@ export class TuyaConnectionService {
 
     // Step 2.5: Stabilization delay to allow socket cleanup (v1.0.18)
     // CRITICAL: Prevents reusing corrupted socket state immediately after disconnect
-    await new Promise((resolve) => {
-      this.device.homey.setTimeout(resolve, 2000);
-    });
+    await this.waitForConnection(2000);
     this.logger('TuyaConnectionService: Socket stabilization delay complete - proceeding with reconnection');
 
     // Step 3: Reset all error recovery state (bypass backoff/circuit breaker)
@@ -652,10 +668,8 @@ export class TuyaConnectionService {
     this.logger('TuyaConnectionService: Error recovery state reset - ready for fresh connection');
 
     // Step 4: Attempt immediate reconnection
-    let connectSuccess = false;
     try {
-      await this.connectTuya();
-      connectSuccess = true;
+      await this.establishConnection();
       this.logger('TuyaConnectionService: Force reconnect successful - intervals resumed');
     } catch (error) {
       this.logger('TuyaConnectionService: Force reconnect attempt failed, triggering normal reconnection loop:', error);
@@ -667,13 +681,13 @@ export class TuyaConnectionService {
 
       // Let the normal reconnection loop handle retry with proper backoff
       this.scheduleNextReconnectionAttempt();
-      return; // Exit early - don't restart intervals
+      throw error;
     }
 
     // Step 5: Resume normal reconnection monitoring, heartbeat, and DPS refresh
     // ONLY if connection was successful
-    if (connectSuccess) {
-      await this.notifyRecoveryAndCompleteOutage();
+    await this.notifyRecoveryAndCompleteOutage();
+    if (!this.publicStatusDestroyed) {
       this.startReconnectInterval();
       this.startHeartbeat();
       this.startPeriodicDpsRefresh();
@@ -686,7 +700,8 @@ export class TuyaConnectionService {
    * Throws if not connected or on underlying send error.
    */
   async sendCommand(dps: Record<number, string | number | boolean>): Promise<void> {
-    if (!this.tuya || !this.isConnected) {
+    const client = this.tuya;
+    if (!client || !this.isConnected || this.isConnectionChanging()) {
       throw new Error('Device not connected');
     }
 
@@ -703,11 +718,15 @@ export class TuyaConnectionService {
       this.logger('TuyaConnectionService: ⚠️ Query still in progress after 3s wait, proceeding anyway');
     }
 
+    if (client !== this.tuya || !this.isConnected || this.isConnectionChanging()) {
+      throw new Error('Tuya connection changed before sending command');
+    }
+
     // Set query lock
     this.queryInProgress = true;
 
     try {
-      await this.tuya.set({ multiple: true, data: dps });
+      await client.set({ multiple: true, data: dps });
       this.logger('TuyaConnectionService: Command sent successfully:', dps);
     } catch (error) {
       const categorizedError = this.handleTuyaError(error as Error, 'Send command');
@@ -715,7 +734,7 @@ export class TuyaConnectionService {
       throw categorizedError;
     } finally {
       // v1.3.11: Release query lock
-      this.queryInProgress = false;
+      if (client === this.tuya) this.queryInProgress = false;
     }
   }
 
@@ -1192,6 +1211,10 @@ export class TuyaConnectionService {
     return this.tuya;
   }
 
+  isConnectionChanging(): boolean {
+    return this.connectionOperation !== null || this.reinitialization !== null;
+  }
+
   /**
    * Whether the service currently considers the device connected.
    */
@@ -1338,7 +1361,8 @@ export class TuyaConnectionService {
       this.lastDisconnectTime = Date.now();
       this.recordDetector('clean');
 
-      const categorizedError = this.handleTuyaError(error, 'TuyAPI socket error');
+      const cause = error instanceof Error ? error : new Error(errorMsg);
+      const categorizedError = this.handleTuyaError(cause, 'TuyAPI socket error');
 
       // Mark device as disconnected for socket connection errors
       this.isConnected = false;
@@ -1525,8 +1549,7 @@ export class TuyaConnectionService {
    */
   private stopReconnectInterval(): void {
     if (this.reconnectInterval) {
-      clearTimeout(this.reconnectInterval);
-      clearInterval(this.reconnectInterval);
+      this.device.homey.clearTimeout(this.reconnectInterval);
       this.reconnectInterval = null;
     }
   }
@@ -1648,8 +1671,9 @@ export class TuyaConnectionService {
     this.logger(`TuyaConnectionService: Starting periodic DPS refresh (interval: ${DeviceConstants.DPS_REFRESH_INTERVAL_MS / 1000}s)`);
 
     this.dpsRefreshInterval = this.device.homey.setInterval(async () => {
+      const client = this.tuya;
       // Only refresh if connected and TuyAPI available
-      if (!this.isConnected || !this.tuya) {
+      if (!this.isConnected || !client || this.connectionOperation) {
         return;
       }
 
@@ -1679,8 +1703,9 @@ export class TuyaConnectionService {
       // v2.0.3: Set context for improved logging
       this.setDataEventContext('dps_refresh');
 
-      this.tuya.get({ schema: true })
+      client.get({ schema: true })
         .then(async () => {
+          if (client !== this.tuya) return;
           // Query succeeded - but did it trigger a data event?
           this.logger(`TuyaConnectionService: ✅ Periodic DPS refresh at ${timeStr} - query succeeded`);
 
@@ -1688,6 +1713,7 @@ export class TuyaConnectionService {
           await new Promise((resolve) => {
             this.device.homey.setTimeout(resolve, 500);
           });
+          if (client !== this.tuya) return;
 
           // Check if data event was received
           const dataEventReceived = this.lastDataEventReceived > preRefreshDataTime;
@@ -1704,16 +1730,14 @@ export class TuyaConnectionService {
             // Don't update lastDataEventTime - let heartbeat detect this as stale
           }
 
-          // v1.3.11: Release query lock
-          this.queryInProgress = false;
         })
         .catch((error) => {
           // Query failed - don't mark as disconnected, let heartbeat handle failures
           // This prevents false positives from temporary network hiccups
           this.logger(`TuyaConnectionService: ⚠️ Periodic DPS refresh at ${timeStr} failed:`, error);
 
-          // v1.3.11: Release query lock
-          this.queryInProgress = false;
+        }).finally(() => {
+          if (client === this.tuya) this.queryInProgress = false;
         });
     }, DeviceConstants.DPS_REFRESH_INTERVAL_MS);
   }
@@ -1749,6 +1773,9 @@ export class TuyaConnectionService {
    * If get() fails, attempts an idempotent set() operation to wake sleeping devices.
    */
   private async performHeartbeat(): Promise<void> {
+    const client = this.tuya;
+    if (!client || this.connectionOperation || this.reinitialization) return;
+
     // v1.0.12: Enhanced disconnection handling - allow wake-up probes after extended outage
     if (!this.isConnected) {
       // Check if we should attempt wake-up probe during extended disconnection
@@ -1765,18 +1792,13 @@ export class TuyaConnectionService {
       this.logger(`TuyaConnectionService: 🔍 Heartbeat wake-up probe during extended outage (${Math.round(outageDuration / 60000)} minutes)...`);
 
       // Attempt wake-up probe (same as reconnection wake-up)
-      if (!this.tuya) {
-        this.logger('TuyaConnectionService: TuyAPI instance not available');
-        return;
-      }
-
       try {
         const currentOnOff = this.device.getCapabilityValue('onoff') || false;
 
         let wakeUpTimeoutHandle: NodeJS.Timeout | null = null;
         try {
           await Promise.race([
-            this.tuya.set({ dps: 1, set: currentOnOff }),
+            client.set({ dps: 1, set: currentOnOff }),
             new Promise((_, reject) => {
               wakeUpTimeoutHandle = this.device.homey.setTimeout(
                 () => reject(new Error('Heartbeat wake-up timeout')),
@@ -1784,6 +1806,7 @@ export class TuyaConnectionService {
               );
             }),
           ]);
+          if (client !== this.tuya) return;
 
           // Wake-up probe successful!
           this.logger('TuyaConnectionService: ✅ Heartbeat wake-up probe successful - device responsive!');
@@ -1845,11 +1868,6 @@ export class TuyaConnectionService {
     this.lastHeartbeatTime = Date.now();
 
     try {
-      // Attempt lightweight get() query with timeout
-      if (!this.tuya) {
-        throw new Error('TuyAPI instance not available');
-      }
-
       // LAYER 1: Try passive get() first (network-friendly)
       let timeoutHandle: NodeJS.Timeout | null = null;
       let layer1GetError: Error | null = null;
@@ -1860,7 +1878,7 @@ export class TuyaConnectionService {
 
       try {
         await Promise.race([
-          this.tuya.get({ schema: true }),
+          client.get({ schema: true }),
           new Promise((_, reject) => {
             timeoutHandle = this.device.homey.setTimeout(
               () => reject(new Error('Heartbeat get() timeout')),
@@ -1868,6 +1886,7 @@ export class TuyaConnectionService {
             );
           }),
         ]);
+        if (client !== this.tuya) return;
 
         // Success with get() - device is responsive
         this.lastSuccessfulRequestAt = Date.now();
@@ -1885,11 +1904,13 @@ export class TuyaConnectionService {
         }
       }
 
+      if (client !== this.tuya) return;
       // Now check if Layer 1 succeeded in triggering data event
       const layer1DataEventReceived = await this.waitForDataEvent(
         DeviceConstants.HEARTBEAT_DATA_EVENT_TIMEOUT_MS,
         preLayer1DataEventTime,
       );
+      if (client !== this.tuya) return;
       this.recordConnectionTelemetry((day) => {
         let outcome: TelemetryResponsePath | 'request_failed' = 'none';
         if (layer1GetError) {
@@ -1918,7 +1939,7 @@ export class TuyaConnectionService {
       try {
         // Attempt idempotent set() operation with timeout
         await Promise.race([
-          this.tuya.set({ dps: 1, set: currentOnOff }), // Write current value (no side effects)
+          client.set({ dps: 1, set: currentOnOff }), // Write current value (no side effects)
           new Promise((_, reject) => {
             timeoutHandle = this.device.homey.setTimeout(
               () => reject(new Error('Heartbeat set() timeout')),
@@ -1926,6 +1947,7 @@ export class TuyaConnectionService {
             );
           }),
         ]);
+        if (client !== this.tuya) return;
 
         // Success with set() - device was sleeping but responded to command
         this.lastSuccessfulRequestAt = Date.now();
@@ -1943,11 +1965,13 @@ export class TuyaConnectionService {
         }
       }
 
+      if (client !== this.tuya) return;
       // Now check if Layer 2 succeeded in triggering data event
       const layer2DataEventReceived = await this.waitForDataEvent(
         DeviceConstants.HEARTBEAT_DATA_EVENT_TIMEOUT_MS,
         preLayer2DataEventTime,
       );
+      if (client !== this.tuya) return;
       this.recordConnectionTelemetry((day) => {
         let outcome: TelemetryResponsePath | 'request_failed' = 'none';
         if (layer2SetError) {
@@ -2000,10 +2024,13 @@ export class TuyaConnectionService {
         await this.forceReconnect();
       } else {
         this.logger(`TuyaConnectionService: Zombie recovery attempt ${this.zombieRecoveryAttempts} — escalating to reinitialize (ADR-026)`);
-        await this.reinitialize(this.deviceConfig!);
+        if (!this.connectionOperation && !this.reinitialization) {
+          await this.runConnectionOperation(() => this.reinitializeConnection());
+        }
       }
 
     } catch (error) {
+      if (client !== this.tuya) return;
       // Both heartbeat layers failed - mark as disconnected
       const now = new Date();
       const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
@@ -2027,8 +2054,10 @@ export class TuyaConnectionService {
       this.scheduleNextReconnectionAttempt();
 
     } finally {
-      this.heartbeatInProgress = false;
-      this.queryInProgress = false; // v1.3.11: Release query lock
+      if (client === this.tuya) {
+        this.heartbeatInProgress = false;
+        this.queryInProgress = false;
+      }
     }
   }
 
@@ -2066,6 +2095,7 @@ export class TuyaConnectionService {
    * and time-based notifications (v1.0.5 - Proposals 1-5).
    */
   private scheduleNextReconnectionAttempt(): void {
+    if (this.publicStatusDestroyed) return;
     const now = new Date();
     const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
 
@@ -2269,6 +2299,11 @@ export class TuyaConnectionService {
    * Enhanced with forced disconnect to fix TuyAPI state desynchronization (v1.0.3).
    */
   private async attemptReconnectionWithRecovery(): Promise<void> {
+    if (this.publicStatusDestroyed || this.connectionOperation || this.reinitialization) return;
+    await this.runConnectionOperation(() => this.reconnectAutomatically());
+  }
+
+  private async reconnectAutomatically(): Promise<void> {
     // CHECK 1: If already connected, reset backoff and exit (v1.0.6 - MUST check BEFORE disconnect)
     if (this.isConnected) {
       this.logger('TuyaConnectionService: Already connected, skipping reconnection attempt');
@@ -2291,16 +2326,14 @@ export class TuyaConnectionService {
 
     // FIX 1.5: Stabilization delay to allow socket cleanup (v1.0.18)
     // CRITICAL: Prevents reusing corrupted socket state immediately after disconnect
-    await new Promise((resolve) => {
-      this.device.homey.setTimeout(resolve, 2000);
-    });
+    await this.waitForConnection(2000);
     this.logger('TuyaConnectionService: Socket stabilization delay complete');
 
     this.logger(`TuyaConnectionService: Attempting to reconnect to Tuya device... (attempt ${this.consecutiveFailures + 1})`);
     await this.updateStatusTimestamp('reconnecting');
 
     try {
-      await this.connectTuya();
+      await this.establishConnection();
 
       // Success! Reset recovery state while retaining the outage until its recovery is reported.
       this.resetErrorRecoveryState();
@@ -2315,6 +2348,7 @@ export class TuyaConnectionService {
       this.logger('TuyaConnectionService: Health check loop restarted after successful reconnection');
 
     } catch (error) {
+      if (this.publicStatusDestroyed) return;
       const categorizedError = error as CategorizedError;
       this.consecutiveFailures++;
 
@@ -2527,6 +2561,7 @@ export class TuyaConnectionService {
   destroy(): void {
     this.logger('TuyaConnectionService: Destroying service');
     this.publicStatusDestroyed = true;
+    this.cancelConnectionWait?.(new Error('Tuya connection service has stopped'));
     if (this.publicOutageTimer) this.device.homey.clearTimeout(this.publicOutageTimer);
     this.publicOutageTimer = null;
 
@@ -2552,10 +2587,6 @@ export class TuyaConnectionService {
     this.destroyTuyaInstance().catch((error) => {
       this.logger('TuyaConnectionService: Error during teardown:', error);
     });
-
-    // Reset in-progress flags (v1.0.31, v1.3.11)
-    this.forceReconnectInProgress = false;
-    this.queryInProgress = false;
 
     this.logger('TuyaConnectionService: Service destroyed');
   }

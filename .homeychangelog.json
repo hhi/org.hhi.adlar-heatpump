@@ -64,5 +64,11 @@
     "nl": "Het prestatierapport geeft alleen nog een score voor efficiëntie, watercircuit en gezondheid, en vergelijkt de COP met wat bij de aanvoer- en buitentemperatuur mogelijk is. Gebouw, ontdooiing, energie en prijzen staan erbij ter informatie, en alle teksten verschijnen in je eigen taal.",
     "de": "Der Leistungsbericht bewertet jetzt nur noch Effizienz, Wasserkreislauf und Gesundheit und vergleicht die COP mit dem, was bei der Vorlauf- und Außentemperatur möglich ist. Gebäude, Abtauung, Energie und Preise werden zur Information angezeigt, und alle Texte erscheinen in Ihrer Sprache.",
     "fr": "Le rapport de performance ne note plus que l'efficacité, le circuit d'eau et la santé, et compare le COP à ce qui est possible pour la température de départ et la température extérieure. Le bâtiment, le dégivrage, l'énergie et les prix sont affichés à titre indicatif, et tous les textes apparaissent dans votre langue."
+  },
+  "3.14.1": {
+    "en": "Fixed Tuya settings hanging when changing the protocol version or forcing a reconnection.",
+    "nl": "Verholpen dat de Tuya-instellingen konden vastlopen bij het wijzigen van de protocolversie of het forceren van een herverbinding.",
+    "de": "Ein Hängenbleiben der Tuya-Einstellungen beim Wechsel der Protokollversion oder beim Erzwingen einer Neuverbindung wurde behoben.",
+    "fr": "Correction d’un blocage des réglages Tuya lors du changement de version du protocole ou d’une reconnexion forcée."
   }
 }
