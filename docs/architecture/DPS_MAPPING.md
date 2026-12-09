@@ -90,10 +90,10 @@ static dpsScales: Record<number, number> = {
   109: 3, // measure_current.b_cur (Ampère B)
   110: 3, // measure_current.c_cur (Ampère C)
 
-  // Voltage measurements (Scale 3: divide by 1000)
-  103: 3, // measure_voltage.voltage_current (Volt A)
-  111: 3, // measure_voltage.bv (Volt B)
-  112: 3, // measure_voltage.cv (Volt C)
+  // Voltage measurements (Scale 1: divide by 10)
+  103: 1, // measure_voltage.voltage_current (Volt A)
+  111: 1, // measure_voltage.bv (Volt B)
+  112: 1, // measure_voltage.cv (Volt C)
 };
 ```
 
@@ -106,8 +106,10 @@ actualValue = rawDpsValue / (10 ^ scale)
 **Examples**:
 - Scale 1: `25000 / 10 = 2500 W` (power)
 - Scale 2: `12345 / 100 = 123.45 kWh` (energy)
-- Scale 3: `2305 / 1000 = 230.5 V` (voltage)
-- Scale 3: `1050 / 1000 = 10.50 A` (current)
+- Scale 1: `2305 / 10 = 230.5 V` (voltage)
+- Scale 3: `10500 / 1000 = 10.5 A` (current)
+
+**Source**: the scale per DP comes from the Tuya DP model in `docs/Heatpump specs/DPsettings2one.csv`. `test/unit/dps-scale.test.js` checks that `dpsScales` matches it. Until v3.14.1 the voltage DPs had scale 3, so 2305 showed as 2.3 V.
 
 ### Implementation
 
