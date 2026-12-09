@@ -20,6 +20,9 @@ export class DeviceConstants {
   /** Tuya device reconnection attempt interval */
   static readonly RECONNECTION_INTERVAL_MS = 20 * 1000; // 20 seconds
 
+  /** Deadline for discovery, TCP and Tuya session negotiation together. */
+  static readonly CONNECTION_ATTEMPT_TIMEOUT_MS = 20 * 1000;
+
   /** Capability health check interval */
   static readonly HEALTH_CHECK_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
 

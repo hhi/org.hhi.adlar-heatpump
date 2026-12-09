@@ -231,6 +231,26 @@ class MyDevice extends Homey.Device {
     }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
   }
 
+  private forceReconnectResetTimer: NodeJS.Timeout | null = null;
+  private deleting = false;
+
+  private scheduleForceReconnectReset(): void {
+    if (this.deleting) return;
+    if (this.forceReconnectResetTimer) this.homey.clearTimeout(this.forceReconnectResetTimer);
+    // Homey commits the settings after onSettings returns.
+    this.forceReconnectResetTimer = this.homey.setTimeout(() => {
+      this.forceReconnectResetTimer = null;
+      this.setSettings({ force_reconnect: false }).catch((error) => {
+        this.error('Failed to reset force reconnect checkbox:', error);
+      });
+    }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
+  }
+
+  private tuyaConnectionErrorMessage(error: unknown): string {
+    return error instanceof Error ? error.message
+      : (error as Partial<CategorizedError> | null)?.originalError?.message ?? 'Unknown error';
+  }
+
   tuya: TuyaDevice | undefined;
   allCapabilities: Record<string, number[]> = allCapabilities;
   allArraysSwapped: Record<number, string> = allArraysSwapped;
@@ -484,13 +504,16 @@ class MyDevice extends Homey.Device {
   private async sendTuyaCommand(dp: number, value: string | number | boolean): Promise<void> {
     // Try to send via ServiceCoordinator's TuyaConnectionService
     if (this.serviceCoordinator) {
+      const tuyaService = this.serviceCoordinator.getTuyaConnection();
+      const client = tuyaService.getTuyaInstance();
       try {
-        const tuyaService = this.serviceCoordinator.getTuyaConnection();
         // Send value with correct type (string/number/boolean) - DO NOT convert to string!
         await tuyaService.sendCommand({ [dp]: value });
         this.log(`Successfully sent to Tuya via ServiceCoordinator: dp ${dp} = ${value} (${typeof value})`);
         return;
       } catch (err) {
+        // A fallback socket would bypass the managed reconnect and could use stale settings.
+        if (tuyaService.isConnectionChanging() || !client || client !== tuyaService.getTuyaInstance()) throw err;
         this.error('ServiceCoordinator Tuya command failed, falling back to direct method:', err);
         // Fall through to direct method
       }
@@ -4267,55 +4290,35 @@ class MyDevice extends Homey.Device {
       (key) => ['device_id', 'local_key', 'ip_address', 'protocol_version'].includes(key),
     );
 
+    const forceReconnect = changedKeys.includes('force_reconnect') && newSettings.force_reconnect === true;
     if (credentialKeysChanged.length > 0) {
-      this.log('🔧 Device credentials changed (repair mode):', credentialKeysChanged);
-
-      // Update store values to match settings
-      for (const key of credentialKeysChanged) {
-        const newValue = newSettings[key];
-        if (newValue && typeof newValue === 'string') {
-          await this.setStoreValue(key, newValue);
-          this.log(`Updated store value: ${key} = ${newValue}`);
+      const tuyaService = this.serviceCoordinator?.getTuyaConnection();
+      try {
+        this.log('Device connection settings changed:', credentialKeysChanged);
+        for (const key of credentialKeysChanged) {
+          const value = newSettings[key];
+          if (typeof value === 'string' && value) await this.setStoreValue(key, value);
         }
-      }
 
-      // Reinitialize TuyaConnectionService with new credentials
-      if (this.serviceCoordinator) {
-        try {
-          const newConfig = {
-            id: (newSettings.device_id || '').toString().trim(),
-            key: (newSettings.local_key || '').toString().trim(),
-            ip: (newSettings.ip_address || '').toString().trim(),
-            version: (newSettings.protocol_version || '3.3').toString().trim(),
-          };
+        if (!tuyaService) return 'Credentials updated in settings. Please restart the device to apply changes.';
 
-          this.log('Reinitializing Tuya connection with new credentials...');
-          this.log(`New device: ${newConfig.id} @ ${newConfig.ip} (Protocol: ${newConfig.version})`);
+        const newConfig = {
+          id: (newSettings.device_id || '').toString().trim(),
+          key: (newSettings.local_key || '').toString().trim(),
+          ip: (newSettings.ip_address || '').toString().trim(),
+          version: (newSettings.protocol_version || '3.3').toString().trim(),
+        };
+        const applied = await tuyaService.reinitialize(newConfig);
+        if (!applied) return 'A newer connection setting is being applied.';
 
-          await this.serviceCoordinator.getTuyaConnection()?.reinitialize(newConfig);
-
-          this.log('✅ Device repaired successfully - reconnected with new credentials');
-
-          return `Device repaired successfully!\n\nNew credentials active:\n- Device ID: ${newConfig.id}\n- IP Address: ${newConfig.ip}\n- Protocol: ${newConfig.version}\n\nConnection established.`;
-
-        } catch (error) {
-          this.error('Failed to reinitialize Tuya connection:', error);
-
-          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          await this.setUnavailable(`Repair failed: ${errorMessage}`);
-
-          return (
-            `Repair failed: ${errorMessage}\n\n`
-            + 'Please verify:\n'
-            + '- Device ID and Local Key are correct\n'
-            + '- IP address is reachable\n'
-            + '- Protocol version matches your device\n\n'
-            + 'Connection will retry automatically.'
-          );
-        }
-      } else {
-        this.log('ServiceCoordinator not available - credentials updated but connection not reinitialized');
-        return 'Credentials updated in settings. Please restart the device to apply changes.';
+        return `Tuya device reconnected using protocol ${newConfig.version}.`;
+      } catch (error) {
+        const message = this.tuyaConnectionErrorMessage(error);
+        this.error('Failed to reconnect Tuya device:', error);
+        if (!this.deleting) await this.setUnavailable(`Repair failed: ${message}`);
+        return `Repair failed: ${message}\nVerify the device credentials, IP address and protocol version. Connection will retry automatically.`;
+      } finally {
+        if (forceReconnect) this.scheduleForceReconnectReset();
       }
     }
 
@@ -4404,45 +4407,17 @@ class MyDevice extends Homey.Device {
       return 'Flow card settings updated. Changes will take effect immediately.';
     }
 
-    // Handle force reconnect request (v0.99.66)
-    if (changedKeys.includes('force_reconnect') && newSettings.force_reconnect === true) {
-      this.log('🔄 Manual reconnect triggered by user');
-
+    if (forceReconnect) {
       try {
-        // Get TuyaConnectionService from ServiceCoordinator
         const tuyaService = this.serviceCoordinator?.getTuyaConnection();
-        if (!tuyaService) {
-          throw new Error('TuyaConnectionService not available');
-        }
-
-        // Trigger force reconnect
+        if (!tuyaService) throw new Error('TuyaConnectionService not available');
         await tuyaService.forceReconnect();
-        this.log('✅ Force reconnect completed');
-
-        // Reset the checkbox after operation completes
-        this.homey.setTimeout(async () => {
-          try {
-            await this.setSettings({ force_reconnect: false });
-            this.log('🔄 Force reconnect checkbox reset');
-          } catch (error) {
-            this.error('Failed to reset force reconnect checkbox:', error);
-          }
-        }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
-
-        return 'Force reconnect initiated. Check connection status capability for result.';
+        return 'Tuya device reconnected.';
       } catch (error) {
-        this.error('Failed to force reconnect:', error);
-
-        // Still reset the checkbox even on failure
-        this.homey.setTimeout(async () => {
-          try {
-            await this.setSettings({ force_reconnect: false });
-          } catch (err) {
-            this.error('Failed to reset force reconnect checkbox after error:', err);
-          }
-        }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
-
-        throw new Error(`Failed to reconnect: ${error}`);
+        this.error('Failed to reconnect Tuya device:', error);
+        throw new Error(`Failed to reconnect: ${this.tuyaConnectionErrorMessage(error)}`);
+      } finally {
+        this.scheduleForceReconnectReset();
       }
     }
 
@@ -5002,6 +4977,11 @@ class MyDevice extends Homey.Device {
    * onDeleted is called when the user deleted the device.
    */
   async onDeleted() {
+    this.deleting = true;
+    if (this.forceReconnectResetTimer) {
+      this.homey.clearTimeout(this.forceReconnectResetTimer);
+      this.forceReconnectResetTimer = null;
+    }
     this.log('MyDevice has been deleted');
     this.dashboardState?.destroy();
     this.dashboardState = null;
