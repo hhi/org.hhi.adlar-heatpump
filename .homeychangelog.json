@@ -70,5 +70,11 @@
     "nl": "Verholpen dat de Tuya-instellingen konden vastlopen bij het wijzigen van de protocolversie of het forceren van een herverbinding.",
     "de": "Ein Hängenbleiben der Tuya-Einstellungen beim Wechsel der Protokollversion oder beim Erzwingen einer Neuverbindung wurde behoben.",
     "fr": "Correction d’un blocage des réglages Tuya lors du changement de version du protocole ou d’une reconnexion forcée."
+  },
+  "3.14.2": {
+    "en": "Tuya: the voltage of the three phases is now shown correctly (e.g. 230.5 V instead of 2.3 V).",
+    "nl": "Tuya: de spanning van de drie fasen wordt nu juist getoond (bijv. 230,5 V in plaats van 2,3 V).",
+    "de": "Tuya: Die Spannung der drei Phasen wird jetzt korrekt angezeigt (z. B. 230,5 V statt 2,3 V).",
+    "fr": "Tuya : la tension des trois phases est désormais affichée correctement (p. ex. 230,5 V au lieu de 2,3 V)."
   }
 }

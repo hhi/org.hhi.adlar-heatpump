@@ -2596,7 +2596,7 @@ class MyDevice extends Homey.Device {
             // Apply DPS scale transformation (v1.0.10+)
             // Transforms raw Tuya integer values to actual decimal values
             // Example: DPS 104 (power) raw 25000 → 2500 W (scale 1: ÷ 10)
-            // Example: DPS 103 (voltage) raw 2305 → 230.5 V (scale 3: ÷ 1000)
+            // Example: DPS 103 (voltage) raw 2305 → 230.5 V (scale 1: ÷ 10)
             let transformedValue: unknown = AdlarMapping.transformDpsValue(dpsId, value);
 
             // DPS 14 (adlar_firmware_mcu): Format numeric firmware version to string (v2.7.0)

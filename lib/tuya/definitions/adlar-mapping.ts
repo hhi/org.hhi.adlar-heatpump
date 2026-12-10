@@ -142,9 +142,11 @@ export class AdlarMapping {
    * Scale calculation: actualValue = rawDpsValue / (10 ^ scale)
    *
    * Examples:
-   * - Scale 1: 25000 / 10 = 2500 W
+   * - Scale 1: 25000 / 10 = 2500 W, 2305 / 10 = 230.5 V
    * - Scale 2: 12345 / 100 = 123.45 kWh
-   * - Scale 3: 2305 / 1000 = 230.5 V
+   * - Scale 3: 10500 / 1000 = 10.5 A
+   *
+   * Source: Tuya DP model (docs/Heatpump specs/DPsettings2one.csv, "scale" per DP).
    *
    * DPS without scale entry are passed through unchanged (no transformation).
    */
@@ -161,10 +163,10 @@ export class AdlarMapping {
     109: 3, // measure_current.b_cur (Ampère B)
     110: 3, // measure_current.c_cur (Ampère C)
 
-    // Voltage measurements (Scale 3: divide by 1000)
-    103: 3, // measure_voltage.voltage_current (Volt A)
-    111: 3, // measure_voltage.bv (Volt B)
-    112: 3, // measure_voltage.cv (Volt C)
+    // Voltage measurements (Scale 1: divide by 10, per Tuya DP model: max 9999 = 999.9 V)
+    103: 1, // measure_voltage.voltage_current (Volt A)
+    111: 1, // measure_voltage.bv (Volt B)
+    112: 1, // measure_voltage.cv (Volt C)
   };
 
   /**
@@ -182,7 +184,7 @@ export class AdlarMapping {
    * transformDpsValue(104, 25000) // Returns: 2500 (2500 W)
    *
    * @example
-   * // Voltage: Scale 3 (÷ 1000)
+   * // Voltage: Scale 1 (÷ 10)
    * transformDpsValue(103, 2305) // Returns: 230.5 (230.5 V)
    *
    * @example
