@@ -15,7 +15,10 @@ import { SnapshotTriggerService } from './snapshot-trigger-service';
 import { Adlar2ModbusService, DataSnapshot } from '../protocol/adlar2-modbus-service';
 import { CONTROL_REGISTERS, TemperatureRegisterScale } from '../protocol/adlar-modbus-registers';
 import { modeToSpaceSetpointTarget } from '../protocol/adlar-enum-mappers';
-import { ModbusBlockError, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
+import {
+  ModbusBlockError, RegisterChangeEntry, RegisterChangeLogMode, WatchedBaseline,
+} from '../protocol/modbus-tcp-service';
+import { ADLAR2_WATCHED_BASELINE_STORE_KEY } from '../protocol/watched-registers';
 import { RollingCOPCalculator } from '../../shared/services/rolling-cop-calculator';
 import { type BuildingProfileType } from '../../shared/adaptive/building-model-learner';
 import { formatDayMonthTime, nextLocalMidnight, resolveHomeyTimezone } from '../../shared/utils/time-format';
@@ -231,6 +234,14 @@ export class ServiceCoordinator {
           maxReconnects: 0,
         },
         timerProvider,
+        watchedBaseline: {
+          loadBaseline: () => this.device.getStoreValue(ADLAR2_WATCHED_BASELINE_STORE_KEY) as WatchedBaseline | null,
+          saveBaseline: (baseline) => {
+            this.device.setStoreValue(ADLAR2_WATCHED_BASELINE_STORE_KEY, baseline).catch((err: Error) => {
+              this.logger('ServiceCoordinator: Saving watched register baseline failed (non-critical)', err.message);
+            });
+          },
+        },
       }),
       onData: this._handleModbusData.bind(this),
       onConnected: this._handleConnected.bind(this),

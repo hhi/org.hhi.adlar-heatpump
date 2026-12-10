@@ -58,6 +58,7 @@ import {
   isAdlar2TemperatureRegister,
   scaleRegisterValue,
 } from '../protocol/adlar-modbus-registers';
+import { ADLAR2_WATCHED_SETTING_REGISTERS } from '../protocol/watched-registers';
 
 // ── Whitelist voor ADR-044 interactief dashboard ───────────────────────────────
 
@@ -537,6 +538,9 @@ export class DashboardService {
         actionChangeCount: entry.actionChangeCount,
         cacheChangeCount: entry.cacheChangeCount,
         lastSource: entry.lastSource,
+        lastWriter: entry.lastWriter ?? null,
+        watched: ADLAR2_WATCHED_SETTING_REGISTERS.has(addr),
+        lastOrigin: ADLAR2_WATCHED_SETTING_REGISTERS.has(addr) ? entry.lastOrigin ?? null : null,
         avgInterval,
         minInterval,
         maxInterval,
@@ -588,6 +592,9 @@ export class DashboardService {
         lastChanged: change?.lastChanged ?? null,
         firstSeen: change?.firstSeen ?? null,
         changeCount: change?.changeCount ?? null,
+        watched: ADLAR2_WATCHED_SETTING_REGISTERS.has(address),
+        lastOrigin: ADLAR2_WATCHED_SETTING_REGISTERS.has(address) ? change?.lastOrigin ?? null : null,
+        previousRawValue: change?.previousValue ?? null,
         source: 'cache',
       });
     }

@@ -61,6 +61,10 @@
   .unknown { color: #64748b; }
   .no-data { color: #64748b; font-style: italic; }
   .empty { text-align: center; padding: 3rem; color: #475569; }
+  .origin-own { color: #93c5fd; }
+  .origin-external { color: #fbbf24; font-weight: 600; }
+  .origin-pump { color: #c4b5fd; }
+  .origin-baseline { color: #94a3b8; }
   dialog { background: #1e293b; border: 1px solid #334155; border-radius: 0.5rem; color: #e2e8f0; padding: 1.25rem; max-width: 960px; width: min(960px, calc(100vw - 2rem)); }
   dialog::backdrop { background: rgba(0,0,0,0.6); }
   dialog h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.25rem; color: #f8fafc; }
@@ -104,6 +108,10 @@
     .unknown { color: #94a3b8; }
     .no-data { color: #94a3b8; }
     .empty { color: #94a3b8; }
+    .origin-own { color: #1d4ed8; }
+    .origin-external { color: #b45309; }
+    .origin-pump { color: #6d28d9; }
+    .origin-baseline { color: #64748b; }
     dialog { background: #ffffff; border-color: #e2e8f0; color: #0f172a; }
     dialog h2 { color: #0f172a; }
     dialog textarea { background: #f8fafc; border-color: #e2e8f0; color: #0f172a; }

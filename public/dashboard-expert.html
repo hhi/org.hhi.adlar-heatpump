@@ -111,6 +111,16 @@ const rangeWarningTips = new Map();
 const readRegisters = new Map();
 const readErrors = new Map();
 const cachedRegisters = new Map();
+// Herkomst van de laatste wijziging van bewaakte instelregisters (uit /api/register-cache)
+const registerOrigins = new Map();
+const ORIGIN_WRITERS = {
+  flow: 'flow',
+  capability: 'apparaatbediening',
+  adaptive: 'adaptieve regeling',
+  dashboard: 'dashboard',
+  settings: 'apparaatinstellingen',
+  app: 'overig',
+};
 const directReadInFlight = new Set();
 let readProgressRun = 0;
 let readProgressClearTimer = null;
@@ -633,8 +643,10 @@ async function loadRegisterCache() {
     if (!r.ok) return;
     const entries = await r.json();
     cachedRegisters.clear();
+    registerOrigins.clear();
     for (const entry of entries) {
       cachedRegisters.set(entry.address, entry);
+      if (entry.watched && entry.lastOrigin) registerOrigins.set(entry.address, entry);
     }
     applyRegisterCacheToVisibleRows();
     updateCacheStatus(entries.length);
@@ -674,11 +686,40 @@ function applyRegisterValue(addr, rawValue, scaledValue, isCoil, source, wireRaw
 
   const displayValue = isCoil ? (rawValue ? '1 (aan)' : '0 (uit)') : String(rawValue);
   wireEl.textContent = String(wireRawValue);
-  rawEl.innerHTML = `${displayValue} <span class="value-source ${source}">${source === 'direct' ? 'direct' : 'cache'}</span>`;
+  rawEl.innerHTML = `${displayValue} <span class="value-source ${source}">${source === 'direct' ? 'direct' : 'cache'}</span>${originBadge(addr)}`;
   scEl.textContent = isCoil ? '' : formatRegisterValue(reg, scaledValue, wireRawValue);
   recordRegisterRead(addr, rawValue, isCoil ? null : scaledValue, isCoil, source, wireRawValue);
   updateRangeWarning(addr, isCoil ? null : scaledValue);
   updateBits(addr, rawValue);
+}
+
+function originBadge(addr) {
+  const entry = registerOrigins.get(addr);
+  if (!entry || entry.lastOrigin === 'baseline') return '';
+  const o = entry.lastOrigin;
+  const time = entry.lastChanged
+    ? new Date(entry.lastChanged).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : '';
+  let cls = 'own';
+  let text = `eigen: ${ORIGIN_WRITERS[o] || o}`;
+  let title = `Laatste wijziging door de app zelf (${ORIGIN_WRITERS[o] || o})`;
+  if (o === 'external') {
+    cls = 'external';
+    text = 'extern';
+    title = 'Laatste wijziging buiten de app: andere Modbus-master of bedieningspaneel';
+  } else if (o === 'external-offline') {
+    cls = 'external';
+    text = 'extern (offline)';
+    title = 'Gewijzigd buiten de app, terwijl de app niet verbonden was';
+  } else if (o === 'pump-adjusted') {
+    cls = 'pump';
+    text = 'pomp paste aan';
+    title = 'De pomp gaf na een eigen schrijfactie een andere waarde terug (afronding of begrenzing)';
+  }
+  if (entry.previousRawValue !== null && entry.previousRawValue !== undefined) {
+    title += ` · vorige ruwe waarde ${entry.previousRawValue}`;
+  }
+  return ` <span class="value-origin ${cls}" title="${esc(title)}">${esc(text)}${time ? ` ${esc(time)}` : ''}</span>`;
 }
 
 async function readRow(addr, isCoil, multiply, includeParameterRange = true) {

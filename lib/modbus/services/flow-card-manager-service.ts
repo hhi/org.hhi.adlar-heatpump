@@ -22,6 +22,7 @@ import {
   modeToSpaceSetpointTarget,
   workModeIdToUserMode,
 } from '../protocol/adlar-enum-mappers';
+import { withWriteOrigin } from '../protocol/write-origin';
 
 /* eslint-disable camelcase */
 interface PreHeatArgs {
@@ -522,7 +523,7 @@ export class FlowCardManagerService {
     const card = this.device.homey.flow.getActionCard(cardId);
     const listener = card.registerRunListener(async (args) => {
       this.logger('FlowCardManagerService: Modbus action triggered', { cardId, args });
-      return handler(args as GenericFlowArgs);
+      return withWriteOrigin('flow', () => handler(args as GenericFlowArgs));
     });
     this.flowCardListeners.set(cardId, listener);
   }
@@ -1595,7 +1596,7 @@ export class FlowCardManagerService {
           throw new Error(`Ongeldige waarden: slope=${k}, intercept=${b}. Beide moeten een getal zijn.`);
         }
 
-        await this.onSetDiyHeatingCurve(k, b);
+        await withWriteOrigin('flow', () => this.onSetDiyHeatingCurve(k, b));
         this.logger(`FlowCardManagerService: DIY stooklijn geschreven: k=${k}, b=${b}`);
       });
       this.flowCardListeners.set('set_diy_heating_curve', setDiyHeatingCurveListener);
@@ -1658,7 +1659,7 @@ export class FlowCardManagerService {
         const addr = this.parseModbusAddress(args.address);
         const raw = Math.round(args.value);
         this.logger(`FlowCardManagerService: modbus_write_register addr=0x${addr.toString(16).toUpperCase()} value=${raw}`);
-        await this.onModbusWrite(addr, raw);
+        await withWriteOrigin('flow', () => this.onModbusWrite(addr, raw));
         this.logger('FlowCardManagerService: modbus_write_register done');
         return true;
       });
