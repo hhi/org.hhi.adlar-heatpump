@@ -1,6 +1,6 @@
 {
   "id": "org.hhi.adlar-heatpump",
-  "version": "3.14.2",
+  "version": "3.15.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [

@@ -1,4 +1,10 @@
 {
+  "3.15.0": {
+    "en": "For the Aurora I/II, live monitoring now shows whether a heat pump setting was changed by the app itself or elsewhere, for example on the heat pump. The flow cards for reading and writing Modbus values now describe the temperature scale correctly.",
+    "nl": "Voor de Aurora I/II toont live monitoring nu of een instelling van de warmtepomp door de app zelf is gewijzigd of elders, bijvoorbeeld op de warmtepomp. De Flow-kaarten voor het lezen en schrijven van Modbus-waarden beschrijven de temperatuurschaal nu correct.",
+    "de": "Für die Aurora I/II zeigt das Live-Monitoring jetzt, ob eine Einstellung der Wärmepumpe von der App selbst oder anderswo geändert wurde, zum Beispiel an der Wärmepumpe. Die Flow-Karten zum Lesen und Schreiben von Modbus-Werten beschreiben die Temperaturskala jetzt korrekt.",
+    "fr": "Pour l'Aurora I/II, la surveillance en direct indique désormais si un réglage de la pompe à chaleur a été modifié par l'application elle-même ou ailleurs, par exemple sur la pompe à chaleur. Les cartes Flow de lecture et d'écriture des valeurs Modbus décrivent désormais correctement l'échelle de température."
+  },
   "3.13.1": {
     "en": "If a flow still uses the condition 'Insight savings are above threshold', a notice now appears once in the timeline.",
     "nl": "Gebruikt een flow nog de conditie 'Inzicht besparing boven drempel', dan verschijnt nu één keer een melding in de tijdlijn.",

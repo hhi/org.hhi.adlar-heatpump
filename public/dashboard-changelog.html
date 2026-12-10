@@ -18,7 +18,7 @@
 </nav>
 <h1>Register Change Log</h1>
 <p class="subtitle">Statistieken per register uit automatische polling of cache-observaties. Eigen writes tellen als expliciete wijzigingsactie, met de route (flow, dashboard, adaptieve regeling…). Reset bij herstart van de app.</p>
-<p class="subtitle">Herkomst: voor instelregisters zonder Tuya-tegenhanger toont de kolom of de laatste wijziging van de app zelf kwam of van buiten de app (andere Modbus-master of bedieningspaneel). De laatst geziene waarden van die registers blijven bewaard, zodat ook een wijziging tijdens een herstart zichtbaar wordt.</p>
+<p class="subtitle">Herkomst: voor instelregisters zonder Tuya-tegenhanger toont de kolom of de laatste wijziging van de app zelf kwam of van buiten (Modbus-master of paneel). De laatst geziene waarden van die registers blijven bewaard, zodat ook een wijziging tijdens een herstart zichtbaar wordt.</p>
 
 <div class="toolbar">
   <button type="button" class="btn btn-primary" onclick="load()">&#8635; Vernieuwen</button>
@@ -234,8 +234,8 @@
     if (!o) return 'Bewaakt, geen wijziging gezien';
     if (WRITER_LABELS[o]) return `Eigen schrijfactie: ${WRITER_LABELS[o]}`;
     if (o === 'pump-adjusted') return 'Pomp paste eigen waarde aan';
-    if (o === 'external') return 'Buiten de app: andere Modbus-master of bedieningspaneel';
-    if (o === 'external-offline') return 'Buiten de app, toen de app niet verbonden was';
+    if (o === 'external') return 'Extern (Modbus-master of paneel)';
+    if (o === 'external-offline') return 'Extern (app niet verbonden)';
     if (o === 'baseline') return 'Eerste waarneming';
     return o;
   }
