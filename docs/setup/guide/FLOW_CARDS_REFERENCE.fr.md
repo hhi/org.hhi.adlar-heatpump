@@ -2249,30 +2249,46 @@ ET Définir une variable Oui/Non : Saison de chauffage sur
 
 **Action** · Aurora I/II via Modbus · Aurora III via Modbus
 
-Écrit une valeur brute dans un registre Modbus holding (FC06). Adresse en hex
-(0x0301) ou décimal (769). Les registres de température attendent ×10 — saisir
-450 pour 45 °C. Utiliser avec prudence.
+Aurora I/II via Modbus: Écrit une valeur brute dans un registre Modbus holding
+(FC06). Adresse en hex (0x0301) ou décimal (769). Les registres de température
+suivent l'échelle de votre pompe à chaleur : degrés entiers (45 = 45 °C) ou
+dixièmes (450 = 45 °C). Lisez d'abord 0x0301 : 10–90 signifie degrés entiers,
+100–900 dixièmes. L'écriture des températures est bloquée tant que P119 indique
+R32 alors que 0x0301 est en dixièmes. Utiliser avec prudence.
+
+Aurora III via Modbus: Écrit une valeur brute dans un registre Modbus holding
+(FC06). Adresse en hex (0x0301) ou décimal (769). Les registres de température
+attendent ×10 — saisir 450 pour 45 °C. Utiliser avec prudence.
 
 - Adresse du registre: texte
 - Valeur du registre: nombre
 
 **Exemple:** n'écrivez que dans un registre dont vous savez ce qu'il fait ; une
-valeur erronée peut dérégler la pompe à chaleur. Les températures sont ×10 : 350
-vaut 35 °C. Sur l'Aurora I/II, la consigne de chauffage (0x0301) ne reste que si
-la courbe de chauffage est sur ARRÊT.
+valeur erronée peut dérégler la pompe à chaleur. Écrivez les températures dans
+l'échelle de votre pompe à chaleur : lisez d'abord 0x0301 ; 10–90 signifie
+degrés entiers (35 vaut 35 °C), 100–900 dixièmes (350 vaut 35 °C). Sur l'Aurora
+III, les températures sont toujours ×10. Sur l'Aurora I/II, la consigne de
+chauffage (0x0301) ne reste que si la courbe de chauffage est sur ARRÊT.
 
 ```text
 QUAND L'heure est 06:00
-ALORS Écrire 350 dans le registre Modbus 0x0301
+ALORS Écrire 35 dans le registre Modbus 0x0301
 ```
 
 #### Lire un registre Modbus
 
 **Action** · Aurora I/II via Modbus · Aurora III via Modbus
 
-Lit un registre Modbus holding (FC03) et retourne la valeur brute en tant que
-token de flow. Adresse en hex (0x0301) ou décimal (769). Les registres de
-température stockent ×10 — diviser par 10 pour obtenir °C.
+Aurora I/II via Modbus: Lit un registre Modbus holding (FC03) et retourne la
+valeur brute en tant que token de flow. Adresse en hex (0x0301) ou décimal
+(769). Les registres de température sont en degrés entiers ou en dixièmes selon
+la pompe à chaleur : si 0x0301 donne 10–90, ce sont des degrés entiers ; pour
+100–900, diviser par 10 pour obtenir °C.
+
+Aurora III via Modbus: Lit un registre Modbus holding (FC03) et retourne la
+valeur brute en tant que token de flow. Adresse en hex (0x0301) ou décimal
+(769). Les registres de température stockent ×10 — diviser par 10 pour obtenir
+°C.
 
 - Adresse du registre: texte
 
@@ -2280,9 +2296,10 @@ Tokens: Valeur du registre
 
 **Exemple:** lisez un registre que l'application n'affiche pas. Sur l'Aurora
 I/II, l'adresse est en hexadécimal ou décimal (0x0301 = 769, la consigne de
-chauffage) ; les températures sont stockées ×10. Sur l'Aurora III, utilisez le
-nombre après 4- (4-2100 devient 2100) ; les registres d'entrée (3-) ne sont pas
-lisibles avec cette carte.
+chauffage) ; les températures sont en degrés entiers (0x0301 donne 10–90) ou en
+dixièmes (100–900) selon la pompe à chaleur ; sur l'Aurora III toujours ×10. Sur
+l'Aurora III, utilisez le nombre après 4- (4-2100 devient 2100) ; les registres
+d'entrée (3-) ne sont pas lisibles avec cette carte.
 
 ```text
 QUAND L'heure est 12:00

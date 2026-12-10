@@ -261,6 +261,7 @@ class Aurora3ModbusDevice extends Homey.Device {
     this.coordinator = new ServiceCoordinator({
       device: this,
       logger: (msg, ...args) => this.logger.debug(msg, ...args),
+      warn: (msg, ...args) => this.logger.warn(msg, ...args),
       onSnapshot: (snapshot) => {
         this._appHost.aurora3Dashboard?.setSnapshot(snapshot);
       },
@@ -518,6 +519,7 @@ class Aurora3ModbusDevice extends Homey.Device {
     this.coordinator = new ServiceCoordinator({
       device: this,
       logger: (msg, ...args) => this.logger.debug(msg, ...args),
+      warn: (msg, ...args) => this.logger.warn(msg, ...args),
       onSnapshot: (snapshot) => {
         this._appHost.aurora3Dashboard?.setSnapshot(snapshot);
       },
@@ -577,6 +579,7 @@ class Aurora3ModbusDevice extends Homey.Device {
 
     dashboard.setGetTemperatureScaleCallback(() => this.coordinator!.getTemperatureScale());
     dashboard.setGetChangeLogCallback((mode) => this.coordinator!.getChangeLog(mode));
+    dashboard.setGetResponseStatsCallback(() => this.coordinator!.getResponseStats());
     dashboard.setGetSnapshotCallback(() => this.coordinator!.getCurrentSnapshot());
     dashboard.setGetRegisterCacheCallback(() => this.coordinator!.getRegisterCache());
     dashboard.setGetLiveOperationStateCallback(() => ({

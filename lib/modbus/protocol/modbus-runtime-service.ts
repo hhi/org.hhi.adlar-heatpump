@@ -3,7 +3,7 @@
 /* eslint-disable import/extensions */
 /* eslint-disable import/prefer-default-export */
 import { ParameterBankRange } from './parameter-bank-service';
-import { RegisterChangeEntry, RegisterChangeLogMode } from './modbus-tcp-service';
+import { ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode } from './modbus-tcp-service';
 
 /**
  * ADR-031: ModbusRuntimeService<TSnapshot>
@@ -56,4 +56,5 @@ export interface ModbusRuntimeService<TSnapshot> {
   getSnapshot(): TSnapshot;
   getChangeLog(mode?: RegisterChangeLogMode): Map<number, RegisterChangeEntry>;
   getRegisterCache(): Map<number, number>;
+  getResponseStats?(): ModbusResponseStats;
 }

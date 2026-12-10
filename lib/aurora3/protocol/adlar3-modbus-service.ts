@@ -12,7 +12,8 @@
 import { EventEmitter } from 'events';
 
 import {
-  ModbusTcpConfig, ModbusTcpService, PollBlock, PollGroup, RegisterChangeEntry, RegisterChangeLogMode, TimerProvider,
+  ModbusResponseStats, ModbusTcpConfig, ModbusTcpService, PollBlock, PollGroup, RegisterChangeEntry, RegisterChangeLogMode,
+  TimerProvider,
 } from './modbus-tcp-service';
 import {
   CONFIG_REGISTERS,
@@ -653,6 +654,10 @@ export class Adlar3ModbusService extends EventEmitter {
 
   getChangeLog(mode?: RegisterChangeLogMode): Map<number, RegisterChangeEntry> {
     return this.tcp.getChangeLog(mode);
+  }
+
+  getResponseStats(): ModbusResponseStats {
+    return this.tcp.getResponseStats();
   }
 
   private buildSnapshot(sourcePollGroup?: DataSnapshot['sourcePollGroup']): DataSnapshot {
