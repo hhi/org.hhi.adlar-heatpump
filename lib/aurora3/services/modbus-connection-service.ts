@@ -5,7 +5,9 @@
 import { EventEmitter } from 'events';
 import Homey from 'homey';
 import { DataSnapshot } from '../protocol/adlar3-modbus-service';
-import { RegisterChangeEntry, RegisterChangeLogMode, TimerProvider } from '../protocol/modbus-tcp-service';
+import {
+  ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode, TimerProvider,
+} from '../protocol/modbus-tcp-service';
 import { DeviceFeature, ModbusRuntimeService } from '../protocol/modbus-runtime-service';
 
 type TemperatureRegisterScale = 'x1' | 'x10';
@@ -277,6 +279,10 @@ export class ModbusConnectionService<TSnapshot = DataSnapshot> extends EventEmit
 
   getChangeLog(mode?: RegisterChangeLogMode): Map<number, RegisterChangeEntry> {
     return (this.service as unknown as { getChangeLog(m?: RegisterChangeLogMode): Map<number, RegisterChangeEntry> } | null)?.getChangeLog(mode) ?? new Map();
+  }
+
+  getResponseStats(): ModbusResponseStats {
+    return this.service?.getResponseStats?.() ?? { mismatches: 0, lastMismatch: null };
   }
 
   getSnapshot(): TSnapshot | null {

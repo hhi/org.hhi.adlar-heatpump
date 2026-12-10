@@ -30,6 +30,7 @@ export type ModbusErrorCode =
   | 'protocol' // Illegal Data Value (Modbus exception 0x03)
   | 'timeout' // Request timeout
   | 'disconnect' // Socket-level close/reset
+  | 'mismatch' // Antwoord past niet bij het verzoek (aantal registers of echo)
   | 'unknown';
 
 export class ModbusBlockError extends Error {
@@ -45,7 +46,44 @@ export class ModbusBlockError extends Error {
   }
 }
 
+/** Wat er bij een verworpen antwoord gevraagd en ontvangen is. */
+export interface ModbusMismatchInfo {
+  /** Tijdstip van de afwijzing (ms) */
+  at: number;
+  /** Functiecode van het verzoek (1, 3, 4, 5 of 6) */
+  fc: number;
+  /** Startadres van het verzoek */
+  start: number;
+  /** 'length': verkeerd aantal registers/bytes; 'echo': schrijfecho wijkt af */
+  kind: 'length' | 'echo';
+  /** Gevraagd aantal registers (length) of verstuurde waarde (echo) */
+  expected: number;
+  /** Ontvangen aantal registers (length) of teruggestuurde waarde (echo) */
+  received: number;
+  /** Teruggestuurd adres (alleen bij echo). Bij FC05 wordt alleen het adres gecontroleerd. */
+  receivedAddress?: number;
+}
+
+/** Verworpen antwoorden in de lopende sessie van de service. */
+export interface ModbusResponseStats {
+  mismatches: number;
+  lastMismatch: ModbusMismatchInfo | null;
+}
+
+/**
+ * Het antwoord past niet bij het verzoek: de gateway of de RS485-bus koppelde een antwoord
+ * aan het verkeerde verzoek. jsmodbus controleert transactie-ID en functiecode, niet het
+ * aantal registers of de schrijfecho.
+ */
+export class ModbusResponseMismatchError extends Error {
+  constructor(message: string, public readonly info: ModbusMismatchInfo) {
+    super(message);
+    this.name = 'ModbusResponseMismatchError';
+  }
+}
+
 function classifyError(err: Error): ModbusErrorCode {
+  if (err instanceof ModbusResponseMismatchError) return 'mismatch';
   const msg = err.message.toLowerCase();
   if (msg.includes('illegal data address')) return 'unsupported';
   if (msg.includes('illegal data value')) return 'protocol';
@@ -104,6 +142,11 @@ export interface ModbusTcpConfig {
    * Nodig voor RS485 bridges die rust nodig hebben. 80–100 ms is veilig.
    */
   batchDelayMs: number;
+  /**
+   * Pauze na een verworpen antwoord (ms). Een laat antwoord dat nog in de gateway hangt,
+   * komt dan aan terwijl er geen verzoek openstaat; jsmodbus negeert het dan.
+   */
+  mismatchPauseMs: number;
   /** Max reconnect pogingen (0 = onbeperkt) */
   maxReconnects: number;
   /**
@@ -118,6 +161,7 @@ const DEFAULT_CONFIG: Omit<ModbusTcpConfig, 'host'> = {
   unitId: 1,
   timeoutMs: 5_000,
   batchDelayMs: 90,
+  mismatchPauseMs: 1_000,
   maxReconnects: 0,
 };
 
@@ -183,6 +227,7 @@ type BatchDelayResolver = () => void;
  *   'error' (err: Error, ctx: string)
  *   'poll-complete' (groupName: string) — alle blokken in poll-groep geslaagd
  *   'poll-partial'  (groupName: string) — required blokken OK, ≥1 optional blok gefaald
+ *   'mismatch'      (info: ModbusMismatchInfo) — antwoord verworpen (aantal registers of echo)
  */
 export class ModbusTcpService extends EventEmitter {
 
@@ -212,8 +257,17 @@ export class ModbusTcpService extends EventEmitter {
   private _pollGeneration = 0;
 
   readonly stats = {
-    polls: 0, errors: 0, reconnects: 0, lastPollMs: 0,
+    polls: 0,
+    errors: 0,
+    reconnects: 0,
+    lastPollMs: 0,
+    /** Verworpen antwoorden in deze sessie van de service */
+    mismatches: 0,
+    lastMismatch: null as ModbusMismatchInfo | null,
   };
+
+  /** Geen nieuwe verzoeken vóór dit tijdstip (pauze na een verworpen antwoord). */
+  private _quietUntil = 0;
 
   // ── Constructor ────────────────────────────────────────────────────────────
 
@@ -483,9 +537,19 @@ export class ModbusTcpService extends EventEmitter {
     this._log(`FC03 READ  ${addrHex} count=${count}`);
 
     try {
+      if (this._quietUntil > Date.now()) {
+        await this._waitForQuiet();
+        this._assertActive(socket);
+      }
       const resp = await this.client.readHoldingRegisters(startAddr, count);
       this._assertActive(socket);
       const { values } = resp.response.body;
+      const received = Buffer.isBuffer(values) ? Math.floor(values.length / 2) : values.length;
+      if (received !== count) {
+        throw this._registerMismatch({
+          fc: 3, start: startAddr, kind: 'length', expected: count, received,
+        });
+      }
 
       for (let i = 0; i < count; i++) {
         let val: number;
@@ -532,9 +596,19 @@ export class ModbusTcpService extends EventEmitter {
     this._log(`FC04 READ  ${addrHex} count=${count}`);
 
     try {
+      if (this._quietUntil > Date.now()) {
+        await this._waitForQuiet();
+        this._assertActive(socket);
+      }
       const resp = await this.client.readInputRegisters(startAddr, count);
       this._assertActive(socket);
       const { values } = resp.response.body;
+      const received = Buffer.isBuffer(values) ? Math.floor(values.length / 2) : values.length;
+      if (received !== count) {
+        throw this._registerMismatch({
+          fc: 4, start: startAddr, kind: 'length', expected: count, received,
+        });
+      }
 
       for (let i = 0; i < count; i++) {
         let val: number;
@@ -597,8 +671,20 @@ export class ModbusTcpService extends EventEmitter {
     this._log(`FC06 WRITE ${addrHex} = ${raw}`);
 
     try {
-      await this.client.writeSingleRegister(addr, raw);
+      if (this._quietUntil > Date.now()) {
+        await this._waitForQuiet();
+        this._assertActive(socket);
+      }
+      const resp = await this.client.writeSingleRegister(addr, raw);
       this._assertActive(socket);
+      const echo = resp.response.body;
+      if (echo.address !== addr || echo.value !== raw) {
+        // Onbekend of de schrijfactie is aangekomen. De cache houdt de oude waarde (wissen zou
+        // lezers terugvallen op 0); de volgende poll leest de echte waarde.
+        throw this._registerMismatch({
+          fc: 6, start: addr, kind: 'echo', expected: raw, received: echo.value, receivedAddress: echo.address,
+        });
+      }
       const previous = this.cache.get(addr);
       this.cache.set(addr, raw);
       this._recordCacheObservation(addr, previous, raw, 'expert-write');
@@ -624,9 +710,18 @@ export class ModbusTcpService extends EventEmitter {
     this._log(`FC01 COIL  ${addrHex} lezen`);
 
     try {
+      if (this._quietUntil > Date.now()) {
+        await this._waitForQuiet();
+        this._assertActive(socket);
+      }
       const resp = await this.client.readCoils(coilAddr, 1);
       this._assertActive(socket);
-      const { values } = resp.response.body;
+      const { values, numberOfBytes } = resp.response.body;
+      if (numberOfBytes !== 1) {
+        throw this._registerMismatch({
+          fc: 1, start: coilAddr, kind: 'length', expected: 1, received: numberOfBytes,
+        });
+      }
       let result: number;
       if (Array.isArray(values)) {
         result = values[0] ? 1 : 0;
@@ -661,8 +756,25 @@ export class ModbusTcpService extends EventEmitter {
     this._log(`FC05 COIL  ${addrHex} = ${state ? 'ON' : 'OFF'}`);
 
     try {
-      await this.client.writeSingleCoil(coilAddr, state);
+      if (this._quietUntil > Date.now()) {
+        await this._waitForQuiet();
+        this._assertActive(socket);
+      }
+      const resp = await this.client.writeSingleCoil(coilAddr, state);
       this._assertActive(socket);
+      // Alleen het adres: jsmodbus 4.0.10 zet de echowaarde van FC05 bij het parsen om naar
+      // een boolean en vergelijkt die daarna met 0xFF00, waardoor `value` altijd false is.
+      const echo = resp.response.body;
+      if (echo.address !== coilAddr) {
+        throw this._registerMismatch({
+          fc: 5,
+          start: coilAddr,
+          kind: 'echo',
+          expected: state ? 1 : 0,
+          received: state ? 1 : 0, // echowaarde onbekend (zie boven); alleen het adres wijkt af
+          receivedAddress: echo.address,
+        });
+      }
       const raw = state ? 1 : 0;
       const previous = this.cacheChangeLog.get(coilAddr)?.lastValue;
       this._recordCacheObservation(coilAddr, previous, raw, 'expert-write');
@@ -683,6 +795,37 @@ export class ModbusTcpService extends EventEmitter {
         this._batchTimers.delete(timer);
         resolve();
       }, this.cfg.batchDelayMs);
+      this._batchTimers.set(timer, resolve);
+    });
+  }
+
+  /** Registreer een verworpen antwoord: tellen, onthouden en een pauze voor nieuwe verzoeken. */
+  private _registerMismatch(info: Omit<ModbusMismatchInfo, 'at'>): ModbusResponseMismatchError {
+    const at = Date.now();
+    const full: ModbusMismatchInfo = { at, ...info };
+    this.stats.mismatches++;
+    this.stats.lastMismatch = full;
+    this._quietUntil = at + this.cfg.mismatchPauseMs;
+    const startHex = `0x${info.start.toString(16).padStart(4, '0')}`;
+    const echoHex = `0x${(info.receivedAddress ?? info.start).toString(16).padStart(4, '0')}`;
+    let detail: string;
+    if (info.kind === 'length') detail = `${info.expected} gevraagd, ${info.received} ontvangen`;
+    else if (info.receivedAddress !== info.start) detail = `echo voor ${echoHex}`;
+    else detail = `verstuurd ${info.expected}, echo ${info.received}`;
+    const message = `Modbus response mismatch: FC${String(info.fc).padStart(2, '0')} ${startHex} (${detail})`;
+    this.emit('mismatch', full);
+    return new ModbusResponseMismatchError(message, full);
+  }
+
+  /** Wacht tot de pauze na een verworpen antwoord voorbij is. */
+  private _waitForQuiet(): Promise<void> {
+    const remaining = this._quietUntil - Date.now();
+    if (remaining <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = this._timers.setTimeout(() => {
+        this._batchTimers.delete(timer);
+        resolve();
+      }, remaining);
       this._batchTimers.set(timer, resolve);
     });
   }
@@ -723,6 +866,12 @@ export class ModbusTcpService extends EventEmitter {
 
   getChangeLog(mode: RegisterChangeLogMode = 'poll'): Map<number, RegisterChangeEntry> {
     return mode === 'cache' ? this.cacheChangeLog : this.changeLog;
+  }
+
+  /** Verworpen antwoorden in deze sessie (teller en laatste geval). */
+  getResponseStats(): ModbusResponseStats {
+    const { mismatches, lastMismatch } = this.stats;
+    return { mismatches, lastMismatch: lastMismatch ? { ...lastMismatch } : null };
   }
 
   getRegisterCache(): Map<number, number> {

@@ -13,7 +13,9 @@ import { BuildingInsightsService } from './building-insights-service';
 import { SnapshotTriggerService } from './snapshot-trigger-service';
 import { Adlar3ModbusService, DataSnapshot } from '../protocol/adlar3-modbus-service';
 import { CONTROL_REGISTERS } from '../protocol/adlar3-modbus-registers';
-import { ModbusBlockError, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
+import {
+  ModbusBlockError, ModbusResponseMismatchError, ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode,
+} from '../protocol/modbus-tcp-service';
 import { DeviceFeature } from '../protocol/modbus-runtime-service';
 import { RollingCOPCalculator } from '../../shared/services/rolling-cop-calculator';
 import { type BuildingProfileType } from '../../shared/adaptive/building-model-learner';
@@ -29,6 +31,8 @@ export type ConnectionQuality = 'online' | 'degraded' | 'offline';
 export interface ServiceCoordinatorOptions {
   device: Homey.Device;
   logger?: (message: string, ...args: unknown[]) => void;
+  /** Waarschuwingen (niveau WARN), zoals een verworpen Modbus-antwoord */
+  warn?: (message: string, ...args: unknown[]) => void;
   onSnapshot?: (snapshot: DataSnapshot) => void;
 }
 
@@ -41,6 +45,7 @@ export interface ServiceInitializationResult {
 export class ServiceCoordinator {
   private device: Homey.Device;
   private logger: (message: string, ...args: unknown[]) => void;
+  private warn: (message: string, ...args: unknown[]) => void;
   private isInitialized = false;
 
   // Service instances
@@ -93,6 +98,7 @@ export class ServiceCoordinator {
   constructor(options: ServiceCoordinatorOptions) {
     this.device = options.device;
     this.logger = options.logger || (() => {});
+    this.warn = options.warn || this.logger;
     this.onSnapshot = options.onSnapshot;
 
     this._initializeServices();
@@ -620,6 +626,9 @@ export class ServiceCoordinator {
 
   private _handleError(err: Error, context: string): void {
     this.logger(`ServiceCoordinator: Modbus error [${context}]:`, err.message);
+    if (err instanceof ModbusResponseMismatchError || (err instanceof ModbusBlockError && err.code === 'mismatch')) {
+      this.warn(`ServiceCoordinator: Modbus response rejected [${context}]:`, err.message);
+    }
 
     // ADR-042/043: fout-classificatie en failure counters
     this._lastErrorContext = context;
@@ -901,6 +910,10 @@ export class ServiceCoordinator {
 
   getChangeLog(mode?: RegisterChangeLogMode): Map<number, RegisterChangeEntry> {
     return this.modbusConnection.getChangeLog(mode);
+  }
+
+  getResponseStats(): ModbusResponseStats {
+    return this.modbusConnection.getResponseStats();
   }
 
   getCurrentSnapshot(): DataSnapshot | null {

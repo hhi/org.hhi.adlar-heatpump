@@ -241,6 +241,7 @@ class AdlarModbusDevice extends Homey.Device {
     this.coordinator = new ServiceCoordinator({
       device: this,
       logger: (msg, ...args) => this.logger.debug(msg, ...args),
+      warn: (msg, ...args) => this.logger.warn(msg, ...args),
       onSnapshot: (snapshot) => {
         const app = this.homey.app as unknown as { dashboard: { setSnapshot(s: DataSnapshot): void } | null };
         app.dashboard?.setSnapshot(snapshot);
@@ -502,6 +503,7 @@ class AdlarModbusDevice extends Homey.Device {
     this.coordinator = new ServiceCoordinator({
       device: this,
       logger: (msg, ...args) => this.logger.debug(msg, ...args),
+      warn: (msg, ...args) => this.logger.warn(msg, ...args),
       onSnapshot: (snapshot) => {
         const app = this.homey.app as unknown as { dashboard: { setSnapshot(s: DataSnapshot): void } | null };
         app.dashboard?.setSnapshot(snapshot);
@@ -536,6 +538,7 @@ class AdlarModbusDevice extends Homey.Device {
         setDiyHeatingCurveCallback(fn: (k: number, b: number) => Promise<void>): void;
         setGetTemperatureScaleCallback(fn: () => import('../../lib/modbus/protocol/adlar-modbus-registers').TemperatureRegisterScale): void;
         setGetChangeLogCallback(fn: (mode?: import('../../lib/modbus/protocol/modbus-tcp-service').RegisterChangeLogMode) => Map<number, RegisterChangeEntry>): void;
+        setGetResponseStatsCallback(fn: () => import('../../lib/modbus/protocol/modbus-tcp-service').ModbusResponseStats): void;
         setGetSnapshotCallback(fn: () => DataSnapshot | null): void;
         setGetRegisterCacheCallback(fn: () => Map<number, number>): void;
         setParameterBankCallbacks(
@@ -575,6 +578,7 @@ class AdlarModbusDevice extends Homey.Device {
 
     app.dashboard.setGetTemperatureScaleCallback(() => this.coordinator!.getTemperatureScale());
     app.dashboard.setGetChangeLogCallback((mode) => this.coordinator!.getChangeLog(mode));
+    app.dashboard.setGetResponseStatsCallback(() => this.coordinator!.getResponseStats());
     app.dashboard.setGetSnapshotCallback(() => this.coordinator!.getCurrentSnapshot());
     app.dashboard.setGetRegisterCacheCallback(() => this.coordinator!.getRegisterCache());
     app.dashboard.setParameterBankCallbacks(

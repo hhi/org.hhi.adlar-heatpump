@@ -485,6 +485,10 @@ export class Adlar2ModbusService extends EventEmitter {
     return this.tcp.getChangeLog(mode);
   }
 
+  getResponseStats(): import('./modbus-tcp-service').ModbusResponseStats {
+    return this.tcp.getResponseStats();
+  }
+
   getRegisterCache(): Map<number, number> {
     return this.tcp.getRegisterCache();
   }

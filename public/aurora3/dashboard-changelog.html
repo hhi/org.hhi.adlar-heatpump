@@ -13,6 +13,9 @@
   nav a.active { background: #0f172a; color: #38bdf8; border-color: #38bdf8; }
   h1 { font-size: 1.2rem; font-weight: 600; color: #f8fafc; margin-bottom: 0.25rem; }
   .subtitle { font-size: 0.78rem; color: #64748b; margin-bottom: 1.25rem; }
+  .response-stats { font-size: 0.78rem; color: #64748b; margin: -0.75rem 0 1.25rem; }
+  .response-stats:empty { display: none; }
+  .response-stats.warn { color: #fbbf24; font-weight: 600; }
   .toolbar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
   .btn { background: #1e293b; border: 1px solid #334155; color: #94a3b8; font-size: 0.78rem; padding: 0.35rem 0.8rem; border-radius: 0.375rem; cursor: pointer; }
   .btn:hover { background: #293548; color: #e2e8f0; }
@@ -81,6 +84,8 @@
     body { background: #f8fafc; color: #0f172a; }
     h1 { color: #0f172a; }
     .subtitle { color: #475569; }
+    .response-stats { color: #475569; }
+    .response-stats.warn { color: #b45309; }
     .btn { background: #f1f5f9; border-color: #e2e8f0; color: #1e293b; }
     .btn:hover { background: #e2e8f0; color: #0f172a; }
     input[type=search], select { background: #f8fafc; border-color: #e2e8f0; color: #0f172a; }
@@ -131,6 +136,7 @@
 </nav>
 <h1>Register Change Log</h1>
 <p class="subtitle">Statistieken per register uit automatische polling of cache-observaties. Expert writes tellen als expliciete wijzigingsactie. Reset bij herstart van de app.</p>
+<p class="response-stats" id="response-stats" title="Antwoorden die niet bij het verzoek pasten (verkeerd aantal registers of afwijkende schrijfecho). Ze zijn niet in de cache gekomen. Reset bij herstart van de app of een nieuwe verbinding."></p>
 
 <div class="toolbar">
   <button type="button" class="btn btn-primary" onclick="load()">&#8635; Vernieuwen</button>
@@ -172,7 +178,46 @@
   let prevHashRo = '';
   let isFirstLoad = true;
 
+  function fmtResponseStats(stats) {
+    const n = stats.mismatches || 0;
+    const m = stats.lastMismatch;
+    if (n === 0 || !m) return { text: 'Verworpen Modbus-antwoorden: 0', warn: false };
+    const at = new Date(m.at).toLocaleString('nl-NL', {
+      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    const start = fmtHex(m.start);
+    let detail;
+    if (m.kind === 'echo' && m.receivedAddress !== m.start) {
+      detail = `schrijfactie ${start}: echo voor ${fmtHex(m.receivedAddress)}`;
+    } else if (m.kind === 'echo') {
+      detail = `schrijfactie ${start}: verstuurd ${m.expected}, echo ${m.received}`;
+    } else if (m.fc === 1) {
+      detail = `coil ${start} (${m.expected} byte gevraagd, ${m.received} ontvangen)`;
+    } else {
+      detail = `blok ${start} (${m.expected} gevraagd, ${m.received} ontvangen)`;
+    }
+    return { text: `Verworpen Modbus-antwoorden: ${n} · laatste ${at}, ${detail}`, warn: true };
+  }
+
+  function fmtHex(addr) {
+    return `0x${Number(addr).toString(16).toUpperCase().padStart(4, '0')}`;
+  }
+
+  function loadResponseStats() {
+    const el = document.getElementById('response-stats');
+    fetch('/api/modbus-stats')
+      .then(r => (r.ok ? r.json() : null))
+      .then(stats => {
+        if (!stats || typeof stats.mismatches !== 'number') { el.textContent = ''; return; }
+        const { text, warn } = fmtResponseStats(stats);
+        el.textContent = text;
+        el.classList.toggle('warn', warn);
+      })
+      .catch(() => { el.textContent = ''; });
+  }
+
   function load() {
+    loadResponseStats();
     const btn = document.querySelector('button.btn-primary');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Laden…'; }
 

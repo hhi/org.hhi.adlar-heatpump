@@ -7,7 +7,9 @@ import Homey from 'homey';
 import { ParameterBankRange, parameterBankWord } from '../protocol/parameter-bank-service';
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
 import { TemperatureRegisterScale } from '../protocol/adlar-modbus-registers';
-import { RegisterChangeEntry, RegisterChangeLogMode, TimerProvider } from '../protocol/modbus-tcp-service';
+import {
+  ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode, TimerProvider,
+} from '../protocol/modbus-tcp-service';
 import { ModbusRuntimeService } from '../protocol/modbus-runtime-service';
 
 export interface ModbusConnectionConfig {
@@ -317,6 +319,10 @@ export class ModbusConnectionService<TSnapshot = DataSnapshot> extends EventEmit
 
   getChangeLog(mode?: RegisterChangeLogMode): Map<number, RegisterChangeEntry> {
     return (this.service as unknown as { getChangeLog(m?: RegisterChangeLogMode): Map<number, RegisterChangeEntry> } | null)?.getChangeLog(mode) ?? new Map();
+  }
+
+  getResponseStats(): ModbusResponseStats {
+    return this.service?.getResponseStats?.() ?? { mismatches: 0, lastMismatch: null };
   }
 
   async readParameterBankWords(start: number, count: number): Promise<number[]> {
