@@ -19,7 +19,7 @@
 <h1>Register Change Log</h1>
 <p class="subtitle">Statistieken per register uit automatische polling of cache-observaties. Eigen writes tellen als expliciete wijzigingsactie, met de route (flow, dashboard, adaptieve regeling…). Reset bij herstart van de app.</p>
 <p class="subtitle">Herkomst: voor instelregisters zonder Tuya-tegenhanger toont de kolom of de laatste wijziging van de app zelf kwam of van buiten (Modbus-master of paneel). De laatst geziene waarden van die registers blijven bewaard, zodat ook een wijziging tijdens een herstart zichtbaar wordt.</p>
-<p class="response-stats" id="response-stats" title="Antwoorden die niet bij het verzoek pasten (verkeerd aantal registers of afwijkende schrijfecho). Ze zijn niet in de cache gekomen. Reset bij herstart van de app of een nieuwe verbinding."></p>
+<p class="response-stats" id="response-stats" title="Verworpen: antwoorden die niet bij het verzoek pasten (verkeerd aantal registers of afwijkende schrijfecho). Niet bevestigd: een gewijzigd instelregister dat bij direct herlezen een andere waarde gaf. Geen van beide is in de cache gekomen. Reset bij herstart van de app of een nieuwe verbinding."></p>
 
 <div class="toolbar">
   <button type="button" class="btn btn-primary" onclick="load()">&#8635; Vernieuwen</button>
@@ -64,13 +64,32 @@
   let prevHashRo = '';
   let isFirstLoad = true;
 
+  function fmtAt(ms) {
+    return new Date(ms).toLocaleString('nl-NL', {
+      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+  }
+
   function fmtResponseStats(stats) {
+    const mismatch = fmtMismatch(stats);
+    const unconfirmed = fmtUnconfirmed(stats);
+    return { text: `${mismatch.text} · ${unconfirmed.text}`, warn: mismatch.warn || unconfirmed.warn };
+  }
+
+  function fmtUnconfirmed(stats) {
+    const n = stats.unconfirmed || 0;
+    const u = stats.lastUnconfirmed;
+    if (n === 0 || !u) return { text: 'Niet bevestigd: 0', warn: false };
+    const from = u.previous === null ? 'eerste lezing' : u.previous;
+    const detail = `${fmtHex(u.address)}: ${from} → ${u.first}, herlezen ${u.second}`;
+    return { text: `Niet bevestigd: ${n} · laatste ${fmtAt(u.at)}, ${detail}`, warn: true };
+  }
+
+  function fmtMismatch(stats) {
     const n = stats.mismatches || 0;
     const m = stats.lastMismatch;
     if (n === 0 || !m) return { text: 'Verworpen Modbus-antwoorden: 0', warn: false };
-    const at = new Date(m.at).toLocaleString('nl-NL', {
-      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-    });
+    const at = fmtAt(m.at);
     const start = fmtHex(m.start);
     let detail;
     if (m.kind === 'echo' && m.receivedAddress !== m.start) {

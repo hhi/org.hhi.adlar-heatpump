@@ -229,7 +229,9 @@ test('correct answers pass unchanged and count no mismatch', async (t) => {
   await service.writeSingleCoil(0x0003, true);
   assert.equal(service.cache.get(0x0811), 0xFFF1);
   assert.equal(service.cache.get(0x0812), 53);
-  assert.deepEqual(service.getResponseStats(), { mismatches: 0, lastMismatch: null });
+  assert.deepEqual(service.getResponseStats(), {
+    mismatches: 0, lastMismatch: null, unconfirmed: 0, lastUnconfirmed: null,
+  });
 });
 
 test('getResponseStats returns a copy', async (t) => {

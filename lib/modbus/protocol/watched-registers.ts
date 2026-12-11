@@ -1,3 +1,6 @@
+/* eslint-disable import/no-unresolved */
+/* eslint-disable node/no-missing-import */
+/* eslint-disable import/extensions */
 /**
  * Aurora II instelregisters waarvan de app de herkomst van een wijziging bepaalt.
  *
@@ -19,6 +22,14 @@
  *
  * Plan: plans/active/2026-12-modbus-externe-wijzigingen.md
  */
+
+import {
+  CONTROL_REGISTERS,
+  L_PARAMETERS,
+  P_PARAMETERS,
+  P_PARAMETERS_EXTRA,
+  USER_COMMANDS_REGISTERS,
+} from './adlar-modbus-registers';
 
 function range(start: number, end: number): number[] {
   return Array.from({ length: end - start + 1 }, (_, index) => start + index);
@@ -46,6 +57,24 @@ export const ADLAR2_WATCHED_SETTING_REGISTERS: ReadonlySet<number> = new Set<num
   0x01A4, // P164 energieniveauregeling
   ...range(0x0814, 0x0819), // L31–L36 pompdebiet, vermogens elektrische elementen
 ]);
+
+/**
+ * Beschrijfbare holdingregisters waarvan een gepolde wijziging, en de eerste lezing na een
+ * start, pas telt als het direct herlezen van het blok dezelfde waarde geeft. Een verwisseld antwoord met hetzelfde aantal
+ * registers komt door de lengtecontrole; deze registers sturen capabilities, flows en de
+ * herkomstmelding aan.
+ *
+ * Bron: de beschrijfbare registerdefinities (zoals het dashboard ze toont), zonder coils.
+ * Uitgezonderd zijn registers die vanzelf veranderen: 0x0317/0x0319 (gemeten zonetemperaturen)
+ * en 0x0813 L30 (mogelijk een teller). Die zouden vaak een extra leesactie kosten.
+ */
+const SELF_CHANGING_WRITABLE_REGISTERS: ReadonlySet<number> = new Set<number>([0x0317, 0x0319, 0x0813]);
+
+export const ADLAR2_CONFIRMED_REGISTERS: ReadonlySet<number> = new Set<number>(
+  [CONTROL_REGISTERS, P_PARAMETERS, P_PARAMETERS_EXTRA, L_PARAMETERS, USER_COMMANDS_REGISTERS]
+    .flatMap((map) => Object.values(map).map((def) => (def as { address: number }).address))
+    .filter((address) => !SELF_CHANGING_WRITABLE_REGISTERS.has(address)),
+);
 
 /** Device-store-sleutel voor de laatst geziene waarden van de bewaakte registers. */
 export const ADLAR2_WATCHED_BASELINE_STORE_KEY = 'modbus_watched_registers';

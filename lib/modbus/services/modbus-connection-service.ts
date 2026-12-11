@@ -322,7 +322,9 @@ export class ModbusConnectionService<TSnapshot = DataSnapshot> extends EventEmit
   }
 
   getResponseStats(): ModbusResponseStats {
-    return this.service?.getResponseStats?.() ?? { mismatches: 0, lastMismatch: null };
+    return this.service?.getResponseStats?.() ?? {
+      mismatches: 0, lastMismatch: null, unconfirmed: 0, lastUnconfirmed: null,
+    };
   }
 
   async readParameterBankWords(start: number, count: number): Promise<number[]> {

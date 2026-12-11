@@ -67,10 +67,34 @@ export interface ModbusMismatchInfo {
   receivedAddress?: number;
 }
 
-/** Verworpen antwoorden in de lopende sessie van de service. */
+/**
+ * Een gepolde wijziging van een beschrijfbaar register die het direct herlezen niet bevestigde.
+ * Een antwoord van een ander verzoek met hetzelfde aantal registers komt door de lengtecontrole;
+ * het herlezen vangt het.
+ */
+export interface ModbusUnconfirmedInfo {
+  /** Tijdstip van het herlezen (ms) */
+  at: number;
+  /** Startadres van het blok */
+  start: number;
+  /** Aantal registers van het blok */
+  count: number;
+  /** Eerste beschrijfbare register dat afweek */
+  address: number;
+  /** Laatst bevestigde waarde van dat register; null bij de eerste lezing (geen referentie) */
+  previous: number | null;
+  /** Waarde bij de eerste van de twee lezingen */
+  first: number;
+  /** Waarde bij het herlezen */
+  second: number;
+}
+
+/** Verworpen en niet bevestigde antwoorden in de lopende sessie van de service. */
 export interface ModbusResponseStats {
   mismatches: number;
   lastMismatch: ModbusMismatchInfo | null;
+  unconfirmed: number;
+  lastUnconfirmed: ModbusUnconfirmedInfo | null;
 }
 
 /**
@@ -177,6 +201,11 @@ export interface ModbusTcpConfig {
    * (eigen schrijfactie of buiten de app), met opslag van de laatst geziene waarden.
    */
   watchedRegisters?: WatchedRegisterConfig;
+  /**
+   * Optioneel: registers waarvan een gepolde wijziging, en de eerste lezing na een start, pas
+   * telt als het direct herlezen van het blok dezelfde waarde geeft (beschrijfbare instelregisters).
+   */
+  confirmRegisters?: ReadonlySet<number>;
 }
 
 const DEFAULT_CONFIG: Omit<ModbusTcpConfig, 'host'> = {
@@ -268,6 +297,7 @@ export interface RegisterChangeEntry {
  *   'poll-complete' (groupName: string) — alle blokken in poll-groep geslaagd
  *   'poll-partial'  (groupName: string) — required blokken OK, ≥1 optional blok gefaald
  *   'mismatch'      (info: ModbusMismatchInfo) — antwoord verworpen (aantal registers of echo)
+ *   'unconfirmed'   (info: ModbusUnconfirmedInfo) — wijziging niet bevestigd bij herlezen
  */
 export class ModbusTcpService extends EventEmitter {
 
@@ -288,6 +318,8 @@ export class ModbusTcpService extends EventEmitter {
 
   /** Bewaakte instelregisters (herkomst van wijzigingen) */
   private readonly _watched: ReadonlySet<number>;
+  /** Beschrijfbare registers waarvan een gepolde wijziging eerst bevestigd wordt */
+  private readonly _confirm: ReadonlySet<number>;
   /** Laatst geziene waarden van bewaakte registers, ook over herstarts */
   private readonly _baseline = new Map<number, WatchedBaselineEntry>();
   private _baselineDirty = false;
@@ -315,6 +347,9 @@ export class ModbusTcpService extends EventEmitter {
     /** Verworpen antwoorden in deze sessie van de service */
     mismatches: 0,
     lastMismatch: null as ModbusMismatchInfo | null,
+    /** Gepolde wijzigingen van beschrijfbare registers die het herlezen niet bevestigde */
+    unconfirmed: 0,
+    lastUnconfirmed: null as ModbusUnconfirmedInfo | null,
   };
 
   /** Geen nieuwe verzoeken vóór dit tijdstip (pauze na een verworpen antwoord). */
@@ -327,6 +362,7 @@ export class ModbusTcpService extends EventEmitter {
     this.cfg = { ...DEFAULT_CONFIG, ...cfg };
     this._timers = cfg.timerProvider ?? GLOBAL_TIMER_PROVIDER;
     this._watched = cfg.watchedRegisters?.addresses ?? new Set<number>();
+    this._confirm = cfg.confirmRegisters ?? new Set<number>();
     this._loadBaseline();
     this.socket = new net.Socket();
     this.client = new Modbus.client.TCP(this.socket, this.cfg.unitId, this.cfg.timeoutMs);
@@ -590,7 +626,16 @@ export class ModbusTcpService extends EventEmitter {
 
     const addrHex = `0x${startAddr.toString(16).padStart(4, '0')}`;
     this._log(`FC03 READ  ${addrHex} count=${count}`);
+    const values = await this._fetchHoldingRegisters(startAddr, count);
+    this._storeHoldingRegisters(startAddr, values, source);
+  }
 
+  /**
+   * FC03-verzoek met lengtecontrole, zonder de cache bij te werken.
+   * Fouten tellen mee in stats.errors en worden doorgegeven.
+   */
+  private async _fetchHoldingRegisters(startAddr: number, count: number): Promise<number[]> {
+    const { socket } = this;
     try {
       if (this._quietUntil > Date.now()) {
         await this._waitForQuiet();
@@ -606,35 +651,40 @@ export class ModbusTcpService extends EventEmitter {
         });
       }
 
+      const result: number[] = [];
       for (let i = 0; i < count; i++) {
-        let val: number;
         if (Buffer.isBuffer(values)) {
           // jsmodbus v4: Buffer met big-endian uint16 pairs
-          val = values.readUInt16BE(i * 2);
+          result.push(values.readUInt16BE(i * 2));
         } else if (Array.isArray(values)) {
           // jsmodbus v5: number[] array
-          val = values[i] & 0xFFFF;
+          result.push(values[i] & 0xFFFF);
         } else {
           throw new Error(`Onverwacht response type: ${typeof values}`);
         }
-        const addr = startAddr + i;
-        const previous = this.cache.get(addr);
-        this.cache.set(addr, val);
-        if (source) this._recordCacheObservation(addr, previous, val, source);
       }
-
-      if (this._debug) {
-        const preview = Array.from({ length: Math.min(count, 8) }, (_, i) => {
-          const a = startAddr + i;
-          const v = this.cache.get(a)!;
-          return `0x${a.toString(16).padStart(4, '0')}=${v}`;
-        }).join(', ');
-        this._log(`  → ${preview}${count > 8 ? ` ... (+${count - 8} meer)` : ''}`);
-      }
+      return result;
     } catch (err) {
       this.stats.errors++;
-      this._log(`  ✗ FC03 ${addrHex}: ${(err as Error).message}`);
+      this._log(`  ✗ FC03 0x${startAddr.toString(16).padStart(4, '0')}: ${(err as Error).message}`);
       throw err;
+    }
+  }
+
+  /** Zet opgehaalde registerwaarden in de cache en registreer de cache-observaties. */
+  private _storeHoldingRegisters(startAddr: number, values: readonly number[], source?: RegisterChangeSource): void {
+    values.forEach((val, i) => {
+      const addr = startAddr + i;
+      const previous = this.cache.get(addr);
+      this.cache.set(addr, val);
+      if (source) this._recordCacheObservation(addr, previous, val, source);
+    });
+
+    if (this._debug) {
+      const preview = values.slice(0, 8)
+        .map((v, i) => `0x${(startAddr + i).toString(16).padStart(4, '0')}=${v}`)
+        .join(', ');
+      this._log(`  → ${preview}${values.length > 8 ? ` ... (+${values.length - 8} meer)` : ''}`);
     }
   }
 
@@ -651,8 +701,39 @@ export class ModbusTcpService extends EventEmitter {
 
   private async _readHoldingRegistersAndDetectChange(startAddr: number, count: number): Promise<boolean> {
     const { socket } = this;
-    await this.readHoldingRegisters(startAddr, count, 'poll');
     this._assertActive(socket);
+    const addrHex = `0x${startAddr.toString(16).padStart(4, '0')}`;
+    this._log(`FC03 READ  ${addrHex} count=${count}`);
+    let values = await this._fetchHoldingRegisters(startAddr, count);
+    this._assertActive(socket);
+
+    // Een antwoord van een ander verzoek met hetzelfde aantal registers komt door de
+    // lengtecontrole. Wijkt een beschrijfbaar register af, of is het de eerste lezing na een
+    // start, dan eerst het blok opnieuw lezen; de cache ziet de kandidaatwaarde pas na
+    // bevestiging (andere groepen lezen hem tussendoor).
+    const suspect = this._firstUnconfirmedChange(startAddr, values);
+    if (suspect) {
+      await this._batchDelay();
+      this._assertActive(socket);
+      this._log(`FC03 HERLEES ${addrHex} count=${count} (0x${suspect.address.toString(16).padStart(4, '0')}: ${suspect.previous ?? 'eerste lezing'} → ${suspect.first})`);
+      const second = await this._fetchHoldingRegisters(startAddr, count);
+      this._assertActive(socket);
+      // Alleen de beschrijfbare registers moeten gelijk zijn; meetwaarden in hetzelfde blok
+      // (zoals de klok in 0x0300–0x030D) mogen tussen de twee lezingen verschuiven.
+      if (values.some((first, i) => this._confirm.has(startAddr + i) && second[i] !== first)) {
+        this._registerUnconfirmed({
+          start: startAddr,
+          count,
+          address: suspect.address,
+          previous: suspect.previous,
+          first: suspect.first,
+          second: second[suspect.address - startAddr],
+        });
+        return false;
+      }
+      values = second;
+    }
+    this._storeHoldingRegisters(startAddr, values, 'poll');
 
     const now = Date.now();
     let anyChanged = false;
@@ -689,6 +770,40 @@ export class ModbusTcpService extends EventEmitter {
     }
 
     return anyChanged;
+  }
+
+  /**
+   * Eerste beschrijfbare register in een opgehaald blok dat bevestigd moet worden: het wijkt af
+   * van de laatst bevestigde waarde (de laatste poll-waarde, of bij de eerste poll van een bewaakt
+   * register de opgeslagen waarde), of er is nog geen referentie (eerste waarneming na een start;
+   * previous is dan null).
+   */
+  private _firstUnconfirmedChange(
+    startAddr: number,
+    values: readonly number[],
+  ): { address: number; previous: number | null; first: number } | null {
+    for (let i = 0; i < values.length; i++) {
+      const address = startAddr + i;
+      if (!this._confirm.has(address)) continue;
+      const previous = this.changeLog.get(address)?.lastValue
+        ?? (this._watched.has(address) ? this._baseline.get(address)?.value : undefined);
+      if (previous === undefined) return { address, previous: null, first: values[i] };
+      if (previous !== values[i]) return { address, previous, first: values[i] };
+    }
+    return null;
+  }
+
+  /** Registreer een niet bevestigde wijziging: tellen, onthouden en een pauze voor nieuwe verzoeken. */
+  private _registerUnconfirmed(info: Omit<ModbusUnconfirmedInfo, 'at'>): void {
+    const at = Date.now();
+    const full: ModbusUnconfirmedInfo = { at, ...info };
+    this.stats.unconfirmed++;
+    this.stats.lastUnconfirmed = full;
+    this._quietUntil = at + this.cfg.mismatchPauseMs;
+    const startHex = `0x${info.start.toString(16).padStart(4, '0')}`;
+    const addrHex = `0x${info.address.toString(16).padStart(4, '0')}`;
+    this._log(`  ✗ FC03 ${startHex}: niet bevestigd (${addrHex}: ${info.previous ?? 'eerste lezing'} → ${info.first}, herlezen ${info.second})`);
+    this.emit('unconfirmed', full);
   }
 
   private _recordPollChange(entry: RegisterChangeEntry, newVal: number, now: number): void {
@@ -758,10 +873,17 @@ export class ModbusTcpService extends EventEmitter {
     }
   }
 
-  /** Verworpen antwoorden in deze sessie (teller en laatste geval). */
+  /** Verworpen en niet bevestigde antwoorden in deze sessie (tellers en laatste geval). */
   getResponseStats(): ModbusResponseStats {
-    const { mismatches, lastMismatch } = this.stats;
-    return { mismatches, lastMismatch: lastMismatch ? { ...lastMismatch } : null };
+    const {
+      mismatches, lastMismatch, unconfirmed, lastUnconfirmed,
+    } = this.stats;
+    return {
+      mismatches,
+      lastMismatch: lastMismatch ? { ...lastMismatch } : null,
+      unconfirmed,
+      lastUnconfirmed: lastUnconfirmed ? { ...lastUnconfirmed } : null,
+    };
   }
 
   /** Is dit register een bewaakt instelregister? */

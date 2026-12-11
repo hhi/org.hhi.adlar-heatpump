@@ -17,7 +17,7 @@ import ParameterBankService, {
 import {
   ModbusTcpConfig, ModbusTcpService, PollBlock, PollGroup, RegisterChangeEntry, TimerProvider, WatchedRegisterConfig,
 } from './modbus-tcp-service';
-import { ADLAR2_WATCHED_SETTING_REGISTERS } from './watched-registers';
+import { ADLAR2_CONFIRMED_REGISTERS, ADLAR2_WATCHED_SETTING_REGISTERS } from './watched-registers';
 import {
   COIL_ADDRESSES,
   CONTROL_REGISTERS,
@@ -365,6 +365,7 @@ export class Adlar2ModbusService extends EventEmitter {
       ...config.transport,
       timerProvider: config.timerProvider,
       watchedRegisters: { addresses: ADLAR2_WATCHED_SETTING_REGISTERS, ...config.watchedBaseline },
+      confirmRegisters: ADLAR2_CONFIRMED_REGISTERS,
     });
 
     this.parameterBanks = new ParameterBankService((start, count) => this.tcp.readHoldingRegisterValues(start, count));
