@@ -128,7 +128,7 @@ Die Coast-Strategie erhält ein **dominantes Gewicht** (Standard 80%) in der gew
 Bei aktivem Coast-Modus:
   Coast:     80%  (dominant — verhindert Heizen)
   Komfort:   10%  (PI — auch negativ, verstärkt Coast)
-  Thermisch:  4%  (Windkorrektur, vernachlässigbar)
+  Thermisch:  4%  (Gebäudemodell, vernachlässigbar)
   Andere:     6%  (COP + Preis)
 ```
 
@@ -155,7 +155,6 @@ Bei aktivem Coast-Modus:
 | Wärmeverlust | UA | kW/°C | 0.1-0.4 |
 | Solargewinn-Faktor | g | - | 0.3-0.6 |
 | Interne Wärme | P_int | kW | 0.2-0.5 |
-| Windkorrektur | W_corr | - | 0.03-0.12 (separat von der Windkorrektur gelernt) |
 | Zeitkonstante | τ | Stunde | 20-600 (Profil: 50) |
 
 ### Maschinelles Lernen: RLS
@@ -306,7 +305,7 @@ Gesamt:    +0.80°C
 Komfort-Regler:     "Senken -1°C" (PI erkennt Überschwingung)
 COP-Optimierer:     "Senken -0.5°C" (niedrigerer Vorlauf = höherer COP)
 Preis-Optimierer:   "Halten 0°C" (normaler Preis)
-Thermisches Modell: "Erhöhen +0.3°C" (Windkorrektur)
+Thermisches Modell: "Erhöhen +0.3°C" (Gebäudemodell)
 Coast-Strategie:    "Senken -4°C" (Coast-Ziel = Auslasstemp - Offset)
 
 Berechnung (mit Coast-Stärke = 0.80):

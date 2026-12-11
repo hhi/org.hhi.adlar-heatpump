@@ -17,6 +17,7 @@ import {
   backwaterModeToEnumId,
 } from '../../lib/modbus/protocol/adlar-enum-mappers';
 import { RegisterChangeEntry } from '../../lib/modbus/protocol/modbus-tcp-service';
+import { withDefaultWriteOrigin, withWriteOrigin } from '../../lib/modbus/protocol/write-origin';
 import { FAULT_DESCRIPTIONS } from '../../lib/modbus/protocol/adlar-fault-descriptions';
 import { ModbusCOPService } from '../../lib/modbus/services/modbus-cop-service';
 import { RollingCOPCalculator } from '../../lib/shared/services/rolling-cop-calculator';
@@ -240,6 +241,7 @@ class AdlarModbusDevice extends Homey.Device {
     this.coordinator = new ServiceCoordinator({
       device: this,
       logger: (msg, ...args) => this.logger.debug(msg, ...args),
+      warn: (msg, ...args) => this.logger.warn(msg, ...args),
       onSnapshot: (snapshot) => {
         const app = this.homey.app as unknown as { dashboard: { setSnapshot(s: DataSnapshot): void } | null };
         app.dashboard?.setSnapshot(snapshot);
@@ -319,7 +321,8 @@ class AdlarModbusDevice extends Homey.Device {
     }
 
     if (this.coordinator) {
-      await this.coordinator.onSettings({}, newSettings as Record<string, unknown>, changedKeys);
+      const { coordinator } = this;
+      await withWriteOrigin('settings', () => coordinator.onSettings({}, newSettings as Record<string, unknown>, changedKeys));
     }
 
     if (changedKeys.includes('enable_power_measurements')) {
@@ -500,6 +503,7 @@ class AdlarModbusDevice extends Homey.Device {
     this.coordinator = new ServiceCoordinator({
       device: this,
       logger: (msg, ...args) => this.logger.debug(msg, ...args),
+      warn: (msg, ...args) => this.logger.warn(msg, ...args),
       onSnapshot: (snapshot) => {
         const app = this.homey.app as unknown as { dashboard: { setSnapshot(s: DataSnapshot): void } | null };
         app.dashboard?.setSnapshot(snapshot);
@@ -534,6 +538,7 @@ class AdlarModbusDevice extends Homey.Device {
         setDiyHeatingCurveCallback(fn: (k: number, b: number) => Promise<void>): void;
         setGetTemperatureScaleCallback(fn: () => import('../../lib/modbus/protocol/adlar-modbus-registers').TemperatureRegisterScale): void;
         setGetChangeLogCallback(fn: (mode?: import('../../lib/modbus/protocol/modbus-tcp-service').RegisterChangeLogMode) => Map<number, RegisterChangeEntry>): void;
+        setGetResponseStatsCallback(fn: () => import('../../lib/modbus/protocol/modbus-tcp-service').ModbusResponseStats): void;
         setGetSnapshotCallback(fn: () => DataSnapshot | null): void;
         setGetRegisterCacheCallback(fn: () => Map<number, number>): void;
         setParameterBankCallbacks(
@@ -549,7 +554,7 @@ class AdlarModbusDevice extends Homey.Device {
     if (!app.dashboard || !this.coordinator) return;
 
     app.dashboard.setWriteRegisterCallback(async (addr, rawValue) => {
-      await this.coordinator!.writeRaw(addr, rawValue, false);
+      await withWriteOrigin('dashboard', () => this.coordinator!.writeRaw(addr, rawValue, false));
     });
 
     app.dashboard.setCapabilityWriteCallback(async (capability, value) => {
@@ -564,15 +569,16 @@ class AdlarModbusDevice extends Homey.Device {
     });
 
     app.dashboard.setWriteExpertCallback(async (addr, rawValue, isCoil) => {
-      await this.coordinator!.writeRaw(addr, rawValue, isCoil);
+      await withWriteOrigin('dashboard', () => this.coordinator!.writeRaw(addr, rawValue, isCoil));
     });
 
     app.dashboard.setDiyHeatingCurveCallback(async (k, b) => {
-      await this.coordinator!.setDiyHeatingCurve(k, b);
+      await withWriteOrigin('dashboard', () => this.coordinator!.setDiyHeatingCurve(k, b));
     });
 
     app.dashboard.setGetTemperatureScaleCallback(() => this.coordinator!.getTemperatureScale());
     app.dashboard.setGetChangeLogCallback((mode) => this.coordinator!.getChangeLog(mode));
+    app.dashboard.setGetResponseStatsCallback(() => this.coordinator!.getResponseStats());
     app.dashboard.setGetSnapshotCallback(() => this.coordinator!.getCurrentSnapshot());
     app.dashboard.setGetRegisterCacheCallback(() => this.coordinator!.getRegisterCache());
     app.dashboard.setParameterBankCallbacks(
@@ -877,13 +883,18 @@ class AdlarModbusDevice extends Homey.Device {
   // ── Capability listeners ───────────────────────────────────────────────────
 
   private _registerCapabilityListeners(): void {
-    this.registerCapabilityListener('onoff', async (value: boolean) => {
+    // Writes from a capability listener are 'capability', unless a flow started them.
+    const register = <T>(capability: string, listener: (value: T) => Promise<void>): void => {
+      this.registerCapabilityListener(capability, (value: T) => withDefaultWriteOrigin('capability', () => listener(value)));
+    };
+
+    register('onoff', async (value: boolean) => {
       this.logger.debug('Set onoff:', value);
       if (!this.coordinator) return;
       await this.coordinator.setMainSwitch(value);
     });
 
-    this.registerCapabilityListener('target_temperature', async (value: number) => {
+    register('target_temperature', async (value: number) => {
       this.logger.debug('Set heating setpoint:', value);
       if (value < 15 || value > 60) {
         throw new Error(`Heating setpoint ${value}°C outside supported range 15-60°C`);
@@ -894,14 +905,14 @@ class AdlarModbusDevice extends Homey.Device {
       this.coordinator.getAdaptiveControl().storeTargetValue(value, 'target_temperature').catch(() => {});
     });
 
-    this.registerCapabilityListener('target_temperature.indoor', async (value: number) => {
+    register('target_temperature.indoor', async (value: number) => {
       this.logger.debug('Set desired indoor temperature for adaptive control:', value);
       if (value < 15 || value > 25) {
         throw new Error(`Desired indoor temperature ${value}°C outside supported range 15-25°C`);
       }
     });
 
-    this.registerCapabilityListener('target_temperature.cooling', async (value: number) => {
+    register('target_temperature.cooling', async (value: number) => {
       this.logger.debug('Set cooling setpoint:', value);
       if (value < 7 || value > 25) {
         throw new Error(`Cooling setpoint ${value}°C outside supported range 7-25°C`);
@@ -910,7 +921,7 @@ class AdlarModbusDevice extends Homey.Device {
       await this.coordinator.setTemperature('cooling', value);
     });
 
-    this.registerCapabilityListener('target_temperature.dhw', async (value: number) => {
+    register('target_temperature.dhw', async (value: number) => {
       this.logger.debug('Set DHW setpoint:', value);
       if (value < 20 || value > 75) {
         throw new Error(`DHW setpoint ${value}°C outside supported range 20-75°C`);
@@ -919,7 +930,7 @@ class AdlarModbusDevice extends Homey.Device {
       await this.coordinator.setTemperature('dhw', value);
     });
 
-    this.registerCapabilityListener('target_temperature.floor', async (value: number) => {
+    register('target_temperature.floor', async (value: number) => {
       this.logger.debug('Set floor heating setpoint:', value);
       if (value < 20 || value > 60) {
         throw new Error(`Floor heating setpoint ${value}°C outside supported range 20-60°C`);
@@ -930,25 +941,25 @@ class AdlarModbusDevice extends Homey.Device {
       this.coordinator.getAdaptiveControl().storeTargetValue(value, 'target_temperature.floor').catch(() => {});
     });
 
-    this.registerCapabilityListener('adlar_mode', async (value: string) => {
+    register('adlar_mode', async (value: string) => {
       this.logger.debug('Set mode:', value);
       if (!this.coordinator) return;
       await this.coordinator.setMode(parseInt(value, 10));
     });
 
-    this.registerCapabilityListener('adlar_enum_countdown_set', async (value: string) => {
+    register('adlar_enum_countdown_set', async (value: string) => {
       this.logger.debug('Set heating curve:', value);
       if (!this.coordinator) return;
       await this.coordinator.setHeatingCurve(enumIdToHeatingCurve(value));
     });
 
-    this.registerCapabilityListener('adlar_enum_work_mode_modbus', async (value: string) => {
+    register('adlar_enum_work_mode_modbus', async (value: string) => {
       this.logger.debug('Set work mode:', value);
       if (!this.coordinator) return;
       await this.coordinator.setUserMode(workModeIdToUserMode(value));
     });
 
-    this.registerCapabilityListener('adlar_enum_capacity_set_modbus', async (value: string) => {
+    register('adlar_enum_capacity_set_modbus', async (value: string) => {
       this.logger.debug('Set hot water curve:', value);
       if (!this.coordinator) return;
       await this.coordinator.setHotWaterCurve(enumIdToHotWaterCurve(value));

@@ -17,7 +17,9 @@
   <a href="/processchema">Processchema</a>
 </nav>
 <h1>Register Change Log</h1>
-<p class="subtitle">Statistieken per register uit automatische polling of cache-observaties. Expert writes tellen als expliciete wijzigingsactie. Reset bij herstart van de app.</p>
+<p class="subtitle">Statistieken per register uit automatische polling of cache-observaties. Eigen writes tellen als expliciete wijzigingsactie, met de route (flow, dashboard, adaptieve regeling…). Reset bij herstart van de app.</p>
+<p class="subtitle">Herkomst: voor instelregisters zonder Tuya-tegenhanger toont de kolom of de laatste wijziging van de app zelf kwam of van buiten (Modbus-master of paneel). De laatst geziene waarden van die registers blijven bewaard, zodat ook een wijziging tijdens een herstart zichtbaar wordt.</p>
+<p class="response-stats" id="response-stats" title="Verworpen: antwoorden die niet bij het verzoek pasten (verkeerd aantal registers of afwijkende schrijfecho). Niet bevestigd: een gewijzigd instelregister dat bij direct herlezen een andere waarde gaf. Geen van beide is in de cache gekomen. Reset bij herstart van de app of een nieuwe verbinding."></p>
 
 <div class="toolbar">
   <button type="button" class="btn btn-primary" onclick="load()">&#8635; Vernieuwen</button>
@@ -29,6 +31,9 @@
   <div class="filter-group" id="group-filters"></div>
   <label class="filter-label">
     <input type="checkbox" id="only-changed" onchange="render()" checked> Alleen gewijzigd
+  </label>
+  <label class="filter-label" title="Bewaakte instelregisters die buiten de app om zijn gewijzigd">
+    <input type="checkbox" id="only-external" onchange="render()"> Alleen extern
   </label>
   <button type="button" class="btn" onclick="openReportDialog()">Markdown rapport</button>
   <span class="last-load" id="last-load"></span>
@@ -59,7 +64,65 @@
   let prevHashRo = '';
   let isFirstLoad = true;
 
+  function fmtAt(ms) {
+    return new Date(ms).toLocaleString('nl-NL', {
+      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+  }
+
+  function fmtResponseStats(stats) {
+    const mismatch = fmtMismatch(stats);
+    const unconfirmed = fmtUnconfirmed(stats);
+    return { text: `${mismatch.text} · ${unconfirmed.text}`, warn: mismatch.warn || unconfirmed.warn };
+  }
+
+  function fmtUnconfirmed(stats) {
+    const n = stats.unconfirmed || 0;
+    const u = stats.lastUnconfirmed;
+    if (n === 0 || !u) return { text: 'Niet bevestigd: 0', warn: false };
+    const from = u.previous === null ? 'eerste lezing' : u.previous;
+    const detail = `${fmtHex(u.address)}: ${from} → ${u.first}, herlezen ${u.second}`;
+    return { text: `Niet bevestigd: ${n} · laatste ${fmtAt(u.at)}, ${detail}`, warn: true };
+  }
+
+  function fmtMismatch(stats) {
+    const n = stats.mismatches || 0;
+    const m = stats.lastMismatch;
+    if (n === 0 || !m) return { text: 'Verworpen Modbus-antwoorden: 0', warn: false };
+    const at = fmtAt(m.at);
+    const start = fmtHex(m.start);
+    let detail;
+    if (m.kind === 'echo' && m.receivedAddress !== m.start) {
+      detail = `schrijfactie ${start}: echo voor ${fmtHex(m.receivedAddress)}`;
+    } else if (m.kind === 'echo') {
+      detail = `schrijfactie ${start}: verstuurd ${m.expected}, echo ${m.received}`;
+    } else if (m.fc === 1) {
+      detail = `coil ${start} (${m.expected} byte gevraagd, ${m.received} ontvangen)`;
+    } else {
+      detail = `blok ${start} (${m.expected} gevraagd, ${m.received} ontvangen)`;
+    }
+    return { text: `Verworpen Modbus-antwoorden: ${n} · laatste ${at}, ${detail}`, warn: true };
+  }
+
+  function fmtHex(addr) {
+    return `0x${Number(addr).toString(16).toUpperCase().padStart(4, '0')}`;
+  }
+
+  function loadResponseStats() {
+    const el = document.getElementById('response-stats');
+    fetch('/api/modbus-stats')
+      .then(r => (r.ok ? r.json() : null))
+      .then(stats => {
+        if (!stats || typeof stats.mismatches !== 'number') { el.textContent = ''; return; }
+        const { text, warn } = fmtResponseStats(stats);
+        el.textContent = text;
+        el.classList.toggle('warn', warn);
+      })
+      .catch(() => { el.textContent = ''; });
+  }
+
   function load() {
+    loadResponseStats();
     const btn = document.querySelector('button.btn-primary');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Laden…'; }
 
@@ -105,7 +168,7 @@
   }
 
   function hashSection(rows) {
-    return rows.map(e => `${e.address}:${e.changeCount}:${e.lastValue}:${e.lastSource}`).join('|');
+    return rows.map(e => `${e.address}:${e.changeCount}:${e.lastValue}:${e.lastSource}:${e.lastOrigin}`).join('|');
   }
 
   function flashSection(id) {
@@ -133,7 +196,7 @@
   }
 
   function normalizeSortForMode() {
-    if (!isPollMode() && ['recommendedGroup', 'avgInterval', 'minInterval', 'maxInterval'].includes(sortCol)) {
+    if (!isPollMode() && ['recommendedGroup', 'avgInterval', 'minInterval', 'maxInterval', 'lastOrigin'].includes(sortCol)) {
       sortCol = 'addressHex';
       sortAsc = true;
     }
@@ -152,6 +215,7 @@
       { key: 'addressHex',       label: 'Adres / Naam' },
       { key: 'pollGroup',        label: 'Huidig' },
       { key: 'lastSource',       label: 'Bron' },
+      { key: 'lastOrigin',       label: 'Herkomst' },
       { key: 'changeCount',      label: 'Wijzigingen' },
       { key: 'previousValue',    label: 'Vorige waarde' },
       { key: 'previousChangedAt', label: 'Vorige sinds' },
@@ -160,6 +224,10 @@
       { key: 'firstSeen',        label: 'Eerste gezien' },
       { key: 'lastChanged',      label: 'Laatste wijziging' },
     ];
+    if (!isPollMode()) {
+      // Herkomst wordt alleen bij automatische polling bepaald.
+      return cols.filter(c => c.key !== 'lastOrigin');
+    }
     if (isPollMode()) {
       cols.splice(
         2,
@@ -202,10 +270,48 @@
     return `${prev}${u} → ${last}${u}`;
   }
 
-  function fmtSource(source) {
+  const WRITER_LABELS = {
+    flow: 'flow',
+    capability: 'apparaatbediening',
+    adaptive: 'adaptieve regeling',
+    dashboard: 'dashboard',
+    settings: 'apparaatinstellingen',
+    app: 'overig',
+  };
+
+  const EXTERNAL_ORIGINS = ['external', 'external-offline'];
+
+  function fmtSource(source, writer) {
     if (source === 'expert-read') return 'expert read';
-    if (source === 'expert-write') return 'expert write';
+    if (source === 'expert-write') return writer ? `eigen write (${WRITER_LABELS[writer] || writer})` : 'eigen write';
     return source || 'poll';
+  }
+
+  function originText(e) {
+    if (!e.watched) return '';
+    const o = e.lastOrigin;
+    if (!o) return 'Bewaakt, geen wijziging gezien';
+    if (WRITER_LABELS[o]) return `Eigen schrijfactie: ${WRITER_LABELS[o]}`;
+    if (o === 'pump-adjusted') return 'Pomp paste eigen waarde aan';
+    if (o === 'external') return 'Extern (Modbus-master of paneel)';
+    if (o === 'external-offline') return 'Extern (app niet verbonden)';
+    if (o === 'baseline') return 'Eerste waarneming';
+    return o;
+  }
+
+  function originClass(o) {
+    if (!o) return 'origin-baseline';
+    if (WRITER_LABELS[o]) return 'origin-own';
+    if (EXTERNAL_ORIGINS.includes(o)) return 'origin-external';
+    if (o === 'pump-adjusted') return 'origin-pump';
+    return 'origin-baseline';
+  }
+
+  function fmtOrigin(e) {
+    if (!e.watched) {
+      return '<span class="no-data" title="Niet bewaakt: DPS-register, meetwaarde of niet eenduidig">—</span>';
+    }
+    return `<span class="${originClass(e.lastOrigin)}">${originText(e)}</span>`;
   }
 
   function pillHtml(group) {
@@ -232,7 +338,8 @@
         <td class="addr">${e.addressHex}${e.name ? `<br><span style="font-family:system-ui;font-size:0.7rem;color:#64748b">${e.name}</span>` : ''}</td>
         <td>${pillHtml(e.pollGroup)}</td>
         ${pollCells}
-        <td>${fmtSource(e.lastSource)}</td>
+        <td>${fmtSource(e.lastSource, e.lastWriter)}</td>
+        ${isPollMode() ? `<td>${fmtOrigin(e)}</td>` : ''}
         <td>${e.changeCount === 0 ? '<span class="zero">0</span>' : e.changeCount}</td>
         <td class="addr">${e.previousValue !== null ? e.previousValue : '<span class="no-data">—</span>'}</td>
         <td>${fmtTime(e.previousChangedAt)}</td>
@@ -248,10 +355,12 @@
     normalizeSortForMode();
     const q = document.getElementById('search').value.toLowerCase();
     const onlyChanged = document.getElementById('only-changed').checked;
+    const onlyExternal = isPollMode() && document.getElementById('only-external').checked;
 
     let rows = data.filter(e => {
       if (!activeGroups.has(e.pollGroup)) return false;
       if (onlyChanged && e.changeCount === 0) return false;
+      if (onlyExternal && !EXTERNAL_ORIGINS.includes(e.lastOrigin)) return false;
       if (q && !e.addressHex.toLowerCase().includes(q) && !String(e.address).includes(q) && !(e.name || '').toLowerCase().includes(q)) return false;
       return true;
     });
@@ -373,16 +482,16 @@
     }
 
     if (isPollMode()) {
-      lines.push('| Adres | Naam | Type | Pollgroep | Aanbevolen | Bron | Wijzigingen | Gem. interval | Min | Max | Vorige waarde | Vorige sinds | Laatste waarde | Gedecodeerd | Eerste gezien | Laatste wijziging |');
-      lines.push('|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---:|---|---|---|');
+      lines.push('| Adres | Naam | Type | Pollgroep | Aanbevolen | Bron | Herkomst | Wijzigingen | Gem. interval | Min | Max | Vorige waarde | Vorige sinds | Laatste waarde | Gedecodeerd | Eerste gezien | Laatste wijziging |');
+      lines.push('|---|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---:|---|---|---|');
       rows.forEach(row => {
-        lines.push(`| ${md(row.addressHex)} | ${md(row.name || '')} | ${row.writable ? 'R/W' : 'R'} | ${md(row.pollGroup)} | ${md(row.recommendedGroup)} | ${md(fmtSource(row.lastSource))} | ${row.changeCount} | ${md(reportMs(row.avgInterval))} | ${md(reportMs(row.minInterval))} | ${md(reportMs(row.maxInterval))} | ${md(reportValue(row.previousValue))} | ${formatDateTimeOrDash(row.previousChangedAt)} | ${md(reportValue(row.lastValue))} | ${md(reportDecoded(row))} | ${formatDateTimeOrDash(row.firstSeen)} | ${row.changeCount > 0 ? formatDateTimeOrDash(row.lastChanged) : '-'} |`);
+        lines.push(`| ${md(row.addressHex)} | ${md(row.name || '')} | ${row.writable ? 'R/W' : 'R'} | ${md(row.pollGroup)} | ${md(row.recommendedGroup)} | ${md(fmtSource(row.lastSource, row.lastWriter))} | ${md(originText(row) || '-')} | ${row.changeCount} | ${md(reportMs(row.avgInterval))} | ${md(reportMs(row.minInterval))} | ${md(reportMs(row.maxInterval))} | ${md(reportValue(row.previousValue))} | ${formatDateTimeOrDash(row.previousChangedAt)} | ${md(reportValue(row.lastValue))} | ${md(reportDecoded(row))} | ${formatDateTimeOrDash(row.firstSeen)} | ${row.changeCount > 0 ? formatDateTimeOrDash(row.lastChanged) : '-'} |`);
       });
     } else {
       lines.push('| Adres | Naam | Type | Pollgroep | Bron | Wijzigingen | Vorige waarde | Vorige sinds | Laatste waarde | Gedecodeerd | Eerste gezien | Laatste wijziging |');
       lines.push('|---|---|---|---|---|---:|---:|---|---:|---|---|---|');
       rows.forEach(row => {
-        lines.push(`| ${md(row.addressHex)} | ${md(row.name || '')} | ${row.writable ? 'R/W' : 'R'} | ${md(row.pollGroup)} | ${md(fmtSource(row.lastSource))} | ${row.changeCount} | ${md(reportValue(row.previousValue))} | ${formatDateTimeOrDash(row.previousChangedAt)} | ${md(reportValue(row.lastValue))} | ${md(reportDecoded(row))} | ${formatDateTimeOrDash(row.firstSeen)} | ${row.changeCount > 0 ? formatDateTimeOrDash(row.lastChanged) : '-'} |`);
+        lines.push(`| ${md(row.addressHex)} | ${md(row.name || '')} | ${row.writable ? 'R/W' : 'R'} | ${md(row.pollGroup)} | ${md(fmtSource(row.lastSource, row.lastWriter))} | ${row.changeCount} | ${md(reportValue(row.previousValue))} | ${formatDateTimeOrDash(row.previousChangedAt)} | ${md(reportValue(row.lastValue))} | ${md(reportDecoded(row))} | ${formatDateTimeOrDash(row.firstSeen)} | ${row.changeCount > 0 ? formatDateTimeOrDash(row.lastChanged) : '-'} |`);
       });
     }
 
@@ -396,6 +505,7 @@
     if (q) filters.push(`zoekterm "${q}"`);
     if (inactiveGroups.length > 0) filters.push(`pollgroepen ${Array.from(activeGroups).join(', ') || 'geen'}`);
     if (document.getElementById('only-changed').checked) filters.push('alleen gewijzigd');
+    if (isPollMode() && document.getElementById('only-external').checked) filters.push('alleen extern');
     return filters.length > 0 ? filters.join('; ') : 'geen';
   }
 

@@ -2198,9 +2198,15 @@ EN Zet een Ja/Nee variabele: Stookseizoen op [Is stookseizoen]
 
 **Actie** · Aurora I/II via Modbus · Aurora III via Modbus
 
-Leest één Modbus holding register (FC03) en geeft de registerwaarde terug als
-flow token. Adres in hex (0x0301) of decimaal (769). Temperatuurregisters zijn
-×10 opgeslagen — deel het resultaat door 10 voor °C.
+Aurora I/II via Modbus: Leest één Modbus holding register (FC03) en geeft de
+registerwaarde terug als flow token. Adres in hex (0x0301) of decimaal (769).
+Temperatuurregisters staan in hele graden of tienden, afhankelijk van de
+warmtepomp: geeft 0x0301 10–90, dan zijn het hele graden; bij 100–900 deel je
+door 10 voor °C.
+
+Aurora III via Modbus: Leest één Modbus holding register (FC03) en geeft de
+registerwaarde terug als flow token. Adres in hex (0x0301) of decimaal (769).
+Temperatuurregisters zijn ×10 opgeslagen — deel het resultaat door 10 voor °C.
 
 - Registeradres: tekst
 
@@ -2208,8 +2214,10 @@ Tokens: Registerwaarde
 
 **Voorbeeld:** lees een register dat de app zelf niet toont. Bij de Aurora I/II
 is het adres hex of decimaal (0x0301 = 769, het verwarmingssetpoint);
-temperaturen zijn ×10 opgeslagen. Bij de Aurora III gebruik je het getal na 4-
-(4-2100 wordt 2100); input-registers (3-) zijn met deze kaart niet te lezen.
+temperaturen staan in hele graden (0x0301 geeft 10–90) of tienden (100–900),
+afhankelijk van de warmtepomp; bij de Aurora III altijd ×10. Bij de Aurora III
+gebruik je het getal na 4- (4-2100 wordt 2100); input-registers (3-) zijn met
+deze kaart niet te lezen.
 
 ```text
 WANNEER De tijd is 12:00
@@ -2221,20 +2229,30 @@ EN Maak een notificatie "Register 0x0301: [Registerwaarde]"
 
 **Actie** · Aurora I/II via Modbus · Aurora III via Modbus
 
-Schrijft een registerwaarde naar één Modbus holding register (FC06). Adres in
-hex (0x0301) of decimaal (769). Temperatuurregisters verwachten ×10 — geef 450
-op voor 45 °C. Gebruik met zorg: ongeldige waarden kunnen het gedrag van de
+Aurora I/II via Modbus: Schrijft een registerwaarde naar één Modbus holding
+register (FC06). Adres in hex (0x0301) of decimaal (769). Temperatuurregisters
+volgen de schaal van je warmtepomp: hele graden (45 = 45 °C) of tienden (450 =
+45 °C). Lees eerst 0x0301: 10–90 betekent hele graden, 100–900 tienden.
+Temperaturen schrijven is geblokkeerd zolang P119 R32 meldt maar 0x0301 in
+tienden staat. Gebruik met zorg: ongeldige waarden kunnen het gedrag van de
 warmtepomp beïnvloeden.
+
+Aurora III via Modbus: Schrijft een registerwaarde naar één Modbus holding
+register (FC06). Adres in hex (0x0301) of decimaal (769). Temperatuurregisters
+verwachten ×10 — geef 450 op voor 45 °C. Gebruik met zorg: ongeldige waarden
+kunnen het gedrag van de warmtepomp beïnvloeden.
 
 - Registeradres: tekst
 - Registerwaarde: getal
 
 **Voorbeeld:** schrijf alleen naar een register waarvan je weet wat het doet;
-een verkeerde waarde kan de warmtepomp ontregelen. Temperaturen zijn ×10: 350 is
-35 °C. Het verwarmingssetpoint (0x0301) blijft bij de Aurora I/II alleen staan
-als de stooklijn op UIT staat.
+een verkeerde waarde kan de warmtepomp ontregelen. Schrijf temperaturen in de
+schaal van je warmtepomp: lees eerst 0x0301; 10–90 betekent hele graden (35 is
+35 °C), 100–900 tienden (350 is 35 °C). Bij de Aurora III zijn temperaturen
+altijd ×10. Het verwarmingssetpoint (0x0301) blijft bij de Aurora I/II alleen
+staan als de stooklijn op UIT staat.
 
 ```text
 WANNEER De tijd is 06:00
-DAN Schrijf 350 naar Modbus register 0x0301
+DAN Schrijf 35 naar Modbus register 0x0301
 ```

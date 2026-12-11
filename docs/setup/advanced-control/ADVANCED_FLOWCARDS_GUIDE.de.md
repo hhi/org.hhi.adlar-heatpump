@@ -247,14 +247,26 @@ THEN
 |-----------|-----|--------|--------------|
 | `wind_speed` | number | 0-200 km/h | Windgeschwindigkeit in Kilometern pro Stunde |
 
-**Windkorrektur-Formel:**
+**Windkorrektur (v3.16.0):** nur im positionellen Regelmodus mit Heizkurve. Wind
+lässt es draußen kälter erscheinen; die Heizkurve liefert dann eine höhere
+Vorlauftemperatur:
 ```
-correction = α × windSpeed × ΔT / 100
+T_eff     = T_außen − β × (Wind − mittlerer Wind) × (T_Ziel − T_außen)
+Korrektur = Steigung Heizkurve × (T_außen − T_eff)
+           begrenzt auf ± maximale Korrektur
 ```
-* `α` = Windempfindlichkeitskoeffizient (gelernt oder manuell)
-* `ΔT` = (T_indoor - T_outdoor)
 
-**Wind-α-Referenztabelle (v2.7.0):** | α value | Bedeutung | Typisches Gebäude | |---------|-----------|------------------| | 0.03-0.05 | Geringe Windempfindlichkeit | Geschützte Lage | | 0.05-0.08 | Durchschnittlich | Standardhaus | | 0.08-0.12 | Windempfindlich | Freistehend, exponiert |
+* `mittlerer Wind` = Mittel der letzten 7 Tage (15 km/h, solange weniger als 24
+  Stunden bekannt sind). Bei weniger Wind als üblich ist die Korrektur negativ.
+* `β` = Einstellung **Windempfindlichkeit des Hauses**:
+
+| Stufe | β pro km/h | Zusätzlicher Wärmeverlust bei 30 km/h über dem Mittel | Typisches Haus |
+|-------|-----------|--------------------------------------------------------|----------------|
+| Geschützt | 0,002 | ≈ 6 % | Reihenmittelhaus, luftdicht, Neubau |
+| Mittel | 0,004 | ≈ 12 % | Gewöhnliches Haus |
+| Exponiert | 0,01 | ≈ 30 % | Freistehend, offene Lage, zugig |
+
+Im klassischen Modus bewirkt die Windkorrektur nichts.
 
 **Beispiel-Flow:**
 ```

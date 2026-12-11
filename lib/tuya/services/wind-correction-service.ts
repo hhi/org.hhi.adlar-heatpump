@@ -3,25 +3,24 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import Homey from 'homey';
+import { appCurveSlope, type CurveBasis } from '../../shared/adaptive/positional-pi-controller';
 
 /**
- * WindCorrectionService - Wind-based Heat Loss Correction
+ * WindCorrectionService - wind correction on the positional basis (ADR-070)
  *
- * Receives wind speed data from external sources (KNMI, weather apps) via flow cards
- * and calculates target temperature corrections to compensate for wind-induced heat loss.
+ * Wind raises the heat loss of a house. The heating curve already includes the average wind,
+ * so only the difference from that average counts. The wind makes it feel colder outside:
  *
- * Key Features:
- * - Learns wind sensitivity coefficient (α) from residual heat loss errors
- * - Applies real-time target temperature correction based on wind speed
- * - Respects configurable maximum correction limits
+ *   T_eff      = T_out − β × (wind − reference wind) × (room target − T_out)
+ *   correction = slope of the curve × (T_out − T_eff)       limited to ± wind_max_correction
  *
- * Formula: correction = α × windSpeed × ΔT / 100
- * Where:
- * - α = wind sensitivity coefficient (learned or manual, typical 0.003-0.01)
- * - windSpeed = wind speed in km/h
- * - ΔT = indoor - outdoor temperature difference
+ * - β comes from the setting wind_sensitivity (three levels, per km/h).
+ * - The reference wind is the average of the hourly means of the last 7 days; 15 km/h until
+ *   24 hours of wind data are known.
+ * - Only in the positional mode with a heating curve as basis. In the classic mode the
+ *   accumulator turns every fixed term into a rate, so there the correction is 0.
  *
- * @version 1.0.0
+ * Wind speed source: flow card (within 1 hour), else Open-Meteo.
  */
 
 // Minimal interface to avoid circular dependency with WeatherForecastService
@@ -29,47 +28,109 @@ interface IWeatherForecastService {
   getCurrentWindSpeed(): number | null;
 }
 
+export type WindSensitivity = 'low' | 'medium' | 'high';
+
+/** β per km/h for each wind_sensitivity level (ADR-070 W4). */
+export const WIND_SENSITIVITY_BETA: Record<WindSensitivity, number> = {
+  low: 0.002,
+  medium: 0.004,
+  high: 0.01,
+};
+
+/** Reference wind (km/h) until enough wind data is known (ADR-070 W1). */
+export const WIND_REFERENCE_DEFAULT_KMH = 15;
+
+/** Hourly means kept for the reference wind: 7 days. */
+const REFERENCE_WINDOW_HOURS = 168;
+
+/** Hourly means needed before the measured reference replaces the default. */
+const REFERENCE_MIN_HOURS = 24;
+
+const HOUR_MS = 3_600_000;
+
+/** Store keys of the former α learning (removed in ADR-070 W5). */
+const LEGACY_STORE_KEYS = ['wind_learned_alpha', 'wind_learning_count'];
+
+const STORE_KEY_REFERENCE_HOURS = 'wind_reference_hours';
+
 export interface WindCorrectionServiceConfig {
   device: Homey.Device;
   logger?: (message: string, ...args: unknown[]) => void;
 }
 
-export interface WindCorrectionResult {
-  correction: number;
-  windSpeed: number;
-  deltaT: number;
-  alpha: number;
-  alphaSource: 'learned' | 'manual' | 'default';
+export interface WindCorrectionInputs {
+  windSpeed: number; // km/h
+  referenceWind: number; // km/h
+  beta: number; // per km/h
+  roomTarget: number; // °C
+  outdoorTemp: number; // °C
+  curveSlope: number; // °C supply per °C outdoor
+  maxCorrection: number; // °C, applied in both directions
+}
+
+export interface WindCorrectionOutcome {
+  correction: number; // °C on the supply temperature
+  outdoorShift: number; // K, how much colder it seems outside
   capped: boolean;
 }
 
-export interface WindDataHealth {
-  hasValidData: boolean;
+/**
+ * Wind correction on the heating curve (ADR-070 W2). Negative when the wind is below the
+ * reference: the curve already contains the average wind. Zero without a heating demand
+ * (outdoor at or above the room target) or without a curve slope.
+ */
+export function windCorrectionFor(inputs: WindCorrectionInputs): WindCorrectionOutcome {
+  const none: WindCorrectionOutcome = { correction: 0, outdoorShift: 0, capped: false };
+  const values = Object.values(inputs);
+  if (!values.every((value) => Number.isFinite(value))) return none;
+
+  const deltaT = inputs.roomTarget - inputs.outdoorTemp;
+  if (deltaT <= 0 || inputs.curveSlope <= 0) return none;
+
+  const outdoorShift = inputs.beta * (inputs.windSpeed - inputs.referenceWind) * deltaT;
+  const raw = inputs.curveSlope * outdoorShift;
+  const max = Math.abs(inputs.maxCorrection);
+  const correction = Math.max(-max, Math.min(max, raw));
+  return { correction, outdoorShift, capped: correction !== raw };
+}
+
+/** The wind_sensitivity setting, 'medium' when missing or unknown. */
+export function windSensitivityFrom(value: unknown): WindSensitivity {
+  return value === 'low' || value === 'high' ? value : 'medium';
+}
+
+export type WindSkipReason = 'disabled' | 'no_wind_data' | 'classic_mode' | 'flat_basis';
+
+export interface WindCorrectionResult extends WindCorrectionOutcome {
   windSpeed: number | null;
-  lastUpdated: number | null;
-  timeSinceUpdate: number | null;
-  learnedAlpha: number;
-  error?: string;
+  referenceWind: number;
+  referenceSource: 'measured' | 'default';
+  sensitivity: WindSensitivity;
+  beta: number;
+  skipped: WindSkipReason | null;
+}
+
+export interface WindCorrectionRequest {
+  roomTarget: number;
+  outdoorTemp: number;
+  basis: CurveBasis | null; // null in the classic mode
+  appCurve: { atMinus15: number; atPlus15: number };
 }
 
 export class WindCorrectionService {
   private device: Homey.Device;
   private logger: (message: string, ...args: unknown[]) => void;
   private lastReceivedTimestamp: number = 0;
-  private learnedAlpha: number = 0.006; // Default starting value
-  private learningCount: number = 0;
   private weatherForecast: IWeatherForecastService | null = null;
+
+  // Reference wind: hourly means of the last 7 days, plus the hour being collected
+  private referenceHours: number[] = [];
+  private currentHourStart: number = 0;
+  private currentHourSum: number = 0;
+  private currentHourCount: number = 0;
 
   // Flow card TTL: after 1 hour without a new flow card update, fall back to Open-Meteo
   private static readonly FLOW_CARD_TTL_MS = 1 * 60 * 60 * 1000;
-
-  // Constants for alpha learning
-  private static readonly DEFAULT_ALPHA = 0.006;
-  private static readonly MIN_ALPHA = 0.001;
-  private static readonly MAX_ALPHA = 0.02;
-  private static readonly LEARNING_RATE = 0.01; // EMA smoothing factor
-  private static readonly MIN_WIND_FOR_LEARNING = 5; // km/h
-  private static readonly MIN_DELTA_T_FOR_LEARNING = 5; // °C
 
   /**
    * @param config.device - Owning Homey device
@@ -79,9 +140,9 @@ export class WindCorrectionService {
     this.device = config.device;
     this.logger = config.logger || (() => {});
 
-    // Restore learned alpha from device store
-    this.restoreLearnedAlpha().catch((error) => {
-      this.logger('WindCorrectionService: Error restoring learned alpha', {
+    this.restoreState();
+    this.removeLegacyStoreKeys().catch((error) => {
+      this.logger('WindCorrectionService: Error removing old store values', {
         error: (error as Error).message,
       });
     });
@@ -90,46 +151,51 @@ export class WindCorrectionService {
   }
 
   /**
-   * Restore learned alpha coefficient from device store
+   * Restore the reference wind and the flow card timestamp from the device store
    */
-  private async restoreLearnedAlpha(): Promise<void> {
+  private restoreState(): void {
     try {
-      const storedAlpha = this.device.getStoreValue('wind_learned_alpha') as number | null;
-      const storedCount = this.device.getStoreValue('wind_learning_count') as number | null;
-
-      if (storedAlpha !== null && storedAlpha > 0) {
-        this.learnedAlpha = storedAlpha;
-        this.learningCount = storedCount || 0;
-        this.logger('WindCorrectionService: Restored learned alpha', {
-          alpha: this.learnedAlpha.toFixed(4),
-          learningCount: this.learningCount,
-        });
+      const storedHours = this.device.getStoreValue(STORE_KEY_REFERENCE_HOURS) as unknown;
+      if (Array.isArray(storedHours)) {
+        this.referenceHours = storedHours
+          .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 200)
+          .slice(-REFERENCE_WINDOW_HOURS);
       }
 
       // Restore flow card timestamp so TTL check survives app restarts
       const storedTs = this.device.getStoreValue('external_wind_speed_timestamp') as number | null;
       if (storedTs && typeof storedTs === 'number') {
         this.lastReceivedTimestamp = storedTs;
-        this.logger('WindCorrectionService: Restored wind timestamp', {
-          age: `${Math.round((Date.now() - storedTs) / 60000)} min`,
-        });
       }
+
+      this.logger('WindCorrectionService: Restored state', {
+        referenceHours: this.referenceHours.length,
+        flowCardAge: this.lastReceivedTimestamp > 0
+          ? `${Math.round((Date.now() - this.lastReceivedTimestamp) / 60000)} min`
+          : null,
+      });
     } catch (error) {
-      this.logger('WindCorrectionService: Error restoring learned alpha', {
+      this.logger('WindCorrectionService: Error restoring state', {
         error: (error as Error).message,
       });
     }
   }
 
-  /**
-   * Persist learned alpha coefficient to device store
-   */
-  private async persistLearnedAlpha(): Promise<void> {
+  /** ADR-070 W5: the α learning is gone; remove its store values once. */
+  private async removeLegacyStoreKeys(): Promise<void> {
+    for (const key of LEGACY_STORE_KEYS) {
+      if (this.device.getStoreValue(key) !== null && this.device.getStoreValue(key) !== undefined) {
+        await this.device.unsetStoreValue(key);
+        this.logger(`WindCorrectionService: Removed old store value ${key}`);
+      }
+    }
+  }
+
+  private async persistReferenceHours(): Promise<void> {
     try {
-      await this.device.setStoreValue('wind_learned_alpha', this.learnedAlpha);
-      await this.device.setStoreValue('wind_learning_count', this.learningCount);
+      await this.device.setStoreValue(STORE_KEY_REFERENCE_HOURS, this.referenceHours);
     } catch (error) {
-      this.logger('WindCorrectionService: Error persisting learned alpha', {
+      this.logger('WindCorrectionService: Error persisting reference wind', {
         error: (error as Error).message,
       });
     }
@@ -168,9 +234,6 @@ export class WindCorrectionService {
       if (this.weatherForecast) {
         const forecastWind = this.weatherForecast.getCurrentWindSpeed();
         if (forecastWind !== null && forecastWind >= 0 && forecastWind <= 200) {
-          this.logger('WindCorrectionService: Using Open Meteo wind speed fallback', {
-            windSpeed: forecastWind.toFixed(1),
-          });
           return forecastWind;
         }
       }
@@ -226,309 +289,83 @@ export class WindCorrectionService {
   }
 
   /**
-   * Get the effective alpha coefficient
-   *
-   * Priority:
-   * 1. Manual override from settings (if > 0)
-   * 2. Learned value (if learning has occurred)
-   * 3. Default value
-   *
-   * @returns Alpha coefficient and its source
+   * Add a wind sample to the hour being collected. When the hour changes, its mean joins the
+   * reference window (7 days) and the window is stored.
    */
-  getEffectiveAlpha(): { alpha: number; source: 'learned' | 'manual' | 'default' } {
-    const manualAlpha = this.device.getSetting('wind_alpha_manual') as number || 0;
-
-    if (manualAlpha > 0) {
-      return { alpha: manualAlpha, source: 'manual' };
+  private recordWindSample(windSpeed: number, now: number = Date.now()): void {
+    const hourStart = Math.floor(now / HOUR_MS) * HOUR_MS;
+    if (this.currentHourCount > 0 && hourStart !== this.currentHourStart) {
+      const mean = this.currentHourSum / this.currentHourCount;
+      this.referenceHours.push(Math.round(mean * 10) / 10);
+      if (this.referenceHours.length > REFERENCE_WINDOW_HOURS) {
+        this.referenceHours.splice(0, this.referenceHours.length - REFERENCE_WINDOW_HOURS);
+      }
+      this.currentHourSum = 0;
+      this.currentHourCount = 0;
+      this.persistReferenceHours().catch(() => {});
     }
+    if (this.currentHourCount === 0) this.currentHourStart = hourStart;
+    this.currentHourSum += windSpeed;
+    this.currentHourCount += 1;
+  }
 
-    if (this.learningCount > 10 && this.learnedAlpha > 0) {
-      return { alpha: this.learnedAlpha, source: 'learned' };
+  /** Reference wind: mean of the stored hourly means, the default until 24 hours are known. */
+  getReferenceWind(): { value: number; hours: number; source: 'measured' | 'default' } {
+    const hours = this.referenceHours.length;
+    if (hours < REFERENCE_MIN_HOURS) {
+      return { value: WIND_REFERENCE_DEFAULT_KMH, hours, source: 'default' };
     }
-
-    return { alpha: WindCorrectionService.DEFAULT_ALPHA, source: 'default' };
+    const sum = this.referenceHours.reduce((total, value) => total + value, 0);
+    return { value: sum / hours, hours, source: 'measured' };
   }
 
   /**
-   * Calculate target temperature correction based on wind speed
-   *
-   * Formula: correction = α × windSpeed × ΔT / 100
-   *
-   * @param indoorTemp - Current indoor temperature (°C)
-   * @param outdoorTemp - Current outdoor temperature (°C)
-   * @returns Correction result with details
+   * Wind correction for this control cycle (ADR-070). Collects the wind for the reference also
+   * when no correction applies (classic mode), so the reference is ready when the mode changes.
    */
-  calculateCorrection(indoorTemp: number, outdoorTemp: number): WindCorrectionResult {
+  calculateCorrection(request: WindCorrectionRequest): WindCorrectionResult {
     const windSpeed = this.getWindSpeed();
-    const deltaT = indoorTemp - outdoorTemp;
-    const { alpha, source } = this.getEffectiveAlpha();
+    const reference = this.getReferenceWind();
+    const sensitivity = windSensitivityFrom(this.device.getSetting('wind_sensitivity'));
+    const beta = WIND_SENSITIVITY_BETA[sensitivity];
     const maxCorrection = (this.device.getSetting('wind_max_correction') as number) || 3.0;
 
-    // Default result for when correction is not applicable
-    const noCorrection: WindCorrectionResult = {
-      correction: 0,
-      windSpeed: windSpeed || 0,
-      deltaT,
-      alpha,
-      alphaSource: source,
-      capped: false,
-    };
-
-    // Skip if wind correction is disabled
-    if (!this.device.getSetting('wind_correction_enabled')) {
-      return noCorrection;
-    }
-
-    // Skip if no wind data
-    if (windSpeed === null || windSpeed < 5) {
-      return noCorrection;
-    }
-
-    // Skip if temperature difference is too small
-    if (deltaT <= 5) {
-      return noCorrection;
-    }
-
-    // Calculate raw correction
-    // Formula: α × windSpeed × ΔT / 100
-    const rawCorrection = (alpha * windSpeed * deltaT) / 100;
-
-    // Apply cap
-    const cappedCorrection = Math.min(rawCorrection, maxCorrection);
-    const wasCapped = rawCorrection > maxCorrection;
-
-    this.logger('WindCorrectionService: Calculated correction', {
+    const result = (skipped: WindSkipReason | null, outcome: WindCorrectionOutcome): WindCorrectionResult => ({
+      ...outcome,
       windSpeed,
-      deltaT: deltaT.toFixed(1),
-      alpha: alpha.toFixed(4),
-      alphaSource: source,
-      rawCorrection: rawCorrection.toFixed(2),
-      cappedCorrection: cappedCorrection.toFixed(2),
-      wasCapped,
+      referenceWind: reference.value,
+      referenceSource: reference.source,
+      sensitivity,
+      beta,
+      skipped,
     });
+    const none: WindCorrectionOutcome = { correction: 0, outdoorShift: 0, capped: false };
 
-    return {
-      correction: cappedCorrection,
+    if (!this.device.getSetting('wind_correction_enabled')) return result('disabled', none);
+    if (windSpeed === null) return result('no_wind_data', none);
+
+    this.recordWindSample(windSpeed);
+
+    if (request.basis === null) return result('classic_mode', none);
+    if (request.basis.source === 'flat') return result('flat_basis', none);
+
+    const outcome = windCorrectionFor({
       windSpeed,
-      deltaT,
-      alpha,
-      alphaSource: source,
-      capped: wasCapped,
-    };
-  }
-
-  /**
-   * Learn alpha coefficient from residual heat loss errors
-   *
-   * This method should be called by BuildingModelService after each
-   * measurement cycle to refine the wind sensitivity coefficient.
-   *
-   * @param predictedLoss - Predicted heat loss from building model (kW)
-   * @param actualLoss - Actual heat loss from measurements (kW)
-   * @param baseUA - Building UA value from model (kW/K)
-   */
-  async learnAlphaFromResidual(
-    predictedLoss: number,
-    actualLoss: number,
-    baseUA: number,
-  ): Promise<void> {
-    try {
-      const windSpeed = this.getWindSpeed();
-      const indoorTemp = this.device.getCapabilityValue('measure_temperature.indoor') as number | null;
-      const outdoorTemp = this.device.getCapabilityValue('measure_temperature.around_temp') as number | null;
-
-      // Skip if conditions aren't suitable for learning
-      if (windSpeed === null || windSpeed < WindCorrectionService.MIN_WIND_FOR_LEARNING) {
-        return;
-      }
-
-      if (indoorTemp === null || outdoorTemp === null) {
-        return;
-      }
-
-      const deltaT = indoorTemp - outdoorTemp;
-      if (deltaT < WindCorrectionService.MIN_DELTA_T_FOR_LEARNING) {
-        return;
-      }
-
-      // Residual = actual - predicted (positive = more loss than expected)
-      const residual = actualLoss - predictedLoss;
-
-      // Only learn from positive residuals (wind causing extra loss)
-      if (residual <= 0) {
-        return;
-      }
-
-      // Calculate implied alpha from residual
-      // residual = alpha × wind × deltaT × baseUA / 100
-      // alpha = residual × 100 / (wind × deltaT × baseUA)
-      const impliedAlpha = (residual * 100) / (windSpeed * deltaT * baseUA);
-
-      // Validate implied alpha is reasonable
-      if (impliedAlpha < WindCorrectionService.MIN_ALPHA
-          || impliedAlpha > WindCorrectionService.MAX_ALPHA) {
-        this.logger('WindCorrectionService: Implied alpha out of reasonable range, skipping', {
-          impliedAlpha: impliedAlpha.toFixed(4),
-          validRange: `${WindCorrectionService.MIN_ALPHA}-${WindCorrectionService.MAX_ALPHA}`,
-        });
-        return;
-      }
-
-      // Apply exponential moving average
-      const oldAlpha = this.learnedAlpha;
-      this.learnedAlpha = (1 - WindCorrectionService.LEARNING_RATE) * this.learnedAlpha
-                          + WindCorrectionService.LEARNING_RATE * impliedAlpha;
-      this.learningCount++;
-
-      // Persist periodically (every 10 learning cycles)
-      if (this.learningCount % 10 === 0) {
-        await this.persistLearnedAlpha();
-      }
-
-      this.logger('WindCorrectionService: Learned alpha updated', {
-        oldAlpha: oldAlpha.toFixed(4),
-        newAlpha: this.learnedAlpha.toFixed(4),
-        impliedAlpha: impliedAlpha.toFixed(4),
-        learningCount: this.learningCount,
-        residual: residual.toFixed(2),
-        windSpeed,
-        deltaT: deltaT.toFixed(1),
-      });
-
-    } catch (error) {
-      this.logger('WindCorrectionService: Error learning alpha', {
-        error: (error as Error).message,
-      });
-    }
-  }
-
-  /**
-   * Check if wind data is available and recent
-   *
-   * @param maxAgeMinutes - Maximum age of data in minutes (default: 15)
-   * @returns Health status with diagnostics
-   */
-  getWindDataHealth(maxAgeMinutes: number = 15): WindDataHealth {
-    try {
-      const windSpeed = this.getWindSpeed();
-
-      if (windSpeed === null) {
-        return {
-          hasValidData: false,
-          windSpeed: null,
-          lastUpdated: null,
-          timeSinceUpdate: null,
-          learnedAlpha: this.learnedAlpha,
-          error: 'No external wind data received yet',
-        };
-      }
-
-      const now = Date.now();
-      const timeSinceUpdate = this.lastReceivedTimestamp > 0
-        ? now - this.lastReceivedTimestamp
-        : null;
-
-      const maxAgeMs = maxAgeMinutes * 60 * 1000;
-      const isStale = timeSinceUpdate !== null && timeSinceUpdate > maxAgeMs;
-
-      if (isStale) {
-        return {
-          hasValidData: false,
-          windSpeed,
-          lastUpdated: this.lastReceivedTimestamp,
-          timeSinceUpdate,
-          learnedAlpha: this.learnedAlpha,
-          error: `Data is stale (${Math.round(timeSinceUpdate! / 60000)} minutes old, max ${maxAgeMinutes} minutes)`,
-        };
-      }
-
-      return {
-        hasValidData: true,
-        windSpeed,
-        lastUpdated: this.lastReceivedTimestamp,
-        timeSinceUpdate,
-        learnedAlpha: this.learnedAlpha,
-      };
-
-    } catch (error) {
-      return {
-        hasValidData: false,
-        windSpeed: null,
-        lastUpdated: null,
-        timeSinceUpdate: null,
-        learnedAlpha: this.learnedAlpha,
-        error: (error as Error).message,
-      };
-    }
-  }
-
-  /**
-   * Check if wind correction is enabled and has data
-   *
-   * @returns true if wind correction is enabled and wind data is available
-   */
-  isConfigured(): boolean {
-    return this.device.getSetting('wind_correction_enabled') === true
-           && this.device.hasCapability('adlar_external_wind_speed')
-           && this.getWindSpeed() !== null;
-  }
-
-  /**
-   * Get lookup table for wind correction values (reference)
-   *
-   * @returns Table showing corrections for different wind/ΔT combinations
-   */
-  getLookupTable(): { wind: number; deltaT: number; correction: number }[] {
-    const { alpha } = this.getEffectiveAlpha();
-    const maxCorrection = (this.device.getSetting('wind_max_correction') as number) || 3.0;
-    const table: { wind: number; deltaT: number; correction: number }[] = [];
-
-    const winds = [10, 20, 30, 40, 50];
-    const deltaTs = [10, 15, 20, 25];
-
-    for (const wind of winds) {
-      for (const deltaT of deltaTs) {
-        const raw = (alpha * wind * deltaT) / 100;
-        table.push({
-          wind,
-          deltaT,
-          correction: Math.min(raw, maxCorrection),
-        });
-      }
-    }
-
-    return table;
-  }
-
-  /**
-   * Get diagnostic information
-   *
-   * @returns Diagnostic object for debugging
-   */
-  getDiagnostics(): Record<string, unknown> {
-    const { alpha, source } = this.getEffectiveAlpha();
-    return {
-      enabled: this.device.getSetting('wind_correction_enabled') === true,
-      windSpeed: this.getWindSpeed(),
-      lastReceivedTimestamp: this.lastReceivedTimestamp > 0
-        ? new Date(this.lastReceivedTimestamp).toISOString()
-        : null,
-      effectiveAlpha: alpha,
-      alphaSource: source,
-      learnedAlpha: this.learnedAlpha,
-      learningCount: this.learningCount,
-      maxCorrection: this.device.getSetting('wind_max_correction') || 3.0,
-    };
+      referenceWind: reference.value,
+      beta,
+      roomTarget: request.roomTarget,
+      outdoorTemp: request.outdoorTemp,
+      curveSlope: appCurveSlope(request.appCurve),
+      maxCorrection,
+    });
+    return result(null, outcome);
   }
 
   /**
    * Destroy service and clean up resources
    */
   async destroy(): Promise<void> {
-    // Persist learned alpha before destruction
-    if (this.learningCount > 0) {
-      await this.persistLearnedAlpha();
-    }
+    await this.persistReferenceHours();
     this.lastReceivedTimestamp = 0;
     this.logger('WindCorrectionService: Destroyed');
   }

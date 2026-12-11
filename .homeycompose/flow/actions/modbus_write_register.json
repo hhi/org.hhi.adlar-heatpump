@@ -13,10 +13,10 @@
     "fr": "Écrire [[value]] dans le registre Modbus [[address]]"
   },
   "hint": {
-    "en": "Writes a raw value to one Modbus holding register (FC06). Address in hex (0x0301) or decimal (769). Temperature registers expect values ×10 — enter 450 for 45 °C. Use with care: incorrect values may affect heat pump behaviour.",
-    "nl": "Schrijft een registerwaarde naar één Modbus holding register (FC06). Adres in hex (0x0301) of decimaal (769). Temperatuurregisters verwachten ×10 — geef 450 op voor 45 °C. Gebruik met zorg: ongeldige waarden kunnen het gedrag van de warmtepomp beïnvloeden.",
-    "de": "Schreibt einen Rohwert in ein Modbus Holding-Register (FC06). Adresse in Hex (0x0301) oder Dezimal (769). Temperaturregister erwarten ×10 — 450 für 45 °C eingeben. Vorsicht: falsche Werte können das Verhalten der Wärmepumpe beeinflussen.",
-    "fr": "Écrit une valeur brute dans un registre Modbus holding (FC06). Adresse en hex (0x0301) ou décimal (769). Les registres de température attendent ×10 — saisir 450 pour 45 °C. Utiliser avec prudence."
+    "en": "Writes a raw value to one Modbus holding register (FC06). Address in hex (0x0301) or decimal (769). Temperature registers use your heat pump's scale: whole degrees (45 = 45 °C) or tenths (450 = 45 °C). Read 0x0301 first: 10–90 means whole degrees, 100–900 tenths. Temperature writes are blocked while P119 says R32 but 0x0301 is in tenths. Use with care: incorrect values may affect heat pump behaviour.",
+    "nl": "Schrijft een registerwaarde naar één Modbus holding register (FC06). Adres in hex (0x0301) of decimaal (769). Temperatuurregisters volgen de schaal van je warmtepomp: hele graden (45 = 45 °C) of tienden (450 = 45 °C). Lees eerst 0x0301: 10–90 betekent hele graden, 100–900 tienden. Temperaturen schrijven is geblokkeerd zolang P119 R32 meldt maar 0x0301 in tienden staat. Gebruik met zorg: ongeldige waarden kunnen het gedrag van de warmtepomp beïnvloeden.",
+    "de": "Schreibt einen Rohwert in ein Modbus Holding-Register (FC06). Adresse in Hex (0x0301) oder Dezimal (769). Temperaturregister folgen der Skala Ihrer Wärmepumpe: ganze Grad (45 = 45 °C) oder Zehntel (450 = 45 °C). Lesen Sie zuerst 0x0301: 10–90 bedeutet ganze Grad, 100–900 Zehntel. Temperaturen schreiben ist gesperrt, solange P119 R32 meldet, 0x0301 aber in Zehnteln steht. Vorsicht: falsche Werte können das Verhalten der Wärmepumpe beeinflussen.",
+    "fr": "Écrit une valeur brute dans un registre Modbus holding (FC06). Adresse en hex (0x0301) ou décimal (769). Les registres de température suivent l'échelle de votre pompe à chaleur : degrés entiers (45 = 45 °C) ou dixièmes (450 = 45 °C). Lisez d'abord 0x0301 : 10–90 signifie degrés entiers, 100–900 dixièmes. L'écriture des températures est bloquée tant que P119 indique R32 alors que 0x0301 est en dixièmes. Utiliser avec prudence."
   },
   "highlight": true,
   "args": [
@@ -51,10 +51,10 @@
         "fr": "Valeur du registre"
       },
       "placeholder": {
-        "en": "e.g. 450 for 45 °C",
-        "nl": "bijv. 450 voor 45 °C",
-        "de": "z.B. 450 für 45 °C",
-        "fr": "ex. 450 pour 45 °C"
+        "en": "e.g. 45 or 450 for 45 °C",
+        "nl": "bijv. 45 of 450 voor 45 °C",
+        "de": "z.B. 45 oder 450 für 45 °C",
+        "fr": "ex. 45 ou 450 pour 45 °C"
       }
     }
   ]

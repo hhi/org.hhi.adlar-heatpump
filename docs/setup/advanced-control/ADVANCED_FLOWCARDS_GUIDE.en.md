@@ -247,14 +247,26 @@ THEN
 |-----------|------|-------|-------------|
 | `wind_speed` | number | 0-200 km/h | Wind speed in kilometers per hour |
 
-**Wind correction formula:**
+**Wind correction (v3.16.0):** only in the positional control mode with a
+heating curve. Wind makes it seem colder outside; the heating curve then gives a
+higher supply temperature:
 ```
-correction = α × windSpeed × ΔT / 100
+T_eff      = T_outdoor − β × (wind − average wind) × (T_target − T_outdoor)
+correction = curve slope × (T_outdoor − T_eff)
+           limited to ± maximum correction
 ```
-* `α` = wind sensitivity coefficient (learned or manual)
-* `ΔT` = (T_indoor - T_outdoor)
 
-**Wind α reference table (v2.7.0):** | α value | Meaning | Typical Building | |---------|---------|------------------| | 0.03-0.05 | Low wind sensitivity | Sheltered location | | 0.05-0.08 | Average | Standard home | | 0.08-0.12 | Wind sensitive | Detached, exposed |
+* `average wind` = average of the last 7 days (15 km/h while less than 24 hours
+  are known). With less wind than average the correction is negative.
+* `β` = setting **Wind sensitivity of the house**:
+
+| Level | β per km/h | Extra heat loss at 30 km/h above average | Typical house |
+|-------|-----------|-------------------------------------------|---------------|
+| Sheltered | 0.002 | ≈ 6 % | Terraced, airtight, new build |
+| Average | 0.004 | ≈ 12 % | Ordinary house |
+| Exposed | 0.01 | ≈ 30 % | Detached, open surroundings, draughty |
+
+In the classic mode the wind correction does nothing.
 
 **Example flow:**
 ```

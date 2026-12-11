@@ -87,8 +87,8 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 
 | Store-key | Eigenaar | Semantiek | Auth. source | Capability-herstel | Status |
 |---|---|---|---|---|---|
-| `wind_learned_alpha` | `WindCorrectionService` | `engine-state` | `store` | Nee — intern correctiemodel | ✅ Correct |
-| `wind_learning_count` | `WindCorrectionService` | `engine-state` | `store` | Nee | ✅ Correct |
+| `wind_reference_hours` | `WindCorrectionService` | `engine-state` | `store` | Nee — uurgemiddelden van de wind (max. 168) voor de referentiewind (ADR-070) | ✅ Correct (3.16.0) |
+| `wind_learned_alpha`, `wind_learning_count` | — | — | — | Vervallen in 3.16.0 (ADR-070 W5); bij het starten verwijderd | ✅ Opgeruimd |
 | `external_wind_speed` | `FlowCardManagerService` | `user-visible` | `flow-card` | `adlar_external_wind_speed` — hersteld bij `ServiceCoordinator.initialize()` | ✅ Correct (1.3.1) |
 | `external_wind_speed_timestamp` | `FlowCardManagerService` | `ttl-metadata` | `store` | Nee | ✅ Correct |
 
@@ -106,6 +106,20 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 | `external_solar_power_timestamp` | `FlowCardManagerService` | `ttl-metadata` | `store` | Nee | ✅ Correct |
 | `external_solar_radiation` | `FlowCardManagerService` | `user-visible` | `flow-card` | `adlar_external_solar_radiation` — hersteld bij `ServiceCoordinator.initialize()` | ✅ Correct (1.3.1) |
 | `external_solar_radiation_timestamp` | `FlowCardManagerService` | `ttl-metadata` | `store` | Nee | ✅ Correct |
+
+---
+
+## Modbus-registers
+
+| Store-key | Eigenaar | Semantiek | Auth. source | Herstel | Status |
+| --- | --- | --- | --- | --- | --- |
+| `modbus_watched_registers` | `ModbusTcpService` | `engine-state` | `modbus` | Nee | ✅ Nieuw |
+
+Opgeslagen via een callback van `ServiceCoordinator`. Dit is geen herstel
+van een live meting (regel 4): de waarden gaan nooit terug naar een
+capability. Ze zijn alleen de vergelijkingsbasis om na een herstart te zien
+of een bewaakt instelregister buiten de app om is gewijzigd. Zie
+`lib/modbus/protocol/watched-registers.ts`.
 
 ---
 

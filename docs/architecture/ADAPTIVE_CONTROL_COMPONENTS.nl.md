@@ -128,7 +128,7 @@ De coast-strategie krijgt een **dominant gewicht** (standaard 80%) in de gewogen
 Bij coast-modus actief:
   Coast:    80%  (dominant — voorkomt stoken)
   Comfort:  10%  (PI — ook negatief, versterkt coast)
-  Thermisch: 4%  (wind correctie, verwaarloosbaar)
+  Thermisch: 4%  (gebouwmodel, verwaarloosbaar)
   Overig:    6%  (COP + prijs)
 ```
 
@@ -155,7 +155,6 @@ Bij coast-modus actief:
 | Warmteverlies | UA | kW/°C | 0.1-0.4 |
 | Zonnewinst factor | g | - | 0.3-0.6 |
 | Interne warmte | P_int | kW | 0.2-0.5 |
-| Windcorrectie | W_corr | - | 0.03-0.12 (apart geleerd door de windcorrectie) |
 | Tijdsconstante | τ | uur | 20-600 (profiel: 50) |
 
 ### Machine Learning: RLS
@@ -306,7 +305,7 @@ Totaal:      +0.80°C
 Comfort Controller:  "Verlaag -1°C" (PI detecteert overshoot)
 COP Optimizer:       "Verlaag -0.5°C" (lagere aanvoer = hogere COP)
 Price Optimizer:     "Handhaven 0°C" (normale prijs)
-Thermal Model:       "Verhoog +0.3°C" (wind correctie)
+Thermal Model:       "Verhoog +0.3°C" (gebouwmodel)
 Coast Strategie:     "Verlaag -4°C" (coast target = uitlaat - offset)
 
 Berekening (met coast strength = 0.80):

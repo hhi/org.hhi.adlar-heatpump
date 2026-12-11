@@ -156,7 +156,8 @@ Résultat: -3,31°C → compresseur s'arrête ✅
 
 **Optionnel pour optimisation avancée (v2.7.0+):**
 
-- ☁️ Capteur de vitesse du vent (pour correction de vent du modèle de bâtiment)
+- ☁️ Capteur de vitesse du vent (pour la correction du vent en mode de
+     régulation positionnel)
 - ☀️ Capteur de rayonnement solaire (pour optimisation du gain solaire)
 - 💰 Contrat d'énergie dynamique (pour optimisation des prix)
 

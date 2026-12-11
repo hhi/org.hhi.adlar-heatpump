@@ -41,7 +41,8 @@ Die App lernt automatisch:
 - **Wärmeverlust (UA)**: Dämmungsqualität
 - **Zeitkonstante (τ)**: Stunden bis zur stabilen Temperatur
 - **Solargewinn (g)**: Heizungsbeitrag durch Sonne (wenn Sensor verfügbar)
-- **Windkorrektur**: Zusätzlicher Wärmeverlust bei starkem Wind (v2.7.0+)
+- **Windkorrektur**: Zusätzlicher Wärmeverlust bei mehr Wind als üblich, nur im
+  positionellen Regelmodus (v3.16.0)
 
 **Lernperiode**: 48-72 Stunden für ein zuverlässiges Modell  
 **Updates**: Kontinuierliches Lernen bei veränderten Bedingungen

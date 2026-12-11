@@ -16,6 +16,13 @@
  *   O16=1 node test/simulation/coast-closed-loop.js   (ADR-065 O16: the basis follows the user's room target, night setback)
  *   O16=1 O16_WEEK=1 node test/simulation/coast-closed-loop.js   (O16 with a thermostat week program, soft transitions)
  *   G14=1 node test/simulation/coast-closed-loop.js   (ADR-062 B7 as pre-heat duration: which observed power predicts warm-up)
+ *   WIND=1 [EMS=radiator] [BETAS=0.01] node test/simulation/coast-closed-loop.js   (ADR-070: wind correction variants)
+ *   WINDREF=1 node test/simulation/coast-closed-loop.js   (ADR-070: reference wind 10–25 km/h)
+ *   WINDDAYS=1 node test/simulation/coast-closed-loop.js   (ADR-070: hours too warm per day around the storms)
+ *
+ * Wind (alleen met WIND/WINDREF/WINDDAYS): UA × (1 + β × (wind − 15 km/h)), windreeks rond
+ * 15 km/h met stormen op dag 4 en dag 9; de regeling ziet de wind per uur met ±20 % fout.
+ * De referentiewind is hier vast (15 km/h of ffRef), in de app het gemiddelde van 7 dagen.
  *
  * Fysica (stap 30 s):
  *   - woning: C · dT/dt = He·(Tw − Tin) − UA·(Tin − Tout) + P_int + zon
@@ -161,6 +168,25 @@ function rng(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// WIND: hourly wind (km/h): AR(1) around 15 km/h plus two storms (day 4: 18 h, day 9: 30 h)
+const WIND_REF = 15;
+const windCache = {};
+function windSeries(seed) {
+  if (windCache[seed]) return windCache[seed];
+  const r = rng(seed + 5000); let x = 0; const out = [];
+  for (let hh = 0; hh < DAYS * 24 + 2; hh++) {
+    x = 0.95 * x + 0.31 * (r() + r() + r() - 1.5) * 2;
+    let v = 15 + 6 * x;
+    if (hh >= 4 * 24 + 6 && hh < 4 * 24 + 24) v += 25 * Math.sin(((hh - (4 * 24 + 6)) / 18) * Math.PI);
+    if (hh >= 9 * 24 && hh < 9 * 24 + 30) v += 35 * Math.sin(((hh - 9 * 24) / 30) * Math.PI);
+    out.push(Math.max(0, v));
+  }
+  windCache[seed] = out; return out;
+}
+const windAt = (h, seed) => {
+  const w = windSeries(seed); const i = Math.floor(h); const fr = h - i; return w[i] * (1 - fr) + w[i + 1] * fr;
+};
 const toutAt = (h) => {
   const i = Math.floor(h) % 168; const f = h - Math.floor(h);
   return TOUT[i] * (1 - f) + TOUT[(i + 1) % 168] * f;
@@ -330,6 +356,7 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
   let acc = 0; let lastObserved = null; let lastRecommended;
   let coastActive = false; let cooldownCount = 0; let coastCycles = 0;
   let piHeld = 0; let cycleNo = 0; let lastFlowCycle = -1e9;
+  let ffPrev = 0; const rw = rng(seed + 9000);
   let lastShift = 0; // O23: room-target shift of the previous cycle
   let integ = 0; let lastRecRaw = null; // posI: integral state and last unrounded recommendation
   const inHist = []; const outHist = [];
@@ -391,6 +418,8 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
   for (let i = 0; i < steps; i++) {
     const tS = i * DT; const h = tS / 3600; const day = Math.floor(h / 24); const hod = h % 24;
     const tOut = toutAt(h) + shift;
+    const windNow = opts.windBeta ? windAt(h, seed) : 0;
+    const uaEff = house.UA * (1 + (opts.windBeta ?? 0) * (windNow - WIND_REF));
     const sun = sunny[day] && hod > 9 && hod < 17 ? sunPeak[day] * Math.sin(((hod - 9) / 8) * Math.PI) : 0;
 
     // --- Heat pump (internal thermostat on the outlet) ---
@@ -425,7 +454,7 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
     // --- Water loop and house ---
     const qEm = em.He * (tw - tIn);
     tw += ((q - qEm) / em.Cw) * (DT / 3600);
-    tIn += ((qEm - house.UA * (tIn - tOut) + house.pInt + sun) / house.C) * (DT / 3600);
+    tIn += ((qEm - uaEff * (tIn - tOut) + house.pInt + sun) / house.C) * (DT / 3600);
 
     // --- Comfort statistics (true temperature, against the target of the moment) ---
     const oneSetback = opts.oneSetback && ((day === 10 && hod >= 23) || (day === 11 && hod < 7));
@@ -450,6 +479,9 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
     st.sumSq += e * e; st.n++;
     if (e > 0.5) st.over05 += DT / 3600;
     if (e < -0.5) st.under05 += DT / 3600;
+    if (e > 0.5) {
+      st.overDay ??= Array(DAYS).fill(0); st.overDay[day] += DT / 3600;
+    }
     if (e < -0.5 && hod >= 7 && hod < 11) st.underMorning += DT / 3600;
     if (e < -0.5 && target === TARGET) st.underComfort += DT / 3600;
     if (e > 0.5 && (hod >= 23 || hod < 3)) st.overEvening += DT / 3600;
@@ -681,9 +713,25 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
     } : null;
     const combined = dm.combineActionsWithThermal(heatingAction, copAction, priceAction, o14 ? null : thermalAction, decisionMetrics, coastAction);
 
+    // WIND feed-forward: measured wind with a forecast error (Open-Meteo), hourly
+    let ff = 0;
+    if (opts.ff) {
+      const wM = windAt(Math.floor(h), seed) * (1 + 0.2 * (rw() - 0.5) * 2);
+      if (opts.ff === 'code') {
+        const dT = indoorM - tOut;
+        ff = (wM >= 5 && dT > 5) ? Math.min((0.006 * opts.ffScale * wM * dT) / 100, 3) : 0;
+      } else {
+        const beta = opts.windBeta * opts.ffScale;
+        const tEff = tOut - beta * (wM - (opts.ffRef ?? WIND_REF)) * (TARGET - tOut);
+        const baseEff = opts.flatBasis ? base : shapedCurve(em, tEff, bias, house, opts.shape ?? 1);
+        ff = Math.max(-3, Math.min(3, baseEff - shapedCurve(em, tOut, bias, house, opts.shape ?? 1)));
+      }
+    }
     let recommended;
     if (v.mode === 'incr') {
-      acc = Math.max(-ACC_CLAMP, Math.min(ACC_CLAMP, acc + combined.finalAdjustment));
+      const ffAdd = opts.ff === 'code' ? ff : ff - ffPrev;
+      ffPrev = ff;
+      acc = Math.max(-ACC_CLAMP, Math.min(ACC_CLAMP, acc + combined.finalAdjustment + ffAdd));
       recommended = Math.max(SP_MIN, Math.min(SP_MAX, sp + Math.round(acc)));
     } else if (v.mode === 'pos') {
       recommended = Math.max(SP_MIN, Math.min(SP_MAX, Math.round(base + combined.finalAdjustment)));
@@ -725,7 +773,7 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
         pause: (v.coast && coastActive) ? 'coast' : null,
       });
       const corr = (v.coast && coastActive && coastAdj < 0) ? (1 - COAST.strength) * step.u + COAST.strength * coastAdj : step.u;
-      lastRecRaw = base + corr;
+      lastRecRaw = base + corr + ff;
       recommended = Math.max(SP_MIN, Math.min(SP_MAX, Math.round(lastRecRaw)));
     } else {
       recommended = Math.max(SP_MIN, Math.min(SP_MAX, Math.round(base)));
@@ -1536,7 +1584,91 @@ async function g14() {
   }
 }
 
-if (process.env.O23) {
+async function windExp() {
+  const emitters = (process.env.EMS || 'radiator,vloer').split(',');
+  const betas = (process.env.BETAS || '0.002,0.004,0.01').split(',').map(Number);
+  const weathers = [['mild', 0], ['koud (−8 K)', -8]];
+  const modes = [['positioneel', 'pos. app'], ['klassiek', 'incr. PI (huidig)']];
+  const ffs = [
+    ['geen windcorrectie', null, 1], ['code nu (α 0,006)', 'code', 1], ['code, α ×50 (0,3)', 'code', 50],
+    ['voorstel, β juist', 'prop', 1], ['voorstel, β ×2', 'prop', 2], ['voorstel, β ×0,5', 'prop', 0.5],
+  ];
+  for (const em of emitters) {
+    for (const [wn, ws] of weathers) {
+      for (const [mn, vn] of modes) {
+        const ti = em === 'vloer' ? 6 : 3;
+        console.log(`\n### ${em}, ${wn}, ${mn} (Ti ${ti} u), flow direct`);
+        console.log('β | variant | RMSE | uren < −0,5/dag | min onder doel/dag | uren > +0,5/dag | kWh el/dag');
+        const ref = [];
+        for (const seed of SEEDS) ref.push(await simulate(vn, em, seed, 'direct', { toutShift: ws, Ti: ti, Kp: 3 }));
+        const row = (label, b, runs) => {
+          const a = (fn) => avg(runs.map(fn));
+          console.log([
+            b, label, f(a((s) => Math.sqrt(s.sumSq / s.n)), 3), f(a((s) => s.under05 / DAYS)),
+            f(a((s) => avg(s.minUnder))), f(a((s) => s.over05 / DAYS)), f(a((s) => s.elKwh / DAYS)),
+          ].join(' | '));
+        };
+        row('zonder wind', '0', ref);
+        for (const b of betas) {
+          for (const [fl, ff, sc] of ffs) {
+            const runs = [];
+            for (const seed of SEEDS) {
+              runs.push(await simulate(vn, em, seed, 'direct', {
+                toutShift: ws, Ti: ti, Kp: 3, windBeta: b, ff, ffScale: sc,
+              }));
+            }
+            row(fl, String(b).replace('.', ','), runs);
+          }
+        }
+      }
+    }
+  }
+}
+
+async function windRef() {
+  for (const em of ['radiator', 'vloer']) {
+    for (const b of [0.004, 0.01]) {
+      const ti = em === 'vloer' ? 6 : 3;
+      console.log(`\n### ${em}, koud (−8 K), positioneel, β ${b}`);
+      console.log('referentiewind | RMSE | uren > +0,5/dag | kWh el/dag');
+      for (const ref of [null, 10, 15, 20, 25]) {
+        const runs = [];
+        for (const seed of SEEDS) {
+          runs.push(await simulate('pos. app', em, seed, 'direct', {
+            toutShift: -8, Ti: ti, Kp: 3, windBeta: b, ff: ref === null ? null : 'prop', ffScale: 1, ffRef: ref ?? undefined,
+          }));
+        }
+        const a = (fn) => avg(runs.map(fn));
+        console.log([ref === null ? 'geen correctie' : `${ref} km/h`, f(a((s) => Math.sqrt(s.sumSq / s.n)), 3), f(a((s) => s.over05 / DAYS)), f(a((s) => s.elKwh / DAYS))].join(' | '));
+      }
+    }
+  }
+}
+
+async function windDays() {
+  for (const em of ['radiator', 'vloer']) {
+    const ti = em === 'vloer' ? 6 : 3;
+    console.log(`\n### ${em}, koud, positioneel, β 0,01: uren > +0,5 per dag (gem. 5 seeds); stormen dag 4 (6–24 u) en dag 9–10 (0–30 u)`);
+    for (const [lab, ff] of [['zonder wind', null], ['geen correctie', null], ['voorstel', 'prop']]) {
+      const runs = [];
+      for (const seed of SEEDS) {
+        runs.push(await simulate('pos. app', em, seed, 'direct', {
+          toutShift: -8, Ti: ti, Kp: 3, windBeta: lab === 'zonder wind' ? 0 : 0.01, ff, ffScale: 1,
+        }));
+      }
+      const d = Array.from({ length: DAYS }, (_, k) => avg(runs.map((r) => (r.overDay ? r.overDay[k] : 0))));
+      console.log(lab.padEnd(15), d.map((x) => x.toFixed(1)).join(' '));
+    }
+  }
+}
+
+if (process.env.WINDDAYS) {
+  windDays();
+} else if (process.env.WINDREF) {
+  windRef();
+} else if (process.env.WIND) {
+  windExp();
+} else if (process.env.O23) {
   o23();
 } else if (process.env.G14) {
   g14();

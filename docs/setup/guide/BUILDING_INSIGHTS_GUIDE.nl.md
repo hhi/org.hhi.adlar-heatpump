@@ -36,7 +36,8 @@ De **Gebouwinzichten & Aanbevelingen** functie transformeert je warmtepomp van e
 
 ## Wat zijn Gebouwinzichten?
 
-Gebouwinzichten analyseren de parameters van het Gebouwmodel: 4 geleerde parameters (C, UA, g, P_int), de tijdsconstante τ = C/UA, en de windcorrectie, die apart wordt geleerd:
+Gebouwinzichten analyseren de parameters van het Gebouwmodel: 4 geleerde
+parameters (C, UA, g, P_int) en de tijdsconstante τ = C/UA:
 
 | Parameter | Symbool | Betekenis | Typisch Bereik |
 |-----------|---------|-----------|----------------|
@@ -45,7 +46,6 @@ Gebouwinzichten analyseren de parameters van het Gebouwmodel: 4 geleerde paramet
 | **Tijdsconstante** | τ (tau) | Hoe snel gebouw opwarmt/afkoelt (τ = C/UA) | 20-600 uur (profielwaarden) |
 | **Zonnewinst Factor** | g | Effectiviteit van zonnestraling opwarming | 0.3-0.6 |
 | **Interne Warmtewinst** | P_int | Warmte van mensen, apparaten, koken | 0.2-0.5 kW |
-| **Windcorrectie** | W_corr | Extra warmteverlies bij harde wind (v2.7.0+) | 0-50 W/°C |
 | **Afgiftevertraging** | — | Tijd tussen de geleverde warmte en de warmte in de kamer (buffervat, vloer) (v3.7.0+) | 0-360 min |
 
 Het systeem vergelijkt geleerde waarden met:
