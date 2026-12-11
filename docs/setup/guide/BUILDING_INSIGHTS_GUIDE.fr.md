@@ -36,7 +36,8 @@ La fonctionnalité **Aperçus & Recommandations du Bâtiment** transforme votre 
 
 ## Que sont les Aperçus du Bâtiment ?
 
-Les Aperçus du Bâtiment analysent les paramètres du Modèle du Bâtiment : 4 paramètres appris (C, UA, g, P_int), la constante de temps τ = C/UA et la correction du vent, apprise séparément :
+Les Aperçus du Bâtiment analysent les paramètres du Modèle du Bâtiment : 4
+paramètres appris (C, UA, g, P_int) et la constante de temps τ = C/UA :
 
 | Paramètre | Symbole | Signification | Plage typique |
 |-----------|---------|---------------|---------------|
@@ -45,7 +46,6 @@ Les Aperçus du Bâtiment analysent les paramètres du Modèle du Bâtiment : 4 
 | **Constante de temps** | τ (tau) | Vitesse de chauffage/refroidissement (τ = C/UA) | 20-600 heures (valeurs de profil) |
 | **Facteur de gain solaire** | g | Efficacité du rayonnement solaire | 0,3-0,6 |
 | **Gains thermiques internes** | P_int | Chaleur des personnes, appareils, cuisine | 0,2-0,5 kW |
-| **Correction du vent** | W_corr | Perte de chaleur supplémentaire par vent fort (v2.7.0+) | 0-50 W/°C |
 | **Retard d'émission** | — | Temps entre la chaleur fournie et la chaleur atteignant la pièce (ballon tampon, plancher) (v3.7.0+) | 0-360 min |
 
 Le système compare les valeurs apprises avec :

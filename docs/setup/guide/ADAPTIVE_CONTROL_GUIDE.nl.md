@@ -156,7 +156,7 @@ Resultaat: -3.31°C → compressor stopt ✅
 
 **Optioneel voor uitgebreide optimalisatie (v2.7.0+):**
 
-- ☁️ Windsnelheid sensor (voor gebouwmodel wind correctie)
+- ☁️ Windsnelheid sensor (voor de windcorrectie in de positionele regelmodus)
 - ☀️ Zonnestraling sensor (voor zonne-winst optimalisatie)
 - 💰 Dynamisch energiecontract (voor prijsoptimalisatie)
 

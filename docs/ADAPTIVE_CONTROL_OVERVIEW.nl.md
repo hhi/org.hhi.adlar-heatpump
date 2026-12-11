@@ -41,7 +41,8 @@ De app leert automatisch jouw woning kennen:
 - **Warmteverlies (UA)**: Isolatiekwaliteit
 - **Tijdsconstante (τ)**: Reactiesnelheid op temperatuurverandering
 - **Zonnewinst (g)**: Bijverwarming door zon (indien sensor beschikbaar)
-- **Windcorrectie**: Extra warmteverlies bij harde wind (v2.7.0+)
+- **Windcorrectie**: Extra warmteverlies bij meer wind dan gemiddeld, alleen in
+  de positionele regelmodus (v3.16.0)
 
 **Learning periode**: 48-72 uur voor betrouwbaar model
 **Updates**: Continu bijleren bij veranderende omstandigheden

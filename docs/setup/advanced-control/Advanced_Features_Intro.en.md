@@ -162,7 +162,7 @@ THEN: [Intelligent Heat Pump] Send solar radiation {{Radiation intensity}} W/m²
 
 ---
 
-### 1.6 Connect External Wind Speed (for Building Model Wind Correction)
+### 1.6 Connect External Wind Speed (for Wind Correction)
 
 Connect a wind speed sensor (e.g., KNMI) for accurate calculation of wind-related heat loss.
 
@@ -176,29 +176,25 @@ THEN: [Intelligent Heat Pump] Send wind speed {{Wind speed}} km/h to heat pump
 
 **What this unlocks:**
 
-- ✅ W_corr parameter in building model (wind correction factor)
-- ✅ Dynamic UA correction during strong wind (+20-50% additional heat loss)
-- ✅ Better heating demand prediction during storms
-- ✅ More accurate τ (time constant) calculation
+- ✅ Wind correction in the positional control mode: with more wind than average
+    a slightly higher supply temperature, with less wind a slightly lower one
+- ✅ A local measurement instead of the Open-Meteo forecast (which the app uses
+    without this connection)
 
 > [!NOTE]
-> **Impact of wind on heat loss:**
+> **What does wind correction bring?**
 >
-> Wind increases heat loss through **convective cooling** of facades. During storms (>50 km/h), heat loss can be **20-50% higher** than in calm conditions.
+> In strong wind a house loses more heat, mostly through draughts. How much
+> depends strongly on the house: setting **Wind sensitivity of the house**
+> (sheltered, average or exposed).
 >
-> | Wind speed | Extra heat loss | W_corr typical |
-> |------------|-----------------|---------------:|
-> | 0-10 km/h | Negligible | 0.00-0.03 |
-> | 10-30 km/h | +5-15% | 0.03-0.07 |
-> | 30-50 km/h | +15-30% | 0.07-0.10 |
-> | >50 km/h | +30-50% | 0.10-0.12 |
+> The positional control already absorbs most of the wind without correction.
+> The correction mainly helps in a wind-sensitive house: after a storm the
+> temperature overshoots less. In a sheltered or airtight house the difference
+> is small. In the classic control mode the wind correction does nothing.
 >
-> **Functions without wind correction:**
->
-> - Building model still works, but UA value is an average without wind correction
-> - During storms, prediction can deviate by 10-20%
->
-> **Conclusion:** External connection is *optional* but provides significantly better predictions with variable wind.
+> The building model does not learn a wind factor; the learned UA is an average
+> over the weather as it was.
 
 ---
 

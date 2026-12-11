@@ -156,7 +156,7 @@ Result: -3.31°C → compressor stops ✅
 
 **Optional for extended optimization (v2.7.0+):**
 
-- ☁️ Wind speed sensor (for building model wind correction)
+- ☁️ Wind speed sensor (for the wind correction in the positional control mode)
 - ☀️ Solar radiation sensor (for solar gain optimization)
 - 💰 Dynamic energy contract (for price optimization)
 

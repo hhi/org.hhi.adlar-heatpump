@@ -1707,12 +1707,58 @@
           "fr": "Activer la correction du vent"
         },
         "hint": {
-          "en": "Adjusts target temperature based on wind speed to compensate for increased heat loss.",
-          "nl": "Past streeftemperatuur aan op basis van windsnelheid om verhoogd warmteverlies te compenseren.",
-          "de": "Passt die Zieltemperatur basierend auf der Windgeschwindigkeit an, um erhöhten Wärmeverlust zu kompensieren.",
-          "fr": "Ajuste la température cible en fonction de la vitesse du vent pour compenser l'augmentation des pertes de chaleur."
+          "en": "Only in the positional control mode with a heating curve: raises the supply temperature when it is windier than average and lowers it when it is calmer. No effect in the classic mode.",
+          "nl": "Alleen in de positionele regelmodus met een stooklijn: verhoogt de aanvoertemperatuur als het harder waait dan gemiddeld en verlaagt die bij minder wind. Geen effect in de klassieke modus.",
+          "de": "Nur im positionellen Regelmodus mit Heizkurve: erhöht die Vorlauftemperatur, wenn es stärker als üblich weht, und senkt sie bei weniger Wind. Keine Wirkung im klassischen Modus.",
+          "fr": "Uniquement en mode de régulation positionnel avec une courbe de chauffe : augmente la température de départ quand le vent est plus fort que la moyenne et la baisse quand il est plus faible. Sans effet en mode classique."
         },
         "value": false
+      },
+      {
+        "id": "wind_sensitivity",
+        "type": "dropdown",
+        "label": {
+          "en": "Wind sensitivity of the house",
+          "nl": "Windgevoeligheid van de woning",
+          "de": "Windempfindlichkeit des Hauses",
+          "fr": "Sensibilité au vent du logement"
+        },
+        "hint": {
+          "en": "How much more heat the house loses when it is windier than average. Sheltered: terraced house, airtight or new build. Average: ordinary house. Exposed: detached, open surroundings or draughty.",
+          "nl": "Hoeveel meer warmte de woning verliest als het harder waait dan gemiddeld. Beschut: tussenwoning, luchtdicht of nieuwbouw. Gemiddeld: gewone woning. Onbeschut: vrijstaand, open ligging of tochtig.",
+          "de": "Wie viel mehr Wärme das Haus verliert, wenn es stärker als üblich weht. Geschützt: Reihenmittelhaus, luftdicht oder Neubau. Mittel: gewöhnliches Haus. Exponiert: freistehend, offene Lage oder zugig.",
+          "fr": "Combien de chaleur en plus le logement perd quand le vent est plus fort que la moyenne. Abrité : maison mitoyenne, étanche ou neuve. Moyen : logement ordinaire. Exposé : maison isolée, site dégagé ou pleine de courants d'air."
+        },
+        "value": "medium",
+        "values": [
+          {
+            "id": "low",
+            "label": {
+              "en": "Sheltered",
+              "nl": "Beschut",
+              "de": "Geschützt",
+              "fr": "Abrité"
+            }
+          },
+          {
+            "id": "medium",
+            "label": {
+              "en": "Average",
+              "nl": "Gemiddeld",
+              "de": "Mittel",
+              "fr": "Moyen"
+            }
+          },
+          {
+            "id": "high",
+            "label": {
+              "en": "Exposed",
+              "nl": "Onbeschut",
+              "de": "Exponiert",
+              "fr": "Exposé"
+            }
+          }
+        ]
       },
       {
         "id": "wind_max_correction",
@@ -1724,10 +1770,10 @@
           "fr": "Correction de température maximale (°C)"
         },
         "hint": {
-          "en": "Maximum target temperature increase due to wind. Prevents excessive corrections during storms.",
-          "nl": "Maximale streeftemperatuur verhoging door wind. Voorkomt overmatige correcties tijdens storm.",
-          "de": "Maximale Zieltemperaturerhöhung durch Wind. Verhindert übermäßige Korrekturen bei Sturm.",
-          "fr": "Augmentation maximale de la température cible due au vent. Empêche les corrections excessives pendant les tempêtes."
+          "en": "Largest change of the supply temperature due to wind, up and down.",
+          "nl": "Grootste verandering van de aanvoertemperatuur door wind, omhoog en omlaag.",
+          "de": "Größte Änderung der Vorlauftemperatur durch Wind, nach oben und unten.",
+          "fr": "Variation maximale de la température de départ due au vent, à la hausse comme à la baisse."
         },
         "value": 3.0,
         "attr": {

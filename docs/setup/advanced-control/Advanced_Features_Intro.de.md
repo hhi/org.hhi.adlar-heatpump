@@ -162,7 +162,7 @@ DANN: [Intelligent Heat Pump] Sende Sonnenstrahlung {{Strahlungsintensität}} W/
 
 ---
 
-### 1.6 Externe Windgeschwindigkeit Koppeln (für Gebäudemodell Windkorrektur)
+### 1.6 Externe Windgeschwindigkeit Koppeln (für Windkorrektur)
 
 Koppeln Sie einen Windgeschwindigkeitssensor (z.B. KNMI) für präzise Berechnung windbedingter Wärmeverluste.
 
@@ -176,29 +176,26 @@ DANN: [Intelligent Heat Pump] Sende Windgeschwindigkeit {{Windgeschwindigkeit}} 
 
 **Was dies freischaltet:**
 
-- ✅ W_corr Parameter im Gebäudemodell (Windkorrekturfaktor)
-- ✅ Dynamische UA-Korrektur bei starkem Wind (+20-50% zusätzlicher Wärmeverlust)
-- ✅ Bessere Vorhersage des Wärmebedarfs bei Sturm
-- ✅ Genauere τ (Zeitkonstante) Berechnung
+- ✅ Windkorrektur im positionellen Regelmodus: bei mehr Wind als üblich eine
+    etwas höhere Vorlauftemperatur, bei weniger Wind eine etwas niedrigere
+- ✅ Eine lokale Messung statt der Open-Meteo-Vorhersage (die die App ohne
+    Kopplung verwendet)
 
 > [!NOTE]
-> **Einfluss von Wind auf Wärmeverluste:**
+> **Was bringt die Windkorrektur?**
 >
-> Wind erhöht Wärmeverluste durch **konvektive Kühlung** der Fassaden. Bei Sturm (>50 km/h) können Wärmeverluste **20-50% höher** sein als bei Windstille.
+> Bei starkem Wind verliert ein Haus mehr Wärme, vor allem durch Zugluft. Wie
+> viel, hängt stark vom Haus ab: Einstellung **Windempfindlichkeit des Hauses**
+> (geschützt, mittel oder exponiert).
 >
-> | Windgeschwindigkeit | Extra Wärmeverlust | W_corr typisch |
-> |---------------------|--------------------|--------------: |
-> | 0-10 km/h | Vernachlässigbar | 0.00-0.03 |
-> | 10-30 km/h | +5-15% | 0.03-0.07 |
-> | 30-50 km/h | +15-30% | 0.07-0.10 |
-> | >50 km/h | +30-50% | 0.10-0.12 |
+> Die positionelle Regelung fängt Wind auch ohne Korrektur größtenteils ab. Die
+> Korrektur hilft vor allem in einem windempfindlichen Haus: nach einem Sturm
+> schießt die Temperatur weniger über. In einem geschützten oder luftdichten
+> Haus ist der Unterschied klein. Im klassischen Regelmodus bewirkt die
+> Windkorrektur nichts.
 >
-> **Funktionen ohne Windkorrektur:**
->
-> - Gebäudemodell funktioniert noch, aber UA-Wert ist Durchschnitt ohne Windkorrektur
-> - Bei Stürmen kann Vorhersage 10-20% abweichen
->
-> **Fazit:** Externe Kopplung ist *optional*, bietet aber deutlich bessere Vorhersagen bei wechselndem Wind.
+> Das Gebäudemodell lernt keinen Windfaktor; der gelernte UA-Wert ist ein Mittel
+> über das Wetter, wie es war.
 
 ---
 
