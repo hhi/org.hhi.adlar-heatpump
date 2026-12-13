@@ -156,7 +156,8 @@ Ergebnis: -3,31°C → Kompressor stoppt ✅
 
 **Optional für erweiterte Optimierung (v2.7.0+):**
 
-- ☁️ Windgeschwindigkeitssensor (für Gebäudemodell-Windkorrektur)
+- ☁️ Windgeschwindigkeitssensor (für die Windkorrektur im positionellen
+     Regelmodus)
 - ☀️ Sonnenstrahlungssensor (für Solargewinn-Optimierung)
 - 💰 Dynamischer Energievertrag (für Preisoptimierung)
 

@@ -41,7 +41,8 @@ L'application apprend automatiquement :
 - **Perte de chaleur (UA)** : Qualité d'isolation
 - **Constante de temps (τ)** : Heures jusqu'à température stable
 - **Gain solaire (g)** : Contribution du chauffage par le soleil (si capteur disponible)
-- **Correction du vent** : Perte de chaleur supplémentaire par vent fort (v2.7.0+)
+- **Correction du vent** : Perte de chaleur supplémentaire avec plus de vent que
+  la moyenne, uniquement en mode de régulation positionnel (v3.16.0)
 
 **Période d'apprentissage** : 48-72 heures pour un modèle fiable  
 **Mises à jour** : Apprentissage continu en fonction des conditions

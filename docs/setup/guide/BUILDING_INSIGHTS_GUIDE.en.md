@@ -36,7 +36,8 @@ The **Building Insights & Recommendations** feature transforms your heat pump fr
 
 ## What Are Building Insights?
 
-Building Insights analyze the parameters of the Building Model: 4 learned parameters (C, UA, g, P_int), the time constant τ = C/UA, and the wind correction, which is learned separately:
+Building Insights analyze the parameters of the Building Model: 4 learned
+parameters (C, UA, g, P_int) and the time constant τ = C/UA:
 
 | Parameter | Symbol | Meaning | Typical Range |
 |-----------|--------|---------|---------------|
@@ -45,7 +46,6 @@ Building Insights analyze the parameters of the Building Model: 4 learned parame
 | **Time Constant** | τ (tau) | How fast building heats/cools (τ = C/UA) | 20-600 hours (profile values) |
 | **Solar Gain Factor** | g | Effectiveness of solar radiation heating | 0.3-0.6 |
 | **Internal Heat Gains** | P_int | Heat from people, appliances, cooking | 0.2-0.5 kW |
-| **Wind Correction** | W_corr | Extra heat loss in high wind (v2.7.0+) | 0-50 W/°C |
 | **Emitter Delay** | — | Time between the heat delivered and the heat reaching the room (buffer tank, floor) (v3.7.0+) | 0-360 min |
 
 The system compares learned values with:

@@ -2,7 +2,8 @@
 
 > **Status**: Available from version 2.5.x  
 > **Requires**: Adaptive Temperature Control active + indoor/outdoor temperature  
-> **Wind correction (W_corr)**: Available from 2.7.0+ (optional)
+> **Wind correction**: optional, only in the positional control mode (not a
+> building model parameter)
 
 ---
 
@@ -19,7 +20,6 @@ The app **automatically** learns the thermal properties of your home by analyzin
 | **τ** (Time constant) | Hours until stable temperature | τ = 50h = slow cooling |
 | **g** (Solar gain) | Heating contribution from sunlight | South-facing glass = high g |
 | **P_int** (Internal heat) | Heat production by occupants/appliances | Family with PCs = higher P_int |
-| **W_corr** (Wind correction) | Extra heat loss during strong wind | Storm = +20-50% UA (v2.7.0+) |
 
 ---
 
@@ -101,7 +101,7 @@ After learning your building, the app provides **concrete recommendations** with
 **Recommended:**
 - ✅ External outdoor temperature (weather service/weather station)
 - ✅ External power measurement (for € savings in insights)
-- ☁️ Wind speed sensor (for accurate UA correction during wind)
+- ☁️ Wind speed sensor (for the wind correction in the positional control mode)
 - ☀️ Solar radiation sensor (for optimal g-factor learning)
 
 ---

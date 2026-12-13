@@ -41,7 +41,8 @@ The app automatically learns:
 - **Heat loss (UA)**: Insulation quality
 - **Time constant (τ)**: Hours until stable temperature
 - **Solar gain (g)**: Heating contribution from sun (if sensor available)
-- **Wind correction**: Extra heat loss during strong wind (v2.7.0+)
+- **Wind correction**: Extra heat loss with more wind than average, only in the
+  positional control mode (v3.16.0)
 
 **Learning period**: 48-72 hours for a reliable model  
 **Updates**: Continuous learning as conditions change

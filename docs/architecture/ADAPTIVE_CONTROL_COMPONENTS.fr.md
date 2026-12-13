@@ -128,7 +128,7 @@ La stratégie coast reçoit un **poids dominant** (défaut 80%) dans la décisio
 En mode coast actif :
   Coast :    80%  (dominant — empêche le chauffage)
   Confort :  10%  (PI — aussi négatif, renforce le coast)
-  Thermique : 4%  (correction du vent, négligeable)
+  Thermique : 4%  (modèle de bâtiment, négligeable)
   Autre :     6%  (COP + prix)
 ```
 
@@ -155,7 +155,6 @@ En mode coast actif :
 | Perte de chaleur | UA | kW/°C | 0.1-0.4 |
 | Facteur gain solaire | g | - | 0.3-0.6 |
 | Chaleur interne | P_int | kW | 0.2-0.5 |
-| Correction du vent | W_corr | - | 0.03-0.12 (appris séparément par la correction du vent) |
 | Constante de temps | τ | heure | 20-600 (profil : 50) |
 
 ### Apprentissage Automatique : RLS
@@ -306,7 +305,7 @@ Total :    +0.80°C
 Contrôleur Confort : "Diminuer -1°C" (PI détecte dépassement)
 Optimiseur COP :     "Diminuer -0.5°C" (départ plus bas = COP plus élevé)
 Optimiseur Prix :    "Maintenir 0°C" (prix normal)
-Modèle Thermique :   "Augmenter +0.3°C" (correction du vent)
+Modèle Thermique :   "Augmenter +0.3°C" (modèle de bâtiment)
 Stratégie Coast :    "Diminuer -4°C" (cible coast = sortie - offset)
 
 Calcul (avec force coast = 0.80) :

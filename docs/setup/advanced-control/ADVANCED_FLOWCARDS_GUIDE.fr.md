@@ -247,14 +247,28 @@ THEN
 |-----------|------|-------|-------------|
 | `wind_speed` | number | 0-200 km/h | Vitesse du vent en kilomètres par heure |
 
-**Formule de correction du vent :**
+**Correction du vent (v3.16.0) :** uniquement en mode de régulation positionnel
+avec une courbe de chauffe. Le vent donne l'impression qu'il fait plus froid
+dehors ; la courbe de chauffe donne alors une température de départ plus élevée
+:
 ```
-correction = α × windSpeed × ΔT / 100
+T_eff      = T_ext − β × (vent − vent moyen) × (T_cible − T_ext)
+correction = pente de la courbe × (T_ext − T_eff)
+           limitée à ± correction maximale
 ```
-* `α` = coefficient de sensibilité au vent (appris ou manuel)
-* `ΔT` = (T_indoor - T_outdoor)
 
-**Table de référence α du vent (v2.7.0) :** | α value | Signification | Bâtiment typique | |---------|---------------|------------------| | 0.03-0.05 | Faible sensibilité au vent | Emplacement abrité | | 0.05-0.08 | Moyenne | Maison standard | | 0.08-0.12 | Sensible au vent | Détachée, exposée |
+* `vent moyen` = moyenne des 7 derniers jours (15 km/h tant que moins de 24
+  heures sont connues). Avec moins de vent que la moyenne, la correction est
+  négative.
+* `β` = réglage **Sensibilité au vent du logement** :
+
+| Niveau | β par km/h | Perte de chaleur en plus à 30 km/h au-dessus de la moyenne | Logement typique |
+|--------|-----------|-------------------------------------------------------------|------------------|
+| Abrité | 0,002 | ≈ 6 % | Maison mitoyenne, étanche, neuve |
+| Moyen | 0,004 | ≈ 12 % | Logement ordinaire |
+| Exposé | 0,01 | ≈ 30 % | Maison isolée, site dégagé, courants d'air |
+
+En mode classique, la correction du vent n'a aucun effet.
 
 **Exemple de flow :**
 ```

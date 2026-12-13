@@ -34,7 +34,8 @@ The Adaptive Control system enables **automatic temperature regulation** using e
 - ✅ **Transparency** - Flow triggers show adjustment reasons and magnitudes
 - ✅ **Passive cooling mode** - Coast strategy prevents heat pump activation when room is above setpoint (ADR-024)
 - ✅ **Weighted decision system** - 5-component architecture: comfort, efficiency, cost, thermal, coast
-- ✅ **Building model integration** - RLS-based thermal model with wind/solar correction
+- ✅ **Building model integration** - RLS-based thermal model with solar gain;
+    wind correction on the positional basis (ADR-070)
 - ✅ **COP optimization** - Supply curve learning for efficiency optimization
 - ✅ **Energy price optimization** - Pre-heating during low-cost periods
 
@@ -1543,7 +1544,7 @@ The `WeightedDecisionMaker` in `lib/tuya/adaptive/weighted-decision-maker.ts` co
 | **Comfort (PI)** | 50% | HeatingController | ← negative (same as coast) |
 | **Efficiency (COP)** | 15% | COP Optimizer | ← neutral/negative |
 | **Cost (price)** | 15% | Energy Price Optimizer | ← neutral |
-| **Thermal (building)** | 20% | Building Model | → positive (wind correction counteracts) |
+| **Thermal (building)** | 20% | Building Model | → small |
 | **Coast** | 80% (when active) | Coast detection | ← dominant negative |
 
 **During normal operation** (`coastAction = null`): Coast weight is 0, `existingScale = 1.0`, behavior is identical to pre-coast 4-component system.
@@ -1555,7 +1556,7 @@ All existing weights scaled by existingScale = 1 - 0.80 = 0.20
 After normalization:
   coast   ≈ 82.5%  (dominant)
   comfort ≈ 10.3%  (also negative → reinforces coast)
-  thermal ≈  4.1%  (wind correction max +0.06°C → negligible)
+  thermal ≈  4.1%  (building model → negligible)
   other   ≈  3.1%
 ```
 

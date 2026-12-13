@@ -128,7 +128,7 @@ The coast strategy receives a **dominant weight** (default 80%) in the weighted 
 When coast mode active:
   Coast:    80%  (dominant — prevents heating)
   Comfort:  10%  (PI — also negative, reinforces coast)
-  Thermal:   4%  (wind correction, negligible)
+  Thermal:   4%  (building model, negligible)
   Other:     6%  (COP + price)
 ```
 
@@ -155,7 +155,6 @@ When coast mode active:
 | Heat loss | UA | kW/°C | 0.1-0.4 |
 | Solar gain factor | g | - | 0.3-0.6 |
 | Internal heat | P_int | kW | 0.2-0.5 |
-| Wind correction | W_corr | - | 0.03-0.12 (learned separately by the wind correction) |
 | Time constant | τ | hour | 20-600 (profile: 50) |
 
 ### Machine Learning: RLS
@@ -305,7 +304,7 @@ Total:     +0.80°C
 Comfort Controller: "Decrease -1°C" (PI detects overshoot)
 COP Optimizer:      "Decrease -0.5°C" (lower supply = higher COP)
 Price Optimizer:    "Maintain 0°C" (normal price)
-Thermal Model:      "Increase +0.3°C" (wind correction)
+Thermal Model:      "Increase +0.3°C" (building model)
 Coast Strategy:     "Decrease -4°C" (coast target = outlet - offset)
 
 Calculation (with coast strength = 0.80):

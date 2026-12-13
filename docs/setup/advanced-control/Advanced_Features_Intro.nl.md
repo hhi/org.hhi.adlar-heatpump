@@ -167,7 +167,7 @@ DAN: [Intelligent Heat Pump] Stuur zonnestraling {{Stralingsintensiteit}} W/m² 
 
 ---
 
-### 1.6 Externe Windsnelheid Koppelen (voor Gebouwmodel Windcorrectie)
+### 1.6 Externe Windsnelheid Koppelen (voor Windcorrectie)
 
 Koppel een windsnelheid sensor (bijv. KNMI) voor nauwkeurige berekening van wind-gerelateerd warmteverlies.
 
@@ -181,29 +181,25 @@ DAN: [Intelligent Heat Pump] Stuur windsnelheid {{Windsnelheid}} km/h naar warmt
 
 **Wat dit ontsluit:**
 
-- ✅ W_corr parameter in gebouwmodel (wind correctie factor)
-- ✅ Dynamische UA-correctie bij harde wind (+20-50% extra warmteverlies)
-- ✅ Betere voorspelling verwarmingsbehoefte bij storm
-- ✅ Nauwkeurigere τ (tijdsconstante) berekening
+- ✅ Windcorrectie in de positionele regelmodus: bij meer wind dan gemiddeld een
+    iets hogere aanvoertemperatuur, bij minder wind een iets lagere
+- ✅ Een lokale meting in plaats van de Open-Meteo-voorspelling (die de app
+    zonder koppeling gebruikt)
 
 > [!NOTE]
-> **Impact van wind op warmteverlies:**
+> **Wat levert windcorrectie op?**
 >
-> Wind verhoogt het warmteverlies door **convectieve koeling** van de gevels. Bij storm (>50 km/h) kan het warmteverlies **20-50% hoger** zijn dan bij windstil weer.
+> Bij harde wind verliest een huis meer warmte, vooral door tocht. Hoeveel hangt
+> sterk af van de woning: instelling **Windgevoeligheid van de woning**
+> (beschut, gemiddeld of onbeschut).
 >
-> | Windsnelheid | Extra warmteverlies | W_corr typisch |
-> |--------------|---------------------|---------------: |
-> | 0-10 km/h | Verwaarloosbaar | 0.00-0.03 |
-> | 10-30 km/h | +5-15% | 0.03-0.07 |
-> | 30-50 km/h | +15-30% | 0.07-0.10 |
-> | >50 km/h | +30-50% | 0.10-0.12 |
+> De positionele regeling vangt wind ook zonder correctie grotendeels op. De
+> correctie helpt vooral bij een windgevoelige woning: na een storm schiet de
+> temperatuur minder door. In een beschutte of luchtdichte woning is het
+> verschil klein. In de klassieke regelmodus doet de windcorrectie niets.
 >
-> **Functies zonder windcorrectie:**
->
-> - Gebouwmodel werkt nog steeds, maar UA-waarde is een gemiddelde zonder windcorrectie
-> - Bij stormen kan voorspelling 10-20% afwijken
->
-> **Conclusie:** Externe koppeling is *optioneel* maar geeft aanzienlijk betere voorspellingen bij wisselende wind.
+> Het gebouwmodel leert geen windfactor; de geleerde UA is een gemiddelde over
+> het weer zoals het was.
 
 ---
 

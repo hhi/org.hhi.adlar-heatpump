@@ -1239,20 +1239,24 @@ export class AdaptiveControlService {
           outdoorTemp: outdoorTempForThermal,
         });
 
-        // Step 5D: Calculate wind correction (v2.7.0+)
-        // ADR-059 W3: no longer added to thermalAction — wind correction is a
-        // physical compensation for wind-driven heat loss, not an optimization
-        // preference, so it must not be scaled (or silently zeroed) by building
-        // model confidence. Applied as an unweighted additive term after weighting.
+        // Step 5D: Wind correction (ADR-070): only in the positional mode, as the basis at an
+        // effective outdoor temperature relative to the average wind. ADR-059 W3: applied as an
+        // unweighted additive term after weighting, independent of building model confidence.
         if (this.device.getSetting('wind_correction_enabled')) {
-          const windResult = this.windCorrection.calculateCorrection(indoorTemp, outdoorTempForThermal);
+          const windResult = this.windCorrection.calculateCorrection({
+            roomTarget: desiredIndoorTemp,
+            outdoorTemp: outdoorTempForThermal,
+            basis,
+            appCurve: this._appCurve(),
+          });
           windCorrectionValue = windResult.correction;
 
-          if (windCorrectionValue > 0) {
+          if (windCorrectionValue !== 0) {
             this.logger(
-              `💨 Wind correction: +${windCorrectionValue.toFixed(2)}°C `
-              + `(wind: ${windResult.windSpeed} km/h, ΔT: ${windResult.deltaT.toFixed(1)}°C, `
-              + `α: ${windResult.alpha.toFixed(4)} [${windResult.alphaSource}]${windResult.capped ? ' CAPPED' : ''})`,
+              `💨 Wind correction: ${windCorrectionValue >= 0 ? '+' : ''}${windCorrectionValue.toFixed(2)}°C `
+              + `(wind: ${windResult.windSpeed?.toFixed(1)} km/h, reference: ${windResult.referenceWind.toFixed(1)} km/h `
+              + `[${windResult.referenceSource}], β: ${windResult.beta} [${windResult.sensitivity}], `
+              + `effective outdoor ${(-windResult.outdoorShift).toFixed(2)} K${windResult.capped ? ', CAPPED' : ''})`,
             );
           }
         }
@@ -1303,10 +1307,12 @@ export class AdaptiveControlService {
 
       // ADR-059 W3: Wind correction as unweighted additive term — independent of
       // building model confidence and the weight normalization above
-      if (windCorrectionValue > 0) {
+      if (windCorrectionValue !== 0) {
         combinedAction.finalAdjustment += windCorrectionValue;
         combinedAction.breakdown.wind = windCorrectionValue;
-        combinedAction.reasoning.push(`Wind (additive): +${windCorrectionValue.toFixed(2)}°C compensation for wind-driven heat loss`);
+        combinedAction.reasoning.push(
+          `Wind (additive): ${windCorrectionValue >= 0 ? '+' : ''}${windCorrectionValue.toFixed(2)}°C relative to the average wind`,
+        );
       }
 
       // Log effective weights (confidence-adjusted)
@@ -2421,7 +2427,7 @@ export class AdaptiveControlService {
     this.copOptimizer.destroy();
     this.energyOptimizer.destroy();
     this.decisionMaker.destroy();
-    await this.windCorrection.destroy(); // v2.7.0+: Persist learned alpha
+    await this.windCorrection.destroy(); // ADR-070: persist the reference wind
     this.weatherForecast.destroy(); // v2.8.0+: Stop forecast updates and clear cache
     this.defrostLearner.destroy(); // v2.9.0+: Clear defrost learning history
 

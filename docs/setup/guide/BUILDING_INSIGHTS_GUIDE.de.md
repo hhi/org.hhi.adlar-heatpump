@@ -36,7 +36,8 @@ Die Funktion **Gebäudeerkenntnisse & Empfehlungen** verwandelt Ihre Wärmepumpe
 
 ## Was sind Gebäudeerkenntnisse?
 
-Gebäudeerkenntnisse analysieren die Parameter des Gebäudemodells: 4 gelernte Parameter (C, UA, g, P_int), die Zeitkonstante τ = C/UA und die Windkorrektur, die separat gelernt wird:
+Gebäudeerkenntnisse analysieren die Parameter des Gebäudemodells: 4 gelernte
+Parameter (C, UA, g, P_int) und die Zeitkonstante τ = C/UA:
 
 | Parameter | Symbol | Bedeutung | Typischer Bereich |
 |-----------|--------|-----------|-------------------|
@@ -45,7 +46,6 @@ Gebäudeerkenntnisse analysieren die Parameter des Gebäudemodells: 4 gelernte P
 | **Zeitkonstante** | τ (tau) | Wie schnell das Gebäude heizt/kühlt (τ = C/UA) | 20-600 Stunden (Profilwerte) |
 | **Solargewinnfaktor** | g | Effektivität der Sonneneinstrahlung | 0,3-0,6 |
 | **Interne Wärmegewinne** | P_int | Wärme von Menschen, Geräten, Kochen | 0,2-0,5 kW |
-| **Windkorrektur** | W_corr | Zusätzlicher Wärmeverlust bei starkem Wind (v2.7.0+) | 0-50 W/°C |
 | **Wärmeabgabe-Verzögerung** | — | Zeit zwischen gelieferter Wärme und der Wärme im Raum (Pufferspeicher, Fußboden) (v3.7.0+) | 0-360 min |
 
 Das System vergleicht gelernte Werte mit:

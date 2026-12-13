@@ -2,7 +2,8 @@
 
 > **Status**: Verfügbar ab Version 2.5.x  
 > **Voraussetzung**: Adaptive Temperaturregelung aktiv + Innen-/Außentemperatur  
-> **Windkorrektur (W_corr)**: Verfügbar ab 2.7.0+ (optional)
+> **Windkorrektur**: optional, nur im positionellen Regelmodus (kein Parameter
+> des Gebäudemodells)
 
 ---
 
@@ -19,7 +20,6 @@ Die App **lernt automatisch** die thermischen Eigenschaften Ihres Hauses durch A
 | **τ** (Zeitkonstante) | Stunden bis stabile Temperatur | τ = 50h = langsame Abkühlung |
 | **g** (Solargewinn) | Heizungsbeitrag durch Sonnenlicht | Südglas = hoher g-Wert |
 | **P_int** (Interne Wärme) | Wärmeproduktion durch Bewohner/Geräte | Familie mit PCs = höherer P_int |
-| **W_corr** (Windkorrektur) | Zusätzlicher Wärmeverlust bei starkem Wind | Sturm = +20-50% UA (v2.7.0+) |
 
 ---
 
@@ -101,7 +101,7 @@ Nach dem Lernen Ihres Gebäudes liefert die App **konkrete Empfehlungen** mit ge
 **Empfohlen:**
 - ✅ Externe Außentemperatur (Wetterdienst/Wetterstation)
 - ✅ Externe Leistungsmessung (für €-Einsparungen in Insights)
-- ☁️ Windsensor (für genaue UA-Korrektur bei Wind)
+- ☁️ Windsensor (für die Windkorrektur im positionellen Regelmodus)
 - ☀️ Sonneneinstrahlungssensor (für optimales g-Faktor-Lernen)
 
 ---

@@ -247,14 +247,27 @@ THEN
 |-----------|------|--------|--------------|
 | `wind_speed` | number | 0-200 km/h | Windsnelheid in kilometers per uur |
 
-**Windcorrectie formule:**
+**Windcorrectie (v3.16.0):** alleen in de positionele regelmodus met een
+stooklijn. De wind laat het buiten kouder lijken; de stooklijn geeft dan een
+hogere aanvoertemperatuur:
 ```
-correctie = α × windSpeed × ΔT / 100
+T_eff     = T_buiten − β × (wind − gemiddelde wind) × (T_doel − T_buiten)
+correctie = helling stooklijn × (T_buiten − T_eff)
+           begrensd op ± maximale correctie
 ```
-* `α` = wind gevoeligheidscoëfficiënt (geleerd of handmatig)
-* `ΔT` = (T_indoor - T_outdoor)
 
-**Wind α referentietabel (v2.7.0):** | α waarde | Betekenis | Typisch gebouw | |----------|-----------|----------------| | 0.03-0.05 | Weinig windgevoelig | Beschutte locatie | | 0.05-0.08 | Gemiddeld | Standaard woning | | 0.08-0.12 | Windgevoelig | Vrijstaand, onbeschut |
+* `gemiddelde wind` = gemiddelde van de afgelopen 7 dagen (15 km/h zolang er
+  minder dan 24 uur bekend is). Bij minder wind dan gemiddeld is de correctie
+  negatief.
+* `β` = instelling **Windgevoeligheid van de woning**:
+
+| Stand | β per km/h | Extra warmteverlies bij 30 km/h boven gemiddeld | Typische woning |
+|-------|-----------|-------------------------------------------------|-----------------|
+| Beschut | 0,002 | ≈ 6 % | Tussenwoning, luchtdicht, nieuwbouw |
+| Gemiddeld | 0,004 | ≈ 12 % | Gewone woning |
+| Onbeschut | 0,01 | ≈ 30 % | Vrijstaand, open ligging, tochtig |
+
+In de klassieke modus doet de windcorrectie niets.
 
 **Voorbeeld flow:**
 ```
