@@ -19,7 +19,7 @@ import parameterBankTexts from '../protocol/parameter-bank-texts';
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
-import { RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
+import { ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
 import {
   STATUS_REGISTER_MAP,
   SENSOR_REGISTERS,
@@ -58,6 +58,7 @@ import {
   isAdlar2TemperatureRegister,
   scaleRegisterValue,
 } from '../protocol/adlar-modbus-registers';
+import { ADLAR2_WATCHED_SETTING_REGISTERS } from '../protocol/watched-registers';
 
 // ── Whitelist voor ADR-044 interactief dashboard ───────────────────────────────
 
@@ -151,6 +152,7 @@ export interface DashboardServiceOptions {
  *   GET /expert.html           → zelfde
  *   GET /api/registers         → alle registerblokken als JSON  (ADR-046)
  *   GET /api/register-cache    → bekende registerwaarden uit cache
+ *   GET /api/modbus-stats      → verworpen Modbus-antwoorden (teller + laatste geval)
  *   POST /api/expert/read      → lees één register live        (ADR-046)
  *   POST /api/expert/write     → schrijf één register/coil     (ADR-046)
  *   GET /heating-curve         → public/heating_curve_line.html (ADR-049)
@@ -177,6 +179,7 @@ export class DashboardService {
   private onSetDiyHeatingCurve: ((k: number, b: number) => Promise<void>) | null = null;
   private getTemperatureScale: (() => TemperatureRegisterScale) | null = null;
   private getChangeLog: ((mode?: RegisterChangeLogMode) => Map<number, RegisterChangeEntry>) | null = null;
+  private getResponseStats: (() => ModbusResponseStats) | null = null;
   private getSnapshot: (() => DataSnapshot | null) | null = null;
   private getRegisterCache: (() => Map<number, number>) | null = null;
   private readParameterRanges: ((addresses: number[], refresh: boolean) => Promise<ParameterBankRange[]>) | null = null;
@@ -224,6 +227,10 @@ export class DashboardService {
 
   setGetChangeLogCallback(fn: (mode?: RegisterChangeLogMode) => Map<number, RegisterChangeEntry>): void {
     this.getChangeLog = fn;
+  }
+
+  setGetResponseStatsCallback(fn: () => ModbusResponseStats): void {
+    this.getResponseStats = fn;
   }
 
   setGetSnapshotCallback(fn: () => DataSnapshot | null): void {
@@ -464,6 +471,10 @@ export class DashboardService {
       this._serveChangeLog(res, parsedUrl.searchParams.get('mode'));
       return;
     }
+    if (method === 'GET' && url === '/api/modbus-stats') {
+      this._serveResponseStats(res);
+      return;
+    }
 
     // ADR-049: DIY stooklijn
     if (method === 'GET' && (url === '/heating-curve' || url === '/heating-curve.html')) {
@@ -487,6 +498,18 @@ export class DashboardService {
 
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not Found');
+  }
+
+  // ── Verworpen Modbus-antwoorden ──────────────────────────────────────────────
+
+  private _serveResponseStats(res: http.ServerResponse): void {
+    if (!this.getResponseStats) {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Not connected' }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(this.getResponseStats()));
   }
 
   // ── Register change log ───────────────────────────────────────────────────────
@@ -537,6 +560,9 @@ export class DashboardService {
         actionChangeCount: entry.actionChangeCount,
         cacheChangeCount: entry.cacheChangeCount,
         lastSource: entry.lastSource,
+        lastWriter: entry.lastWriter ?? null,
+        watched: ADLAR2_WATCHED_SETTING_REGISTERS.has(addr),
+        lastOrigin: ADLAR2_WATCHED_SETTING_REGISTERS.has(addr) ? entry.lastOrigin ?? null : null,
         avgInterval,
         minInterval,
         maxInterval,
@@ -588,6 +614,9 @@ export class DashboardService {
         lastChanged: change?.lastChanged ?? null,
         firstSeen: change?.firstSeen ?? null,
         changeCount: change?.changeCount ?? null,
+        watched: ADLAR2_WATCHED_SETTING_REGISTERS.has(address),
+        lastOrigin: ADLAR2_WATCHED_SETTING_REGISTERS.has(address) ? change?.lastOrigin ?? null : null,
+        previousRawValue: change?.previousValue ?? null,
         source: 'cache',
       });
     }

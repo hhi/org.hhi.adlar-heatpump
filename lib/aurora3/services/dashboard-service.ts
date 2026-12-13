@@ -10,7 +10,7 @@ import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashbo
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
 import { DataSnapshot, pollGroupsForAddress } from '../protocol/adlar3-modbus-service';
-import { RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
+import { ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
 import {
   ALL_HOLDING_REGISTERS,
   ALL_INPUT_REGISTERS,
@@ -140,6 +140,7 @@ export interface DashboardServiceOptions {
  *   GET /expert                → public/dashboard-expert.html   (ADR-046)
  *   GET /expert.html           → zelfde
  *   GET /api/registers         → alle registerblokken als JSON  (ADR-046)
+ *   GET /api/modbus-stats      → verworpen Modbus-antwoorden (teller + laatste geval)
  *   POST /api/expert/read      → lees één register live        (ADR-046)
  *   POST /api/expert/write     → schrijf één register/coil     (ADR-046)
  *   *                          → 404
@@ -161,6 +162,7 @@ export class DashboardService {
   private onWriteExpert: ((address: number, rawValue: number, isCoil: boolean) => Promise<void>) | null = null;
   private getTemperatureScale: (() => TemperatureRegisterScale) | null = null;
   private getChangeLog: ((mode?: RegisterChangeLogMode) => Map<number, RegisterChangeEntry>) | null = null;
+  private getResponseStats: (() => ModbusResponseStats) | null = null;
   private getCapabilityValues: (() => Record<string, unknown>) | null = null;
   private getLiveOperationState: (() => unknown) | null = null;
   private getSnapshotCallback: (() => DataSnapshot | null) | null = null;
@@ -202,6 +204,10 @@ export class DashboardService {
 
   setGetChangeLogCallback(fn: (mode?: RegisterChangeLogMode) => Map<number, RegisterChangeEntry>): void {
     this.getChangeLog = fn;
+  }
+
+  setGetResponseStatsCallback(fn: () => ModbusResponseStats): void {
+    this.getResponseStats = fn;
   }
 
   setGetLiveOperationStateCallback(fn: () => unknown): void {
@@ -387,6 +393,10 @@ export class DashboardService {
     }
     if (method === 'GET' && url === '/api/register-changelog') {
       this._serveChangeLog(res, parsedUrl.searchParams.get('mode'));
+      return;
+    }
+    if (method === 'GET' && url === '/api/modbus-stats') {
+      this._serveResponseStats(res);
       return;
     }
 
@@ -672,6 +682,16 @@ export class DashboardService {
       }
     }
     return map;
+  }
+
+  private _serveResponseStats(res: http.ServerResponse): void {
+    if (!this.getResponseStats) {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Not connected' }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(this.getResponseStats()));
   }
 
   private _serveChangeLog(res: http.ServerResponse, requestedMode: string | null): void {

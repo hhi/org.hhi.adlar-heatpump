@@ -837,7 +837,7 @@
     ]
   },
   "modbus_read_register": {
-    "text": "read a register the app does not show. On the Aurora I/II the address is hex or decimal (0x0301 = 769, the heating setpoint); temperatures are stored ×10. On the Aurora III use the number after 4- (4-2100 becomes 2100); input registers (3-) cannot be read with this card.",
+    "text": "read a register the app does not show. On the Aurora I/II the address is hex or decimal (0x0301 = 769, the heating setpoint); temperatures are in whole degrees (0x0301 reads 10–90) or tenths (100–900), depending on the heat pump; on the Aurora III they are always ×10. On the Aurora III use the number after 4- (4-2100 becomes 2100); input registers (3-) cannot be read with this card.",
     "flow": [
       "WHEN The time is 12:00",
       "THEN Read Modbus register 0x0301",
@@ -845,10 +845,10 @@
     ]
   },
   "modbus_write_register": {
-    "text": "only write to a register when you know what it does; a wrong value can upset the heat pump. Temperatures are ×10: 350 is 35 °C. On the Aurora I/II the heating setpoint (0x0301) only stays if the heating curve is OFF.",
+    "text": "only write to a register when you know what it does; a wrong value can upset the heat pump. Write temperatures in your heat pump's scale: read 0x0301 first; 10–90 means whole degrees (35 is 35 °C), 100–900 tenths (350 is 35 °C). On the Aurora III temperatures are always ×10. On the Aurora I/II the heating setpoint (0x0301) only stays if the heating curve is OFF.",
     "flow": [
       "WHEN The time is 06:00",
-      "THEN Write 350 to Modbus register 0x0301"
+      "THEN Write 35 to Modbus register 0x0301"
     ]
   }
 }

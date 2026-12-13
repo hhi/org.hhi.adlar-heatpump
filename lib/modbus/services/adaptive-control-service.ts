@@ -53,6 +53,7 @@ import { WindCorrectionService } from './wind-correction-service';
 import { WeatherForecastService, type ForecastAdvice } from '../../shared/services/weather-forecast-service';
 import { formatHourMinute, resolveHomeyTimezone, startOfLocalDay } from '../../shared/utils/time-format';
 import { DeviceConstants } from '../constants';
+import { withWriteOrigin } from '../protocol/write-origin';
 
 /**
  * AdaptiveControlService - Main Orchestrator for Adaptive Temperature Control
@@ -1037,6 +1038,11 @@ export class AdaptiveControlService {
    * Enhanced with all 4 components + weighted decision making
    */
   private async executeControlCycle(): Promise<void> {
+    // Writes of the control cycle are 'adaptive', also when the loop was started from onSettings.
+    return withWriteOrigin('adaptive', () => this.runControlCycle());
+  }
+
+  private async runControlCycle(): Promise<void> {
     if (!this.isEnabled) {
       return;
     }

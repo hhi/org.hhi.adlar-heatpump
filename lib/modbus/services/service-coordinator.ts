@@ -15,7 +15,11 @@ import { SnapshotTriggerService } from './snapshot-trigger-service';
 import { Adlar2ModbusService, DataSnapshot } from '../protocol/adlar2-modbus-service';
 import { CONTROL_REGISTERS, TemperatureRegisterScale } from '../protocol/adlar-modbus-registers';
 import { modeToSpaceSetpointTarget } from '../protocol/adlar-enum-mappers';
-import { ModbusBlockError, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
+import {
+  ModbusBlockError, ModbusResponseMismatchError, ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode,
+  WatchedBaseline,
+} from '../protocol/modbus-tcp-service';
+import { ADLAR2_WATCHED_BASELINE_STORE_KEY } from '../protocol/watched-registers';
 import { RollingCOPCalculator } from '../../shared/services/rolling-cop-calculator';
 import { type BuildingProfileType } from '../../shared/adaptive/building-model-learner';
 import { formatDayMonthTime, nextLocalMidnight, resolveHomeyTimezone } from '../../shared/utils/time-format';
@@ -32,6 +36,8 @@ export type ConnectionQuality = 'online' | 'degraded' | 'offline';
 export interface ServiceCoordinatorOptions {
   device: Homey.Device;
   logger?: (message: string, ...args: unknown[]) => void;
+  /** Waarschuwingen (niveau WARN), zoals een verworpen Modbus-antwoord */
+  warn?: (message: string, ...args: unknown[]) => void;
   onSnapshot?: (snapshot: DataSnapshot) => void;
 }
 
@@ -44,6 +50,7 @@ export interface ServiceInitializationResult {
 export class ServiceCoordinator {
   private device: Homey.Device;
   private logger: (message: string, ...args: unknown[]) => void;
+  private warn: (message: string, ...args: unknown[]) => void;
   private isInitialized = false;
 
   // Service instances
@@ -97,6 +104,7 @@ export class ServiceCoordinator {
   constructor(options: ServiceCoordinatorOptions) {
     this.device = options.device;
     this.logger = options.logger || (() => {});
+    this.warn = options.warn || this.logger;
     this.onSnapshot = options.onSnapshot;
 
     this._initializeServices();
@@ -231,6 +239,14 @@ export class ServiceCoordinator {
           maxReconnects: 0,
         },
         timerProvider,
+        watchedBaseline: {
+          loadBaseline: () => this.device.getStoreValue(ADLAR2_WATCHED_BASELINE_STORE_KEY) as WatchedBaseline | null,
+          saveBaseline: (baseline) => {
+            this.device.setStoreValue(ADLAR2_WATCHED_BASELINE_STORE_KEY, baseline).catch((err: Error) => {
+              this.logger('ServiceCoordinator: Saving watched register baseline failed (non-critical)', err.message);
+            });
+          },
+        },
       }),
       onData: this._handleModbusData.bind(this),
       onConnected: this._handleConnected.bind(this),
@@ -667,6 +683,9 @@ export class ServiceCoordinator {
 
   private _handleError(err: Error, context: string): void {
     this.logger(`ServiceCoordinator: Modbus error [${context}]:`, err.message);
+    if (err instanceof ModbusResponseMismatchError || (err instanceof ModbusBlockError && err.code === 'mismatch')) {
+      this.warn(`ServiceCoordinator: Modbus response rejected [${context}]:`, err.message);
+    }
 
     // ADR-042/043: fout-classificatie en failure counters
     this._lastErrorContext = context;
@@ -935,6 +954,10 @@ export class ServiceCoordinator {
 
   getChangeLog(mode?: RegisterChangeLogMode): Map<number, RegisterChangeEntry> {
     return this.modbusConnection.getChangeLog(mode);
+  }
+
+  getResponseStats(): ModbusResponseStats {
+    return this.modbusConnection.getResponseStats();
   }
 
   async readParameterBankWords(start: number, count: number): Promise<number[]> {

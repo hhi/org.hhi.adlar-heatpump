@@ -2157,9 +2157,15 @@ AND Set a Yes/No variable: Heating season to [Is heating season]
 
 **Action** · Aurora I/II via Modbus · Aurora III via Modbus
 
-Reads one Modbus holding register (FC03) and returns the raw register value as a
-flow token. Address in hex (0x0301) or decimal (769). Temperature registers
-store values ×10 — divide the result by 10 for °C.
+Aurora I/II via Modbus: Reads one Modbus holding register (FC03) and returns the
+raw register value as a flow token. Address in hex (0x0301) or decimal (769).
+Temperature registers are in whole degrees or tenths, depending on the heat
+pump: if 0x0301 reads 10–90 they are whole degrees, if 100–900 divide by 10 for
+°C.
+
+Aurora III via Modbus: Reads one Modbus holding register (FC03) and returns the
+raw register value as a flow token. Address in hex (0x0301) or decimal (769).
+Temperature registers store values ×10 — divide the result by 10 for °C.
 
 - Register address: text
 
@@ -2167,8 +2173,10 @@ Tokens: Register value
 
 **Example:** read a register the app does not show. On the Aurora I/II the
 address is hex or decimal (0x0301 = 769, the heating setpoint); temperatures are
-stored ×10. On the Aurora III use the number after 4- (4-2100 becomes 2100);
-input registers (3-) cannot be read with this card.
+in whole degrees (0x0301 reads 10–90) or tenths (100–900), depending on the heat
+pump; on the Aurora III they are always ×10. On the Aurora III use the number
+after 4- (4-2100 becomes 2100); input registers (3-) cannot be read with this
+card.
 
 ```text
 WHEN The time is 12:00
@@ -2180,18 +2188,28 @@ AND Create a notification "Register 0x0301: [Register value]"
 
 **Action** · Aurora I/II via Modbus · Aurora III via Modbus
 
-Writes a raw value to one Modbus holding register (FC06). Address in hex
-(0x0301) or decimal (769). Temperature registers expect values ×10 — enter 450
-for 45 °C. Use with care: incorrect values may affect heat pump behaviour.
+Aurora I/II via Modbus: Writes a raw value to one Modbus holding register
+(FC06). Address in hex (0x0301) or decimal (769). Temperature registers use your
+heat pump's scale: whole degrees (45 = 45 °C) or tenths (450 = 45 °C). Read
+0x0301 first: 10–90 means whole degrees, 100–900 tenths. Temperature writes are
+blocked while P119 says R32 but 0x0301 is in tenths. Use with care: incorrect
+values may affect heat pump behaviour.
+
+Aurora III via Modbus: Writes a raw value to one Modbus holding register (FC06).
+Address in hex (0x0301) or decimal (769). Temperature registers expect values
+×10 — enter 450 for 45 °C. Use with care: incorrect values may affect heat pump
+behaviour.
 
 - Register address: text
 - Register value: number
 
 **Example:** only write to a register when you know what it does; a wrong value
-can upset the heat pump. Temperatures are ×10: 350 is 35 °C. On the Aurora I/II
-the heating setpoint (0x0301) only stays if the heating curve is OFF.
+can upset the heat pump. Write temperatures in your heat pump's scale: read
+0x0301 first; 10–90 means whole degrees (35 is 35 °C), 100–900 tenths (350 is 35
+°C). On the Aurora III temperatures are always ×10. On the Aurora I/II the
+heating setpoint (0x0301) only stays if the heating curve is OFF.
 
 ```text
 WHEN The time is 06:00
-THEN Write 350 to Modbus register 0x0301
+THEN Write 35 to Modbus register 0x0301
 ```

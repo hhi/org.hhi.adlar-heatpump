@@ -13,10 +13,10 @@
     "fr": "Lire le registre Modbus [[address]]"
   },
   "hint": {
-    "en": "Reads one Modbus holding register (FC03) and returns the raw register value as a flow token. Address in hex (0x0301) or decimal (769). Temperature registers store values ×10 — divide the result by 10 for °C.",
-    "nl": "Leest één Modbus holding register (FC03) en geeft de registerwaarde terug als flow token. Adres in hex (0x0301) of decimaal (769). Temperatuurregisters zijn ×10 opgeslagen — deel het resultaat door 10 voor °C.",
-    "de": "Liest ein Modbus Holding-Register (FC03) und gibt den Registerwert als Flow-Token zurück. Adresse in Hex (0x0301) oder Dezimal (769). Temperaturregister speichern Werte ×10 — Ergebnis durch 10 teilen für °C.",
-    "fr": "Lit un registre Modbus holding (FC03) et retourne la valeur brute en tant que token de flow. Adresse en hex (0x0301) ou décimal (769). Les registres de température stockent ×10 — diviser par 10 pour obtenir °C."
+    "en": "Reads one Modbus holding register (FC03) and returns the raw register value as a flow token. Address in hex (0x0301) or decimal (769). Temperature registers are in whole degrees or tenths, depending on the heat pump: if 0x0301 reads 10–90 they are whole degrees, if 100–900 divide by 10 for °C.",
+    "nl": "Leest één Modbus holding register (FC03) en geeft de registerwaarde terug als flow token. Adres in hex (0x0301) of decimaal (769). Temperatuurregisters staan in hele graden of tienden, afhankelijk van de warmtepomp: geeft 0x0301 10–90, dan zijn het hele graden; bij 100–900 deel je door 10 voor °C.",
+    "de": "Liest ein Modbus Holding-Register (FC03) und gibt den Registerwert als Flow-Token zurück. Adresse in Hex (0x0301) oder Dezimal (769). Temperaturregister stehen je nach Wärmepumpe in ganzen Grad oder Zehnteln: liefert 0x0301 10–90, sind es ganze Grad; bei 100–900 durch 10 teilen für °C.",
+    "fr": "Lit un registre Modbus holding (FC03) et retourne la valeur brute en tant que token de flow. Adresse en hex (0x0301) ou décimal (769). Les registres de température sont en degrés entiers ou en dixièmes selon la pompe à chaleur : si 0x0301 donne 10–90, ce sont des degrés entiers ; pour 100–900, diviser par 10 pour obtenir °C."
   },
   "highlight": true,
   "tokens": [

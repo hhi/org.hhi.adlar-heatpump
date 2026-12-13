@@ -2243,8 +2243,13 @@ UND Gewünschte Innentemperatur einstellen auf [Ergebniswert]°C
 
 **Aktion** · Aurora I/II über Modbus · Aurora III über Modbus
 
-Liest ein Modbus Holding-Register (FC03) und gibt den Registerwert als
-Flow-Token zurück. Adresse in Hex (0x0301) oder Dezimal (769).
+Aurora I/II über Modbus: Liest ein Modbus Holding-Register (FC03) und gibt den
+Registerwert als Flow-Token zurück. Adresse in Hex (0x0301) oder Dezimal (769).
+Temperaturregister stehen je nach Wärmepumpe in ganzen Grad oder Zehnteln:
+liefert 0x0301 10–90, sind es ganze Grad; bei 100–900 durch 10 teilen für °C.
+
+Aurora III über Modbus: Liest ein Modbus Holding-Register (FC03) und gibt den
+Registerwert als Flow-Token zurück. Adresse in Hex (0x0301) oder Dezimal (769).
 Temperaturregister speichern Werte ×10 — Ergebnis durch 10 teilen für °C.
 
 - Registeradresse: Text
@@ -2253,9 +2258,10 @@ Tokens: Registerwert
 
 **Beispiel:** lesen Sie ein Register, das die App selbst nicht anzeigt. Bei der
 Aurora I/II ist die Adresse hex oder dezimal (0x0301 = 769, der Heiz-Sollwert);
-Temperaturen sind ×10 gespeichert. Bei der Aurora III verwenden Sie die Zahl
-nach 4- (4-2100 wird 2100); Eingangsregister (3-) sind mit dieser Karte nicht
-lesbar.
+Temperaturen stehen je nach Wärmepumpe in ganzen Grad (0x0301 liefert 10–90)
+oder Zehnteln (100–900); bei der Aurora III immer ×10. Bei der Aurora III
+verwenden Sie die Zahl nach 4- (4-2100 wird 2100); Eingangsregister (3-) sind
+mit dieser Karte nicht lesbar.
 
 ```text
 WENN Die Uhrzeit ist 12:00
@@ -2267,20 +2273,30 @@ UND Erstelle eine Benachrichtigung "Register 0x0301: [Registerwert]"
 
 **Aktion** · Aurora I/II über Modbus · Aurora III über Modbus
 
-Schreibt einen Rohwert in ein Modbus Holding-Register (FC06). Adresse in Hex
-(0x0301) oder Dezimal (769). Temperaturregister erwarten ×10 — 450 für 45 °C
-eingeben. Vorsicht: falsche Werte können das Verhalten der Wärmepumpe
+Aurora I/II über Modbus: Schreibt einen Rohwert in ein Modbus Holding-Register
+(FC06). Adresse in Hex (0x0301) oder Dezimal (769). Temperaturregister folgen
+der Skala Ihrer Wärmepumpe: ganze Grad (45 = 45 °C) oder Zehntel (450 = 45 °C).
+Lesen Sie zuerst 0x0301: 10–90 bedeutet ganze Grad, 100–900 Zehntel.
+Temperaturen schreiben ist gesperrt, solange P119 R32 meldet, 0x0301 aber in
+Zehnteln steht. Vorsicht: falsche Werte können das Verhalten der Wärmepumpe
 beeinflussen.
+
+Aurora III über Modbus: Schreibt einen Rohwert in ein Modbus Holding-Register
+(FC06). Adresse in Hex (0x0301) oder Dezimal (769). Temperaturregister erwarten
+×10 — 450 für 45 °C eingeben. Vorsicht: falsche Werte können das Verhalten der
+Wärmepumpe beeinflussen.
 
 - Registeradresse: Text
 - Registerwert: Zahl
 
 **Beispiel:** schreiben Sie nur in ein Register, von dem Sie wissen, was es tut;
-ein falscher Wert kann die Wärmepumpe stören. Temperaturen sind ×10: 350 ist 35
-°C. Bei der Aurora I/II bleibt der Heiz-Sollwert (0x0301) nur, wenn die
-Heizkurve AUS ist.
+ein falscher Wert kann die Wärmepumpe stören. Schreiben Sie Temperaturen in der
+Skala Ihrer Wärmepumpe: lesen Sie zuerst 0x0301; 10–90 bedeutet ganze Grad (35
+ist 35 °C), 100–900 Zehntel (350 ist 35 °C). Bei der Aurora III sind
+Temperaturen immer ×10. Bei der Aurora I/II bleibt der Heiz-Sollwert (0x0301)
+nur, wenn die Heizkurve AUS ist.
 
 ```text
 WENN Die Uhrzeit ist 06:00
-DANN 350 in Modbus-Register 0x0301 schreiben
+DANN 35 in Modbus-Register 0x0301 schreiben
 ```

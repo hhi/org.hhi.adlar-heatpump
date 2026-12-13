@@ -109,6 +109,20 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 
 ---
 
+## Modbus-registers
+
+| Store-key | Eigenaar | Semantiek | Auth. source | Herstel | Status |
+| --- | --- | --- | --- | --- | --- |
+| `modbus_watched_registers` | `ModbusTcpService` | `engine-state` | `modbus` | Nee | ✅ Nieuw |
+
+Opgeslagen via een callback van `ServiceCoordinator`. Dit is geen herstel
+van een live meting (regel 4): de waarden gaan nooit terug naar een
+capability. Ze zijn alleen de vergelijkingsbasis om na een herstart te zien
+of een bewaakt instelregister buiten de app om is gewijzigd. Zie
+`lib/modbus/protocol/watched-registers.ts`.
+
+---
+
 ## Beslisregels voor nieuwe features
 
 1. **Configuratie** → Homey settings. Nooit in store.

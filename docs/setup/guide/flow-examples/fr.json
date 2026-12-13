@@ -856,7 +856,7 @@
     ]
   },
   "modbus_read_register": {
-    "text": "lisez un registre que l'application n'affiche pas. Sur l'Aurora I/II, l'adresse est en hexadécimal ou décimal (0x0301 = 769, la consigne de chauffage) ; les températures sont stockées ×10. Sur l'Aurora III, utilisez le nombre après 4- (4-2100 devient 2100) ; les registres d'entrée (3-) ne sont pas lisibles avec cette carte.",
+    "text": "lisez un registre que l'application n'affiche pas. Sur l'Aurora I/II, l'adresse est en hexadécimal ou décimal (0x0301 = 769, la consigne de chauffage) ; les températures sont en degrés entiers (0x0301 donne 10–90) ou en dixièmes (100–900) selon la pompe à chaleur ; sur l'Aurora III toujours ×10. Sur l'Aurora III, utilisez le nombre après 4- (4-2100 devient 2100) ; les registres d'entrée (3-) ne sont pas lisibles avec cette carte.",
     "flow": [
       "QUAND L'heure est 12:00",
       "ALORS Lire le registre Modbus 0x0301",
@@ -864,10 +864,10 @@
     ]
   },
   "modbus_write_register": {
-    "text": "n'écrivez que dans un registre dont vous savez ce qu'il fait ; une valeur erronée peut dérégler la pompe à chaleur. Les températures sont ×10 : 350 vaut 35 °C. Sur l'Aurora I/II, la consigne de chauffage (0x0301) ne reste que si la courbe de chauffage est sur ARRÊT.",
+    "text": "n'écrivez que dans un registre dont vous savez ce qu'il fait ; une valeur erronée peut dérégler la pompe à chaleur. Écrivez les températures dans l'échelle de votre pompe à chaleur : lisez d'abord 0x0301 ; 10–90 signifie degrés entiers (35 vaut 35 °C), 100–900 dixièmes (350 vaut 35 °C). Sur l'Aurora III, les températures sont toujours ×10. Sur l'Aurora I/II, la consigne de chauffage (0x0301) ne reste que si la courbe de chauffage est sur ARRÊT.",
     "flow": [
       "QUAND L'heure est 06:00",
-      "ALORS Écrire 350 dans le registre Modbus 0x0301"
+      "ALORS Écrire 35 dans le registre Modbus 0x0301"
     ]
   }
 }

@@ -839,7 +839,7 @@
     ]
   },
   "modbus_read_register": {
-    "text": "lees een register dat de app zelf niet toont. Bij de Aurora I/II is het adres hex of decimaal (0x0301 = 769, het verwarmingssetpoint); temperaturen zijn ×10 opgeslagen. Bij de Aurora III gebruik je het getal na 4- (4-2100 wordt 2100); input-registers (3-) zijn met deze kaart niet te lezen.",
+    "text": "lees een register dat de app zelf niet toont. Bij de Aurora I/II is het adres hex of decimaal (0x0301 = 769, het verwarmingssetpoint); temperaturen staan in hele graden (0x0301 geeft 10–90) of tienden (100–900), afhankelijk van de warmtepomp; bij de Aurora III altijd ×10. Bij de Aurora III gebruik je het getal na 4- (4-2100 wordt 2100); input-registers (3-) zijn met deze kaart niet te lezen.",
     "flow": [
       "WANNEER De tijd is 12:00",
       "DAN Lees Modbus register 0x0301",
@@ -847,10 +847,10 @@
     ]
   },
   "modbus_write_register": {
-    "text": "schrijf alleen naar een register waarvan je weet wat het doet; een verkeerde waarde kan de warmtepomp ontregelen. Temperaturen zijn ×10: 350 is 35 °C. Het verwarmingssetpoint (0x0301) blijft bij de Aurora I/II alleen staan als de stooklijn op UIT staat.",
+    "text": "schrijf alleen naar een register waarvan je weet wat het doet; een verkeerde waarde kan de warmtepomp ontregelen. Schrijf temperaturen in de schaal van je warmtepomp: lees eerst 0x0301; 10–90 betekent hele graden (35 is 35 °C), 100–900 tienden (350 is 35 °C). Bij de Aurora III zijn temperaturen altijd ×10. Het verwarmingssetpoint (0x0301) blijft bij de Aurora I/II alleen staan als de stooklijn op UIT staat.",
     "flow": [
       "WANNEER De tijd is 06:00",
-      "DAN Schrijf 350 naar Modbus register 0x0301"
+      "DAN Schrijf 35 naar Modbus register 0x0301"
     ]
   }
 }
