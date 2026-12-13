@@ -218,6 +218,26 @@
           "fr": "Activer le calcul automatique du COP (efficacité) en utilisant les sources de données disponibles."
         },
         "value": true
+      },
+      {
+        "id": "cop_max_threshold",
+        "type": "number",
+        "label": {
+          "en": "Maximum valid COP",
+          "nl": "Maximale geldige COP",
+          "de": "Maximaler gültiger COP",
+          "fr": "COP maximum valide"
+        },
+        "hint": {
+          "en": "COP values above this threshold will be flagged as outliers",
+          "nl": "COP waarden boven deze drempel worden gemarkeerd als uitschieters",
+          "de": "COP-Werte über diesem Schwellenwert werden als Ausreißer markiert",
+          "fr": "Les valeurs COP supérieures à ce seuil seront signalées comme aberrantes"
+        },
+        "value": 8.0,
+        "min": 4.0,
+        "max": 12.0,
+        "step": 0.5
       }
     ]
   },

@@ -48,7 +48,15 @@ berekening en de gebruikte meetwaarden blijven beschikbaar als `copDiagnostic` i
 snapshot en bij de COP-controle in het schema. Een bevestigde compressorstilstand blijft
 een aparte toestand met COP 0. Afgekeurde waarden worden niet toegevoegd aan COP- of
 SCOP-gemiddelden; het gebouwmodel slaat verwarmingsmetingen zonder geldige COP over.
-De bestaande controlegrens van 8 is behouden.
+Bij Aurora I/II Modbus is de bovengrens instelbaar via **COP-instellingen → Maximale geldige COP**.
+De standaard is 8,0. Controleer met 26 L/min, 4 K en 886 W dat COP 8,19 bij de standaardgrens
+een uitschieter is en bij een grens van 8,5 als geldig verschijnt.
+
+Bij de Modbus-DIY-stooklijn met L28 = −0,5 (geschaald) en L29 = 45 loopt het doel van
+45 °C bij −15 °C buiten naar 30 °C bij +15 °C. Het werkpunt voor 30 °C ligt op de rasterlijn
+van 30 °C. Controleer op een smal scherm ook of debiet, PWM en temperatuurverschil leesbaar zijn.
+De zesuursverwachting komt uit de actuele Open-Meteo-cache. De modelbetrouwbaarheid komt uit het
+actieve gebouwmodel. Een verlopen voorspelling of uitgeschakeld gebouwmodel geeft geen waarde.
 
 ## Altijd actieve energietracking
 

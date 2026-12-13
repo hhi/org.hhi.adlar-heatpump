@@ -93,3 +93,21 @@ for (const [name, ServiceClass] of drivers) {
     assert.strictEqual(await service.getEffectiveOutdoorTemp(), 6);
   });
 }
+
+test('Aurora II process schema reads the six-hour forecast and enabled model confidence', () => {
+  const service = createService(ModbusService, {});
+  const weather = forecastService({});
+  service.weatherForecast = weather;
+  service.device.getSetting = (key) => key === 'building_model_enabled';
+  const { confidence } = service.getBuildingModelService().getLearner().getModel();
+
+  assert.deepStrictEqual(service.getProcessSchemaReadings(), { forecast6h: null, modelConfidence: confidence });
+  weather.forecast = {
+    validUntil: Date.now() + 60000,
+    hourly: Array.from({ length: 7 }, (_, index) => ({ temperature: index - 6 })),
+  };
+  assert.deepStrictEqual(service.getProcessSchemaReadings(), { forecast6h: 0, modelConfidence: confidence });
+  weather.forecast.validUntil = Date.now() - 1;
+  service.device.getSetting = () => false;
+  assert.deepStrictEqual(service.getProcessSchemaReadings(), { forecast6h: null, modelConfidence: null });
+});
