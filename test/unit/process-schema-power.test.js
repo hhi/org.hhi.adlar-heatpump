@@ -98,6 +98,38 @@ for (const driver of ['modbus', 'aurora3']) {
   });
 }
 
+test('Aurora II applies the current device COP limit to each new measurement', () => {
+  const { ModbusCOPService } = require('../../.homeybuild/lib/modbus/services/modbus-cop-service');
+  const service = Object.create(ModbusCOPService.prototype);
+  let limit;
+  service.device = {
+    getSetting: (id) => (id === 'cop_max_threshold' ? limit : null),
+    hasCapability: () => true,
+    getCapabilityValue: (id) => ({ adlar_external_power: 886, adlar_external_flow: 26 })[id],
+    homey: { __: (key) => key },
+  };
+  service.isExternalCapabilityFresh = () => true;
+  const accepted = [];
+  service.addCOPMeasurement = (result) => accepted.push(result.cop);
+  service.maybeUpdateRollingCOPCapabilities = () => {};
+  const snapshot = {
+    power: {},
+    status: {},
+    control: {},
+    sensors: { inletT6: { value: 30 }, outletT7: { value: 34 }, compRunningFreq: { value: 31 } },
+  };
+  for (const [setting, expected] of [[undefined, null], [8.5, 8.19], [8, null]]) {
+    limit = setting;
+    const values = {};
+    service.processSnapshot(snapshot, (id, value) => {
+      values[id] = value;
+    });
+    assert.equal(values.adlar_cop, expected);
+    assert.equal(service.getCOPDiagnostic().rawCOP, 8.19);
+  }
+  assert.equal(accepted.length, 1);
+});
+
 test('COP assessment keeps rejected measurements separate from valid data and an idle zero', () => {
   const { describeCOP } = require('../../.homeybuild/lib/shared/cop-diagnostics');
   const invalid = describeCOP({

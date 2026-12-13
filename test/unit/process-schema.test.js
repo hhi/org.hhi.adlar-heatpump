@@ -155,6 +155,26 @@ for (const driver of ['aurora2', 'tuya', 'aurora3']) {
   });
 }
 
+test('Aurora II plots the native DIY curve and workpoint on the same temperature scale', async () => {
+  const snapshot = {
+    diy: { active: true, slopeK: -0.5, interceptB: 45 },
+    sensors: { ambientT1: { value: 15 } },
+    control: { heatingSetpointC: 30 },
+    liveOperation: { adaptive: { forecast6h: -1.5, modelConfidence: 0 } },
+  };
+  const p = await page(snapshot, 'aurora2');
+  assert.equal(p.attr('sc-hc-curve', 'd'), 'M 730 1253 L 1044 1352');
+  assert.equal(p.attr('sc-hc-dot', 'cy'), '1337');
+  assert.match(p.markup(), /30°<\/text><line x1="730" y1="1337"/);
+  assert.match(p.text('sc-bm-weather'), /-1,5 °C/);
+  assert.equal(p.text('sc-rls-pct'), '0%');
+
+  await p.refresh({ ...snapshot, diy: { active: false }, liveOperation: {} });
+  assert.equal(p.attr('sc-hc-curve', 'd'), '');
+  assert.equal(p.text('sc-bm-weather'), 'Geen forecast');
+  assert.equal(p.text('sc-rls-pct'), '—%');
+});
+
 test('Tuya draws a configured curve and clears it when its parameters disappear', async () => {
   const p = await page(null, 'tuya');
   p.tuya({}, []);

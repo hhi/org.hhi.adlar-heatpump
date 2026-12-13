@@ -588,6 +588,7 @@ class AdlarModbusDevice extends Homey.Device {
     );
     app.dashboard.setGetLiveOperationStateCallback(() => ({
       ...this.getLiveOperationWidgetState(),
+      adaptive: this.coordinator?.getAdaptiveControl().getProcessSchemaReadings() ?? null,
       copDiagnostic: this.copService?.getCOPDiagnostic() ?? null,
     }));
     app.dashboard.setGetCapabilityValuesCallback(() => {

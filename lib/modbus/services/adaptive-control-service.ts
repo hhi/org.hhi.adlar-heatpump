@@ -2596,6 +2596,15 @@ export class AdaptiveControlService {
     return this.externalTemperature;
   }
 
+  public getProcessSchemaReadings(): { forecast6h: number | null; modelConfidence: number | null } {
+    return {
+      forecast6h: this.weatherForecast.hasFreshForecast() ? this.weatherForecast.getTempAt(6) : null,
+      modelConfidence: this.device.getSetting('building_model_enabled')
+        ? this.buildingModel.getLearner().getModel().confidence
+        : null,
+    };
+  }
+
   /**
    * Get BuildingModelService instance (for other components)
    */

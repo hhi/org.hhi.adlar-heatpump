@@ -4,6 +4,7 @@
 /* eslint-disable import/extensions */
 import Homey from 'homey';
 import { COPDiagnostic, describeCOP } from '../../shared/cop-diagnostics';
+import { DeviceConstants } from '../constants';
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
 import { FAN_RPM_MULTIPLIER } from '../protocol/adlar-modbus-registers';
 import {
@@ -116,7 +117,14 @@ export class ModbusCOPService {
       }, (key) => this.device.homey.__(key)));
       return;
     }
-    const result = COPCalculator.calculateCOP(data, { enableOutlierDetection: true });
+    const maxCOP = this.device.getSetting('cop_max_threshold');
+    const result = COPCalculator.calculateCOP(data, {
+      enableOutlierDetection: true,
+      customOutlierThresholds: {
+        minCOP: DeviceConstants.MIN_VALID_COP,
+        maxCOP: typeof maxCOP === 'number' && maxCOP >= 4 && maxCOP <= 12 ? maxCOP : DeviceConstants.MAX_VALID_COP,
+      },
+    });
     this.diagnostic = describeCOP(result, data);
     const methodDisplay = formatCopMethodDisplay(result, (key) => this.device.homey.__(key));
 

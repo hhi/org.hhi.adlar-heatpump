@@ -4,9 +4,13 @@
 'use strict';
 
 (() => {
+  const curveX = (ambient) => Math.round(730 + ((ambient + 15) / 35) * 314);
+  const curveY = (target) => Math.round(1394 - ((target - 20) / 35) * 198);
+
   const SVG_TEMPLATE = [
     '<svg class="schema-svg" viewBox="0 54 1480 1510" xmlns="http://www.w3.org/2000/svg">',
     '  <defs>',
+    '    <clipPath id="sc-curve-bounds"><rect x="730" y="1196" width="314" height="198"/></clipPath>',
     '    <!-- Native Adlar Dashboard Palette (var(--c-surface-inner) / var(--c-nav-bg) / var(--c-border)) -->',
     '    <linearGradient id="bgMain" x1="0" y1="0" x2="0" y2="1">',
     '      <stop offset="0%" stop-color="var(--c-bg-top)"/>',
@@ -101,9 +105,9 @@
     '  <rect x="540" y="158" width="244" height="92" rx="10" fill="url(#cardSurface)" stroke="var(--c-border)" stroke-width="1"/>',
     '  <rect x="540" y="158" width="5" height="92" rx="2.5" fill="var(--c-teal)" stroke="none"/>',
     '  <text x="558" y="178" fill="var(--c-text-label)" font-family="sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.6">DEBIET &amp; WATERPOMP (0x0058)</text>',
-    '  <text id="sc-kpi-flow" x="558" y="212" fill="var(--c-text-main)" font-family="sans-serif" font-size="28" font-weight="800">17,8 <tspan font-size="14" fill="var(--c-text-label)" font-weight="600">L/min</tspan></text>',
-    '  <text x="682" y="202" fill="var(--c-teal)" font-family="sans-serif" font-size="11.5" font-weight="600" id="sc-kpi-pwm">PWM: 65 %</text>',
-    '  <text x="682" y="218" fill="var(--c-text-label)" font-family="sans-serif" font-size="11" id="sc-kpi-dt">ΔT: 5,0 K</text>',
+    '  <text id="sc-kpi-flow" x="558" y="205" fill="var(--c-text-main)" font-family="sans-serif" font-size="24" font-weight="800">17,8 <tspan font-size="14" fill="var(--c-text-label)" font-weight="600">L/min</tspan></text>',
+    '  <text x="558" y="222" fill="var(--c-teal)" font-family="sans-serif" font-size="11.5" font-weight="600" id="sc-kpi-pwm">PWM: 65 %</text>',
+    '  <text x="768" y="222" text-anchor="end" fill="var(--c-text-label)" font-family="sans-serif" font-size="11" id="sc-kpi-dt">ΔT: 5,0 K</text>',
     '  <rect x="558" y="230" width="210" height="7" rx="3.5" fill="var(--c-border)" stroke="none"/>',
     '  <rect id="sc-kpi-flow-bar" x="558" y="230" width="136" height="7" rx="3.5" fill="var(--c-teal)" stroke="none"/>',
     '',
@@ -509,18 +513,10 @@
     '  <text x="704" y="1150" fill="var(--c-text-h1)" font-family="sans-serif" font-size="14" font-weight="700">Stooklijn &amp; werkpunt</text>',
     '  <text x="704" y="1168" fill="var(--c-text-label)" font-family="sans-serif" font-size="11">Curve alleen bij bekende parameters</text>',
     '',
-    '  <!-- Heating Curve Grid (x=730..1044, y=1195..1395; X: -15°C to +20°C, Y: 55°C to 20°C) -->',
-    '  <text x="722" y="1200" fill="var(--c-text-label)" font-family="sans-serif" font-size="10" text-anchor="end">55°</text>',
-    '  <line x1="730" y1="1196" x2="1044" y2="1196" stroke="var(--c-badge-slate)" stroke-width="1"/>',
-    '',
-    '  <text x="722" y="1266" fill="var(--c-text-label)" font-family="sans-serif" font-size="10" text-anchor="end">40°</text>',
-    '  <line x1="730" y1="1262" x2="1044" y2="1262" stroke="var(--c-badge-slate)" stroke-width="1"/>',
-    '',
-    '  <text x="722" y="1332" fill="var(--c-text-label)" font-family="sans-serif" font-size="10" text-anchor="end">30°</text>',
-    '  <line x1="730" y1="1328" x2="1044" y2="1328" stroke="var(--c-badge-slate)" stroke-width="1"/>',
-    '',
-    '  <text x="722" y="1398" fill="var(--c-text-label)" font-family="sans-serif" font-size="10" text-anchor="end">20°</text>',
-    '  <line x1="730" y1="1394" x2="1044" y2="1394" stroke="var(--c-border)" stroke-width="1"/>',
+    ...[55, 40, 30, 20].map((temp) => (
+      `<text x="722" y="${curveY(temp) + 4}" fill="var(--c-text-label)" font-family="sans-serif" font-size="10" text-anchor="end">${temp}°</text>`
+      + `<line x1="730" y1="${curveY(temp)}" x2="1044" y2="${curveY(temp)}" stroke="var(--c-badge-slate)" stroke-width="1"/>`
+    )),
     '',
     '  <!-- Reference High Curve H4 (dimmed) -->',
     '  <polyline points="730,1196 775,1196 998,1328 1044,1328" fill="none" stroke="var(--c-border-muted)" stroke-width="1.5" stroke-dasharray="4 4"/>',
@@ -781,7 +777,7 @@
     out = out.replace(/<polyline\b[^>]*\/>/g, '');
     out = out.replace(/(<path\b[^>]*\bid="sc-chart-[^"]+"[^>]*\bd=")[^"]*/g, '$1');
     out = out.replace(/(<(?:circle|line)\b[^>]*\bid="sc-hc-(?:dot|ring|vline|hline)"[^>]*)(\/>)/g, '$1 visibility="hidden"$2');
-    return out.replace('</svg>', '<text id="sc-cop-diagnostic" x="64" y="1090" fill="var(--c-amber-light)" font-family="sans-serif" font-size="11"></text><path id="sc-hc-curve" d="" fill="none" stroke="var(--c-sky)" stroke-width="2"/></svg>');
+    return out.replace('</svg>', '<text id="sc-cop-diagnostic" x="64" y="1090" fill="var(--c-amber-light)" font-family="sans-serif" font-size="11"></text><path id="sc-hc-curve" clip-path="url(#sc-curve-bounds)" d="" fill="none" stroke="var(--c-sky)" stroke-width="2"/></svg>');
   };
 
   let currentMode = 'live';
@@ -904,8 +900,8 @@
     const bmC = pickCap(caps, 'adlar_building_c', driver);
     const bmUA = pickCap(caps, 'adlar_building_ua', driver);
     const bmTau = pickCap(caps, 'adlar_building_tau', driver);
-    const bmConf = pickCap(caps, 'adlar_building_model_confidence', driver);
-    const forecast6h = pickCap(caps, 'measure_temperature.weather_forecast_6h', driver);
+    const bmConf = snap?.liveOperation?.adaptive?.modelConfidence ?? pickCap(caps, 'adlar_building_model_confidence', driver);
+    const forecast6h = snap?.liveOperation?.adaptive?.forecast6h ?? pickCap(caps, 'measure_temperature.weather_forecast_6h', driver);
     const priceNow = pickCap(caps, 'adlar_energy_price_current', driver);
 
     const faults = snap?.status?.activeFaults || [];
@@ -962,7 +958,7 @@
       powerSource: power.source,
       copMethod: pickCap(caps, 'adlar_cop_method', driver),
       copDiagnostic: snap?.liveOperation?.copDiagnostic ?? null,
-      appCurve: snap?.diy?.active ? { slope: -snap.diy.slopeK, intercept: snap.diy.interceptB - 15 * snap.diy.slopeK } : null,
+      appCurve: snap?.diy?.active ? { slope: snap.diy.slopeK, intercept: snap.diy.interceptB + 15 * snap.diy.slopeK } : null,
       powerDetail: snap?.power?.powerSource ?? null,
       roomTemp,
       roomTarget,
@@ -1303,8 +1299,8 @@
     if (vm.t1 !== null && (vm.heatSetpoint !== null || vm.t7 !== null)) {
       const amb = Math.max(-15, Math.min(20, Number(vm.t1)));
       const target = Math.max(20, Math.min(55, Number(vm.heatSetpoint ?? vm.t7)));
-      const cx = Math.round(730 + ((amb + 15) / 35) * (1044 - 730));
-      const cy = Math.round(1196 + ((55 - target) / 35) * (1394 - 1196));
+      const cx = curveX(amb);
+      const cy = curveY(target);
       setAttr('sc-hc-vline', 'x1', cx);
       setAttr('sc-hc-vline', 'x2', cx);
       setAttr('sc-hc-hline', 'y1', cy);
@@ -1346,9 +1342,9 @@
     setText('sc-hc-diy-val', vm.appCurve ? `y = ${fmt(vm.appCurve.slope, 2)}·x + ${fmt(vm.appCurve.intercept, 1)} °C` : '—');
     let curvePath = '';
     if (vm.appCurve && Number.isFinite(vm.appCurve.slope) && Number.isFinite(vm.appCurve.intercept)) {
-      curvePath = [-15, -5, 5, 20].map((ambient, index) => {
-        const target = Math.max(20, Math.min(55, vm.appCurve.slope * ambient + vm.appCurve.intercept));
-        return `${index ? 'L' : 'M'} ${Math.round(730 + ((ambient + 15) / 35) * 314)} ${Math.round(1394 - ((target - 20) / 35) * 198)}`;
+      curvePath = [-15, 20].map((ambient, index) => {
+        const target = vm.appCurve.slope * ambient + vm.appCurve.intercept;
+        return `${index ? 'L' : 'M'} ${curveX(ambient)} ${curveY(target)}`;
       }).join(' ');
       setText('sc-hc-formula', 'Curve uit ingestelde parameters');
     }
