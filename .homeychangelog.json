@@ -1,4 +1,10 @@
 {
+  "3.16.1": {
+    "en": "Tuya: the indoor temperature sent through a flow is now also used by the building model and building insights when adaptive control is off. Switching on adaptive control now works once an indoor temperature has been received.",
+    "nl": "Tuya: de binnentemperatuur die via een flow wordt doorgegeven, wordt nu ook door het gebouwmodel en de gebouwinzichten gebruikt als de adaptieve regeling uit staat. Het inschakelen van de adaptieve regeling lukt nu zodra er een binnentemperatuur is ontvangen.",
+    "de": "Tuya: Die über einen Flow gesendete Innentemperatur wird jetzt auch vom Gebäudemodell und den Gebäudeerkenntnissen verwendet, wenn die adaptive Regelung aus ist. Das Einschalten der adaptiven Regelung funktioniert jetzt, sobald eine Innentemperatur empfangen wurde.",
+    "fr": "Tuya : la température intérieure envoyée par un flow est désormais aussi utilisée par le modèle du bâtiment et les aperçus du bâtiment lorsque le contrôle adaptatif est désactivé. L'activation du contrôle adaptatif fonctionne désormais dès qu'une température intérieure a été reçue."
+  },
   "3.16.0": {
     "en": "Wind correction now works only in the positional control mode and compares the wind with the average of the past 7 days: more wind than average gives a slightly higher supply temperature, less wind a slightly lower one. New setting: wind sensitivity of the house (sheltered, average or exposed).",
     "nl": "Windcorrectie werkt nu alleen in de positionele regelmodus en vergelijkt de wind met het gemiddelde van de afgelopen 7 dagen: meer wind dan gemiddeld geeft een iets hogere aanvoertemperatuur, minder wind een iets lagere. Nieuwe instelling: windgevoeligheid van de woning (beschut, gemiddeld of onbeschut).",

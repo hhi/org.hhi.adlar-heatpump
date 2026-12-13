@@ -16,6 +16,14 @@ import { SCOPCalculator, type COPMeasurement } from '../../lib/tuya/services/sco
 import { RollingCOPCalculator, type COPDataPoint, type RollingCOPResult } from '../../lib/shared/services/rolling-cop-calculator';
 import { ServiceCoordinator } from '../../lib/tuya/services/service-coordinator';
 import {
+  INDOOR_MEASUREMENT_CAPABILITIES,
+  INDOOR_TARGET_CAPABILITIES,
+  STORE_KEY_EXTERNAL_INDOOR_TEMP,
+  isReceivedIndoorTemperature,
+  keepIndoorMeasurement,
+  keepIndoorTarget,
+} from '../../lib/tuya/indoor-temperature-capabilities';
+import {
   buildLiveOperationWidgetState,
   type LiveOperationWidgetState,
 } from '../../lib/tuya/services/widget-state-service';
@@ -4706,13 +4714,20 @@ class MyDevice extends Homey.Device {
     ];
 
     // Adaptive Control capabilities (v2.3.1+)
+    // The indoor temperature capabilities are shared with the building model and building
+    // insights and are handled separately below (3.16.1).
     const adaptiveControlCapabilities = [
       'adlar_simulated_target',
-      'target_temperature.indoor',
-      'measure_temperature.indoor',
-      'adlar_external_indoor_temperature',
       'adaptive_control_diagnostics',
     ];
+
+    // Indoor temperature capabilities (3.16.1): kept while any feature reads them or a value was received
+    const indoorState = {
+      adaptiveControl: enableAdaptiveControl,
+      buildingModel: enableBuildingModel,
+      buildingInsights: enableBuildingInsights,
+      indoorTemperatureReceived: isReceivedIndoorTemperature(this.getStoreValue(STORE_KEY_EXTERNAL_INDOOR_TEMP)),
+    };
 
     // Process power capabilities
     await this.processCapabilityGroup(powerCapabilities, enablePowerMeasurements, 'power measurement');
@@ -4734,6 +4749,10 @@ class MyDevice extends Homey.Device {
 
     // Process adaptive control capabilities (v2.3.1+)
     await this.processCapabilityGroup(adaptiveControlCapabilities, enableAdaptiveControl, 'adaptive control');
+
+    // Process indoor temperature capabilities (3.16.1)
+    await this.processCapabilityGroup(INDOOR_MEASUREMENT_CAPABILITIES, keepIndoorMeasurement(indoorState), 'indoor temperature');
+    await this.processCapabilityGroup(INDOOR_TARGET_CAPABILITIES, keepIndoorTarget(indoorState), 'desired indoor temperature');
   }
 
   /**

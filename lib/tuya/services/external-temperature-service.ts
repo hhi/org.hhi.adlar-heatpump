@@ -128,6 +128,20 @@ export class ExternalTemperatureService {
         : null;
       const changed = this.lastChangedTimestamp === 0 || !sameIndoorReading(previous, temperature);
 
+      // 3.16.1: the value must land where adaptive control, the building model and building
+      // insights read it. The capability is missing when it was removed while none of those
+      // features was on; a received value brings it back instead of being skipped silently.
+      if (!this.device.hasCapability('measure_temperature.indoor')) {
+        try {
+          await this.device.addCapability('measure_temperature.indoor');
+          this.logger('ExternalTemperatureService: Added measure_temperature.indoor for the received indoor temperature');
+        } catch (addError) {
+          this.logger('ExternalTemperatureService: Could not add measure_temperature.indoor', {
+            error: (addError as Error).message,
+          });
+        }
+      }
+
       // Update NEW capability (v2.3.5+)
       if (this.device.hasCapability('measure_temperature.indoor')) {
         await this.device.setCapabilityValue('measure_temperature.indoor', temperature);
