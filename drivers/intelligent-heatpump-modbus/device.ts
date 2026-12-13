@@ -4,6 +4,7 @@
 import os from 'os';
 import Homey from 'homey';
 import { DataSnapshot } from '../../lib/modbus/protocol/adlar2-modbus-service';
+import { describeFault } from '../../lib/modbus/protocol/adlar-modbus-registers';
 import { Logger, LogLevel } from '../../lib/shared/logger';
 import { BuildingModelLearner } from '../../lib/shared/adaptive/building-model-learner';
 import { ServiceCoordinator } from '../../lib/modbus/services/service-coordinator';
@@ -17,7 +18,6 @@ import {
   backwaterModeToEnumId,
 } from '../../lib/modbus/protocol/adlar-enum-mappers';
 import { RegisterChangeEntry } from '../../lib/modbus/protocol/modbus-tcp-service';
-import { FAULT_DESCRIPTIONS } from '../../lib/modbus/protocol/adlar-fault-descriptions';
 import { ModbusCOPService } from '../../lib/modbus/services/modbus-cop-service';
 import { RollingCOPCalculator } from '../../lib/shared/services/rolling-cop-calculator';
 import { DeviceConstants } from '../../lib/modbus/constants';
@@ -747,7 +747,7 @@ class AdlarModbusDevice extends Homey.Device {
       set(
         'adlar_fault_active',
         faults.length > 0
-          ? faults.map((f: string) => FAULT_DESCRIPTIONS[f] ?? f).join('; ')
+          ? faults.map((f: string) => describeFault(f)).join('; ')
           : '',
       );
     }
