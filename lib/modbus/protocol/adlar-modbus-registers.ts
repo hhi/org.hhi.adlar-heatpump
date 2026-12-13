@@ -2542,9 +2542,19 @@ export const POLL_GROUP_ONCE = { // v2.2
 // ============================================================================
 
 /**
- * Decode alle actieve faults uit de 3 globale fault registers
+ * Decode alle actieve faults uit de storingsregisters 0x0002–0x0009: de drie globale registers
+ * (F1–F3) en compressor en aandrijving van systeem 1 (SYS1_F1, SYS1_F2, SYS1_D1–SYS1_D3).
  */
-export function decodeFaults(fault1: number, fault2: number, fault3: number): string[] {
+export function decodeFaults(
+  fault1: number,
+  fault2: number,
+  fault3: number,
+  sys1Fault1 = 0,
+  sys1Fault2 = 0,
+  sys1Drive1 = 0,
+  sys1Drive2 = 0,
+  sys1Drive3 = 0,
+): string[] {
   const active: string[] = [];
 
   const check = (value: number, bits: Record<string, number>, prefix: string) => {
@@ -2558,8 +2568,26 @@ export function decodeFaults(fault1: number, fault2: number, fault3: number): st
   check(fault1, FAULT_1_BITS, 'F1');
   check(fault2, FAULT_2_BITS, 'F2');
   check(fault3, FAULT_3_BITS, 'F3');
+  check(sys1Fault1, SYS1_FAULT_1_BITS, 'SYS1_F1');
+  check(sys1Fault2, SYS1_FAULT_2_BITS, 'SYS1_F2');
+  check(sys1Drive1, SYS1_DRIVE_FAULT_1_BITS, 'SYS1_D1');
+  check(sys1Drive2, SYS1_DRIVE_FAULT_2_BITS, 'SYS1_D2');
+  check(sys1Drive3, SYS1_DRIVE_FAULT_3_BITS, 'SYS1_D3');
 
   return active;
+}
+
+/** Afkortingen in de bitnamen die als hoofdletters blijven staan */
+const FAULT_ACRONYMS = new Set(['AC', 'AHS', 'DC', 'DSP', 'EEPROM', 'HW', 'HX', 'IPM', 'PFC', 'PIM']);
+
+/**
+ * Leesbare omschrijving van een storingscode uit decodeFaults: de bitnaam uit de registerkaart.
+ * `F1.WRONG_PHASE` → `Wrong phase`, `SYS1_D1.IPM_OVERCURRENT` → `IPM overcurrent`.
+ */
+export function describeFault(code: string): string {
+  const name = code.includes('.') ? code.slice(code.indexOf('.') + 1) : code;
+  const text = name.split('_').map((word) => (FAULT_ACRONYMS.has(word) ? word : word.toLowerCase())).join(' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**

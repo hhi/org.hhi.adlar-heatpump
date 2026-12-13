@@ -3,8 +3,7 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
-import { MODE_OPTIONS } from '../protocol/adlar-modbus-registers';
-import { FAULT_DESCRIPTIONS } from '../protocol/adlar-fault-descriptions';
+import { MODE_OPTIONS, describeFault } from '../protocol/adlar-modbus-registers';
 import { userModeToWorkModeId } from '../protocol/adlar-enum-mappers';
 
 const CARD_PROFILES: Record<string, { threshold: number; stateField: string }> = {
@@ -85,8 +84,8 @@ export class SnapshotTriggerService {
     const newFaults = currentFaults.filter((f) => !this._lastActiveFaults.includes(f));
     for (const fault of newFaults) {
       trigger('fault_detected_modbus',
-        { fault_code: fault, fault_description: FAULT_DESCRIPTIONS[fault] ?? fault },
-        { faultCode: fault, fault_description: FAULT_DESCRIPTIONS[fault] ?? fault });
+        { fault_code: fault, fault_description: describeFault(fault) },
+        { faultCode: fault, fault_description: describeFault(fault) });
     }
     this._lastActiveFaults = [...currentFaults];
   }

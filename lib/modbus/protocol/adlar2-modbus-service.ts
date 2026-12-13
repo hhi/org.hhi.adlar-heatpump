@@ -782,6 +782,11 @@ export class Adlar2ModbusService extends EventEmitter {
         this.tcp.u16(STATUS_REGISTER_MAP.faultState1.address),
         this.tcp.u16(STATUS_REGISTER_MAP.faultState2.address),
         this.tcp.u16(STATUS_REGISTER_MAP.faultState3.address),
+        this.tcp.u16(STATUS_REGISTER_MAP.sys1FaultState1.address),
+        this.tcp.u16(STATUS_REGISTER_MAP.sys1FaultState2.address),
+        this.tcp.u16(STATUS_REGISTER_MAP.sys1DriveFault1.address),
+        this.tcp.u16(STATUS_REGISTER_MAP.sys1DriveFault2.address),
+        this.tcp.u16(STATUS_REGISTER_MAP.sys1DriveFault3.address),
       ),
     };
   }
