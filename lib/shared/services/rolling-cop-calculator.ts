@@ -336,23 +336,25 @@ export class RollingCOPCalculator {
   }
 
   /**
-   * Export data for persistence (e.g., to device settings)
+   * Export data for persistence (device store)
+   *
+   * Only the data points: the config holds the device and logger callbacks, which do not
+   * survive JSON, and always comes from the constructor.
    */
-  public exportData(): { dataPoints: COPDataPoint[]; config: RollingCOPConfig } {
+  public exportData(): { dataPoints: COPDataPoint[] } {
     return {
       dataPoints: this.dataPoints,
-      config: this.config,
     };
   }
 
   /**
    * Import data from persistence
+   *
+   * A stored `config` (older versions) is ignored: as JSON its `device` became `{}`, which
+   * would replace the device callbacks and break the COP flow-card triggers.
    */
-  public importData(data: { dataPoints: COPDataPoint[]; config?: Partial<RollingCOPConfig> }): void {
+  public importData(data: { dataPoints: COPDataPoint[]; config?: unknown }): void {
     this.dataPoints = data.dataPoints || [];
-    if (data.config) {
-      Object.assign(this.config, data.config);
-    }
     this.cleanOldDataPoints();
   }
 
