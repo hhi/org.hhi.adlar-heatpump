@@ -3,6 +3,7 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import Homey from 'homey';
+import type { RollingCOPCalculator } from '../../shared/services/rolling-cop-calculator';
 import { TuyaErrorCategorizer } from '../../shared/error-types';
 import { estimatePreHeatDuration } from '../../shared/utils/preheat-calculator';
 import { clampIndoorTarget } from '../../shared/utils/indoor-target';
@@ -104,7 +105,6 @@ export class FlowCardManagerService {
   private isInitialized = false;
   private initializationRetryTimer: NodeJS.Timeout | null = null;
   private dailyReportTimer: NodeJS.Timeout | null = null;
-  private dailyReportInterval: NodeJS.Timeout | null = null;
   private hourlyScoreInterval: NodeJS.Timeout | null = null;
   private initReportScheduled: boolean = false;
   /** Handle for the one-time init performance report timeout (ADR-022) */
@@ -561,21 +561,8 @@ export class FlowCardManagerService {
       const copTrendListener = copTrendCard.registerRunListener(async (args) => {
         this.logger('FlowCardManagerService: COP trend analysis triggered', { args });
 
-        // Get service coordinator to access RollingCOPCalculator
-        const { serviceCoordinator } = this.device as unknown as {
-          serviceCoordinator?: {
-            getRollingCOPCalculator: () => {
-              getTrendAnalysis: (hours: number) => { trend: string; strength: number; trendKey: string } | null;
-            };
-          };
-        };
-
-        if (!serviceCoordinator) {
-          this.logger('FlowCardManagerService: Service coordinator not available');
-          return false;
-        }
-
-        const rollingCOPCalculator = serviceCoordinator.getRollingCOPCalculator();
+        const device = (args.device ?? this.device) as Homey.Device & { getRollingCOPCalculator(): RollingCOPCalculator | null };
+        const rollingCOPCalculator = device.getRollingCOPCalculator();
         if (!rollingCOPCalculator) {
           this.logger('FlowCardManagerService: RollingCOPCalculator not available');
           return false;
@@ -589,9 +576,6 @@ export class FlowCardManagerService {
           return false;
         }
 
-        // The flow card uses !{{improving|stable|degrading}} syntax
-        // This means args will have the selected value, and we check if it matches
-        // The trend value from getTrendAnalysis is 'improving', 'stable', or 'degrading'
         this.logger('FlowCardManagerService: COP trend analysis result', {
           hours,
           trend: trendAnalysis.trend,
@@ -599,10 +583,7 @@ export class FlowCardManagerService {
           trendKey: trendAnalysis.trendKey,
         });
 
-        // Note: Homey's !{{option1|option2|option3}} returns true for first option, false for others
-        // So we return true if trend matches the "improving" state, false otherwise
-        // This is controlled by the flow card UI selection
-        return trendAnalysis.trend === 'improving';
+        return trendAnalysis.trend === (args.trend ?? 'improving');
       });
       this.flowCardListeners.set('cop_trend_analysis_aurora3', copTrendListener);
 
@@ -1061,7 +1042,7 @@ export class FlowCardManagerService {
 
       // Schedule daily report at 23:00 only if not already scheduled.
       // The timer must survive updateFlowCards() calls — it is only cleared in destroy().
-      if (this.dailyReportTimer === null && this.dailyReportInterval === null) {
+      if (this.dailyReportTimer === null) {
         this.scheduleDailyReportTimer(this.reportReadyTriggerCard);
       }
 
@@ -1142,27 +1123,17 @@ export class FlowCardManagerService {
 
   /**
    * Schedule daily performance report trigger at 23:00 local time.
-   * Uses setTimeout to align to the next 23:00, then setInterval for subsequent days.
+   * Recalculate the local deadline each day, including daylight-saving changes.
    */
-  private scheduleDailyReportTimer(triggerCard: unknown): void {
+  private scheduleDailyReportTimer(triggerCard: unknown, from: Date = new Date()): void {
     // Clear any existing timer
     if (this.dailyReportTimer !== null) {
       this.device.homey.clearTimeout(this.dailyReportTimer);
       this.dailyReportTimer = null;
     }
-    if (this.dailyReportInterval !== null) {
-      this.device.homey.clearInterval(this.dailyReportInterval);
-      this.dailyReportInterval = null;
-    }
 
-    // Calculate ms until next 23:00
-    const now = new Date();
-    const next2300 = new Date();
-    next2300.setHours(23, 0, 0, 0);
-    if (now >= next2300) {
-      next2300.setDate(next2300.getDate() + 1);
-    }
-    const msUntil2300 = next2300.getTime() - now.getTime();
+    const next2300 = nextLocalTime(23, 0, resolveHomeyTimezone(this.device.homey), from);
+    const msUntil2300 = Math.max(0, next2300.getTime() - Date.now());
 
     this.logger(`FlowCardManagerService: Daily report scheduled in ${(msUntil2300 / 3600000).toFixed(1)}h (${next2300.toISOString()})`);
 
@@ -1180,23 +1151,9 @@ export class FlowCardManagerService {
       }
     };
 
-    // First fire: align to 23:00
-    this.dailyReportTimer = this.device.homey.setTimeout(() => {
-      fireDailyReport()
-        .then(() => {
-          // Subsequent fires: every 24 hours
-          this.dailyReportInterval = this.device.homey.setInterval(
-            () => {
-              fireDailyReport().catch((error) => {
-                this.logger('FlowCardManagerService: Scheduled daily report failed:', error);
-              });
-            },
-            24 * 60 * 60 * 1000,
-          );
-        })
-        .catch((error) => {
-          this.logger('FlowCardManagerService: Initial daily report schedule failed:', error);
-        });
+    this.dailyReportTimer = this.device.homey.setTimeout(async () => {
+      this.scheduleDailyReportTimer(triggerCard, new Date(Math.max(next2300.getTime(), Date.now())));
+      await fireDailyReport();
     }, msUntil2300);
   }
 
@@ -1211,7 +1168,7 @@ export class FlowCardManagerService {
       const getSeasonalModeListener = getSeasonalModeCard.registerRunListener(async () => {
         this.logger('FlowCardManagerService: Get seasonal mode action triggered');
 
-        const result = SeasonalModeCalculator.getCurrentSeason();
+        const result = SeasonalModeCalculator.getCurrentSeason(new Date(), resolveHomeyTimezone(this.device.homey));
 
         this.logger(`FlowCardManagerService: Seasonal mode=${result.mode}, heating=${result.isHeatingSeason}, days_until_change=${result.daysUntilSeasonChange}`);
 
@@ -1459,7 +1416,7 @@ export class FlowCardManagerService {
     });
     this.flowCardListeners.clear();
 
-    // Note: dailyReportTimer and dailyReportInterval are intentionally NOT cleared here.
+    // Note: dailyReportTimer is intentionally NOT cleared here.
     // The 23:00 scheduler lifecycle is independent from flow card re-registration.
     // Timers are only cleared in destroy() when the service is fully shut down.
 
@@ -1866,10 +1823,6 @@ export class FlowCardManagerService {
     if (this.dailyReportTimer !== null) {
       this.device.homey.clearTimeout(this.dailyReportTimer);
       this.dailyReportTimer = null;
-    }
-    if (this.dailyReportInterval !== null) {
-      this.device.homey.clearInterval(this.dailyReportInterval);
-      this.dailyReportInterval = null;
     }
 
     // Clear init performance report timeout (ADR-022)

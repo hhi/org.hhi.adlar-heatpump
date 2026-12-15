@@ -202,6 +202,30 @@ test('building insights only – indoor and desired temperature stay', async () 
   assert.strictEqual(device.hasCapability(TARGET), true);
 });
 
+test('building insights visibility follows newSettings before Homey saves the toggle', async () => {
+  const { device } = await deviceWith({ building_insights_enabled: true, building_model_enabled: true });
+  const insights = ['building_insight_insulation', 'building_insight_preheating', 'building_insight_thermal_storage',
+    'building_insight_profile', 'building_insights_diagnostics'];
+  const visibilityAtEvaluation = [];
+  device.logger = { info: () => {} };
+  device.serviceCoordinator.onSettings = async () => {
+    visibilityAtEvaluation.push(insights.map((capability) => device.hasCapability(capability)));
+  };
+
+  for (const enabled of [false, true]) {
+    const oldSettings = { building_insights_enabled: !enabled };
+    const newSettings = { building_insights_enabled: enabled };
+    await device.onSettings({ oldSettings, newSettings, changedKeys: ['building_insights_enabled'] });
+    for (const capability of insights) {
+      assert.strictEqual(device.hasCapability(capability), enabled, capability);
+    }
+    assert.strictEqual(device.hasCapability(INDOOR), true, 'building model still uses indoor temperature');
+    await device.setSettings(newSettings);
+  }
+
+  assert.deepStrictEqual(visibilityAtEvaluation, [insights.map(() => false), insights.map(() => true)]);
+});
+
 test('everything on (as on the own Homey Pro) – the model sees the flow value', async () => {
   const { device, adaptive } = await deviceWith({
     building_model_enabled: true, building_insights_enabled: true, adaptive_control_enabled: true,

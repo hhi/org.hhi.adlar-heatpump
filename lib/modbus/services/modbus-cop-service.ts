@@ -244,6 +244,7 @@ export class ModbusCOPService {
 
     const monthly = this.rollingCOP.getMonthlyCOP();
     if (monthly) set('adlar_cop_monthly', Number(monthly.averageCOP.toFixed(2)));
+    this.rollingCOP.checkAndTriggerCOPChanges(daily?.averageCOP, monthly?.averageCOP);
 
     const scopResult = this.scopCalc.calculateSCOP();
     if (scopResult) {

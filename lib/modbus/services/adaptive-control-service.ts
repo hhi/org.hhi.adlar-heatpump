@@ -51,7 +51,7 @@ import {
 } from '../adaptive/weighted-decision-maker';
 import { WindCorrectionService } from './wind-correction-service';
 import { WeatherForecastService, type ForecastAdvice } from '../../shared/services/weather-forecast-service';
-import { formatHourMinute, resolveHomeyTimezone, startOfLocalDay } from '../../shared/utils/time-format';
+import { formatHourMinute, resolveHomeyTimezone } from '../../shared/utils/time-format';
 import { DeviceConstants } from '../constants';
 import { withWriteOrigin } from '../protocol/write-origin';
 
@@ -207,8 +207,6 @@ export class AdaptiveControlService {
 
   // Energy price tracking (for change detection and flow card triggers)
   private lastPriceCategory: string | null = null; // Track category changes
-  private lastDailyCostCheck: number = 0; // Rate limit daily cost checks
-  private dailyCostThresholdTriggered = false; // Reset daily at midnight
 
   // Block detection state (v2.5.0+)
   private lastCheapestBlockStart: number = 0; // Timestamp of last cheapest block start
@@ -1232,7 +1230,6 @@ export class AdaptiveControlService {
 
           // Check and trigger flow cards
           await this.checkPriceThresholdCrossed();
-          await this.checkDailyCostThreshold();
 
           // Step 4D: Price Block Detection (v2.5.0+)
           await this.detectPriceBlocks();
@@ -2798,72 +2795,6 @@ export class AdaptiveControlService {
       this.lastPriceCategory = currentPrice.category;
     } catch (err) {
       this.logger('Failed to check price threshold:', err);
-    }
-  }
-
-  /**
-   * Check if daily cost exceeded user-defined threshold and trigger flow card
-   * Rate-limited to prevent spam (max 1 trigger per hour)
-   * Resets daily at midnight
-   */
-  private async checkDailyCostThreshold(): Promise<void> {
-    try {
-      const now = Date.now();
-      // Start of today in Homey's timezone (the app process runs in UTC)
-      const timeZone = resolveHomeyTimezone(this.device.homey);
-      const today = startOfLocalDay(new Date(now), timeZone);
-
-      // Reset trigger flag at midnight
-      if (now - today.getTime() < this.controlIntervalMs) {
-        this.dailyCostThresholdTriggered = false;
-      }
-
-      // Rate limiting: max 1 check per hour
-      if (now - this.lastDailyCostCheck < 60 * 60 * 1000) {
-        return;
-      }
-      this.lastDailyCostCheck = now;
-
-      // Get daily consumption and calculate cost
-      const dailyConsumption = (this.device.getCapabilityValue('adlar_external_energy_daily') as number) || 0;
-      if (dailyConsumption === 0) {
-        return; // No consumption data available
-      }
-
-      const dailyCost = this.energyOptimizer.calculateDailyCost(dailyConsumption, timeZone);
-
-      // Check against user-defined threshold (default €10)
-      const costThreshold = (await this.device.getSetting('daily_cost_threshold')) || 10;
-
-      if (dailyCost > costThreshold && !this.dailyCostThresholdTriggered) {
-        this.logger(
-          `Daily cost threshold exceeded: €${dailyCost.toFixed(2)} > €${costThreshold} `
-          + `(${dailyConsumption.toFixed(1)} kWh consumed)`,
-        );
-
-        // Calculate average price today
-        const todayPrices = this.energyOptimizer.getPriceData().filter((p) => p.timestamp >= today.getTime());
-        const avgPrice = todayPrices.length > 0
-          ? todayPrices.reduce((sum, p) => sum + p.price, 0) / todayPrices.length
-          : 0;
-
-        await this.device.homey.flow
-          .getDeviceTriggerCard('daily_cost_threshold')
-          .trigger(
-            this.device,
-            {
-              daily_cost: dailyCost,
-              daily_consumption: dailyConsumption,
-              average_price: avgPrice,
-            },
-            { threshold: costThreshold }, // Args for filtering in flow
-          )
-          .catch((err) => this.logger('Failed to trigger daily_cost_threshold:', err));
-
-        this.dailyCostThresholdTriggered = true; // Prevent retriggering today
-      }
-    } catch (err) {
-      this.logger('Failed to check daily cost threshold:', err);
     }
   }
 

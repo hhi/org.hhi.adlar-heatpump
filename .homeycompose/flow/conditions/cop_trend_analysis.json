@@ -7,10 +7,10 @@
     "fr": "Analyse de tendance COP"
   },
   "titleFormatted": {
-    "en": "COP trend is !{{improving|stable|degrading}} over [[hours]] hours",
-    "nl": "COP trend is !{{verbeterend|stabiel|verslechterend}} over [[hours]] uur",
-    "de": "COP-Trend ist !{{verbessernd|stabil|verschlechternd}} über [[hours]] Stunden",
-    "fr": "La tendance COP est !{{en amélioration|stable|en dégradation}} sur [[hours]] heures"
+    "en": "COP trend !{{is|is not}} [[trend]] over [[hours]] hours",
+    "nl": "COP-trend !{{is|is niet}} [[trend]] over [[hours]] uur",
+    "de": "COP-Trend !{{ist|ist nicht}} [[trend]] über [[hours]] Stunden",
+    "fr": "La tendance COP !{{est|n’est pas}} [[trend]] sur [[hours]] heures"
   },
   "hint": {
     "en": "Check the COP performance trend over a specified time period",
@@ -43,6 +43,46 @@
         "de": "Anzahl der zu analysierenden Stunden",
         "fr": "Nombre d'heures à analyser"
       }
+    },
+    {
+      "type": "dropdown",
+      "name": "trend",
+      "required": false,
+      "title": {
+        "en": "Trend",
+        "nl": "Trend",
+        "de": "Trend",
+        "fr": "Tendance"
+      },
+      "values": [
+        {
+          "id": "improving",
+          "title": {
+            "en": "improving",
+            "nl": "verbeterend",
+            "de": "steigend",
+            "fr": "en amélioration"
+          }
+        },
+        {
+          "id": "stable",
+          "title": {
+            "en": "stable",
+            "nl": "stabiel",
+            "de": "stabil",
+            "fr": "stable"
+          }
+        },
+        {
+          "id": "degrading",
+          "title": {
+            "en": "degrading",
+            "nl": "verslechterend",
+            "de": "sinkend",
+            "fr": "en dégradation"
+          }
+        }
+      ]
     }
   ]
 }

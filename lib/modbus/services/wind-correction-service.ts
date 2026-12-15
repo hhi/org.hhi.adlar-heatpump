@@ -120,7 +120,6 @@ export interface WindCorrectionRequest {
 export class WindCorrectionService {
   private device: Homey.Device;
   private logger: (message: string, ...args: unknown[]) => void;
-  private lastReceivedTimestamp: number = 0;
   private weatherForecast: IWeatherForecastService | null = null;
 
   // Reference wind: hourly means of the last 7 days, plus the hour being collected
@@ -162,18 +161,7 @@ export class WindCorrectionService {
           .slice(-REFERENCE_WINDOW_HOURS);
       }
 
-      // Restore flow card timestamp so TTL check survives app restarts
-      const storedTs = this.device.getStoreValue('external_wind_speed_timestamp') as number | null;
-      if (storedTs && typeof storedTs === 'number') {
-        this.lastReceivedTimestamp = storedTs;
-      }
-
-      this.logger('WindCorrectionService: Restored state', {
-        referenceHours: this.referenceHours.length,
-        flowCardAge: this.lastReceivedTimestamp > 0
-          ? `${Math.round((Date.now() - this.lastReceivedTimestamp) / 60000)} min`
-          : null,
-      });
+      this.logger('WindCorrectionService: Restored reference hours', this.referenceHours.length);
     } catch (error) {
       this.logger('WindCorrectionService: Error restoring state', {
         error: (error as Error).message,
@@ -222,8 +210,9 @@ export class WindCorrectionService {
       // Priority 1: Flow card input (local sensor / KNMI / weather app) — only if within TTL
       if (this.device.hasCapability('adlar_external_wind_speed')) {
         const windSpeed = this.device.getCapabilityValue('adlar_external_wind_speed') as number | null;
-        const isFlowCardFresh = this.lastReceivedTimestamp > 0
-          && (Date.now() - this.lastReceivedTimestamp) < WindCorrectionService.FLOW_CARD_TTL_MS;
+        const receivedAt = this.device.getStoreValue('external_wind_speed_timestamp');
+        const isFlowCardFresh = typeof receivedAt === 'number' && receivedAt > 0
+          && (Date.now() - receivedAt) < WindCorrectionService.FLOW_CARD_TTL_MS;
 
         if (windSpeed !== null && windSpeed !== undefined && windSpeed >= 0 && windSpeed <= 200 && isFlowCardFresh) {
           return windSpeed;
@@ -272,11 +261,12 @@ export class WindCorrectionService {
       // Store for persistence
       await this.device.setStoreValue('external_wind_speed', windSpeed);
 
-      this.lastReceivedTimestamp = Date.now();
+      const receivedAt = Date.now();
+      await this.device.setStoreValue('external_wind_speed_timestamp', receivedAt);
 
       this.logger('WindCorrectionService: Received external wind speed', {
         windSpeed,
-        timestamp: new Date(this.lastReceivedTimestamp).toISOString(),
+        timestamp: new Date(receivedAt).toISOString(),
       });
 
     } catch (error) {
@@ -366,7 +356,6 @@ export class WindCorrectionService {
    */
   async destroy(): Promise<void> {
     await this.persistReferenceHours();
-    this.lastReceivedTimestamp = 0;
     this.logger('WindCorrectionService: Destroyed');
   }
 }

@@ -1552,24 +1552,6 @@
         "attr": { "min": 0.0, "max": 3.0, "step": 0.5 }
       },
       {
-        "id": "daily_cost_threshold",
-        "type": "number",
-        "label": {
-          "en": "Daily Cost Alert Threshold (€)",
-          "nl": "Dagelijkse Kosten Waarschuwings Drempel (€)",
-          "de": "Tägliche Kosten-Warnschwelle (€)",
-          "fr": "Seuil d'Alerte de Coût Quotidien (€)"
-        },
-        "hint": {
-          "en": "Trigger flow card when daily energy cost exceeds this amount. Used for budget monitoring. Default: €10",
-          "nl": "Activeer flow card wanneer dagelijkse energiekosten dit bedrag overschrijden. Gebruikt voor budgetbewaking. Standaard: €10",
-          "de": "Flow-Karte auslösen, wenn die täglichen Energiekosten diesen Betrag überschreiten. Für Budgetüberwachung. Standard: €10",
-          "fr": "Déclencher la carte flow lorsque le coût énergétique quotidien dépasse ce montant. Utilisé pour la surveillance du budget. Défaut: €10"
-        },
-        "value": 10,
-        "attr": { "min": 1, "max": 50, "step": 0.5 }
-      },
-      {
         "id": "adaptive_price_block_hours",
         "type": "number",
         "label": {

@@ -120,6 +120,11 @@ interface RegisterMeta {
   pollGroups?: string[];
 }
 
+function signedRegisterValue(raw: number, meta?: RegisterMeta, range?: ParameterBankRange): number {
+  const signed = meta?.signed || range?.status === 'available' || meta?.isTemperatureRegister || (meta?.min ?? 0) < 0;
+  return signed && raw > 0x7FFF ? raw - 0x10000 : raw;
+}
+
 interface RegisterBlock {
   definitionBank?: (typeof PARAMETER_LIMIT_BANKS)[number];
   id: string;
@@ -530,9 +535,12 @@ export class DashboardService {
     const log = this.getChangeLog(mode);
     const entries: object[] = [];
 
+    const bankRanges = new Map((this.getParameterRanges?.() ?? []).map((range) => [range.address, range]));
     const decodeRaw = (addr: number, raw: number | null): number | null => {
       if (raw === null) return null;
-      return Math.round(scaleRegisterValue(addr, raw, tempScale) * 1000) / 1000;
+      const meta = metaMap.get(addr);
+      const value = signedRegisterValue(raw, meta, bankRanges.get(addr));
+      return Math.round(scaleRegisterValue(addr, value, tempScale, meta?.multiply) * 1000) / 1000;
     };
 
     for (const [addr, entry] of log) {
@@ -597,8 +605,7 @@ export class DashboardService {
       const meta = registerMeta.get(address);
       const multiply = meta?.multiply ?? 1;
       const bankRange = bankRanges.get(address);
-      const isSigned = meta?.signed === true || bankRange?.status === 'available' || meta?.isTemperatureRegister === true || (meta?.min !== undefined && meta.min < 0);
-      const rawValue = isSigned && wireRawValue > 0x7FFF ? wireRawValue - 0x10000 : wireRawValue;
+      const rawValue = signedRegisterValue(wireRawValue, meta, bankRange);
       const scaledValue = meta?.isCoil
         ? null
         : Math.round(scaleRegisterValue(address, rawValue, tempScale, multiply) * 10) / 10;

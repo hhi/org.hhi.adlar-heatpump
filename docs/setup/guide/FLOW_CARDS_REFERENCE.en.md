@@ -602,8 +602,8 @@ optimizer)
 Tokens: Today's Total Cost (€), Today's Consumption (kWh), Average Price Today
 (€/kWh)
 
-**Example:** get one notification a day when energy costs exceed an amount. Only
-works with price optimization and an external energy measurement.
+**Example:** get one notification a day when energy costs exceed an amount.
+Requires price optimization and measured consumption.
 
 ```text
 WHEN Daily cost exceeded €5
@@ -1322,6 +1322,7 @@ Modbus
 Check the COP performance trend over a specified time period
 
 - Time period : number, 1 to 168 h
+- Trend: improving, stable, degrading
 
 **Example:** a weekly efficiency check.
 
