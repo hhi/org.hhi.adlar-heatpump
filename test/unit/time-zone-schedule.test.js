@@ -318,3 +318,37 @@ for (const [driver, FlowCardManagerService, cardId] of preHeatDrivers) {
     }
   });
 }
+
+test('the season switches at local midnight on both boundaries', () => {
+  const { SeasonalModeCalculator } = require('../../.homeybuild/lib/shared/seasonal-mode-calculator');
+  const mode = (date) => SeasonalModeCalculator.getCurrentSeason(new Date(date), TZ).mode;
+  assert.strictEqual(mode('2026-05-15T21:59Z'), 'heating');
+  assert.strictEqual(mode('2026-05-15T22:00Z'), 'cooling');
+  assert.strictEqual(mode('2026-09-30T21:59Z'), 'cooling');
+  assert.strictEqual(mode('2026-09-30T22:00Z'), 'heating');
+});
+
+for (const Service of [TuyaFlowCards, ModbusFlowCards, Aurora3FlowCards]) {
+  test('the daily report realigns to local 23:00 across the spring DST change', async () => {
+    const homey = createHomey();
+    const service = new Service({ device: { homey } });
+    const report = [];
+    const at = Date.parse('2026-03-28T22:00Z');
+    mock.timers.enable({ apis: ['Date'], now: at - HOUR_MS });
+    try {
+      service.generateAndStoreReport = async () => ({});
+      service.scheduleDailyReportTimer({
+        trigger: async () => {
+          report.push(Date.now());
+        },
+      });
+      assert.strictEqual(homey.timeouts[0].ms, HOUR_MS);
+      mock.timers.setTime(at);
+      await homey.fireNext();
+      assert.deepStrictEqual(report, [at]);
+      assert.strictEqual(homey.timeouts[0].ms, 23 * HOUR_MS);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+}

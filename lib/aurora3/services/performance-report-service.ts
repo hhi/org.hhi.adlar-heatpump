@@ -174,7 +174,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       delta_high: 'Groot verschil tussen aanvoer- en retourtemperatuur (gemiddeld {value} K) — controleer waterdebiet en filter',
       no_flow: 'Geen waterdebiet gemeten terwijl de compressor verwarmde — controleer de circulatiepomp',
       disconnect_high: 'Veel verbindingsonderbrekingen vandaag ({count}) — controleer de netwerkverbinding',
-      fault_active: 'Storingscode {fault} is actief — zie de storingsmelding van de warmtepomp',
+      fault_active: 'Actieve storingen: {fault} — zie de storingsmelding van de warmtepomp',
       connection_lost: 'Geen verbinding met de warmtepomp op het moment van het rapport',
     },
     summaryTemplate: 'Je warmtepomp presteert {rating} ({score}/100 op basis van {scored} van {total} beoordeelde onderdelen).',
@@ -220,7 +220,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       telemetry: '{ok} van {n} controles in orde ({samples} momentopnames in 24 uur)',
       disconnects: '{count} verbindingsonderbrekingen vandaag',
       no_fault: 'geen storing',
-      fault: 'storing {value}',
+      fault: 'actieve storingen: {value}',
       connection_lost: 'geen verbinding',
     },
   },
@@ -237,7 +237,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       delta_high: 'Large difference between supply and return temperature (average {value} K) — check water flow and filter',
       no_flow: 'No water flow measured while the compressor was heating — check the circulation pump',
       disconnect_high: 'Many connection interruptions today ({count}) — check the network connection',
-      fault_active: 'Fault code {fault} is active — see the heat pump\'s fault message',
+      fault_active: 'Active faults: {fault} — see the heat pump\'s fault message',
       connection_lost: 'No connection to the heat pump at the time of the report',
     },
     summaryTemplate: 'Your heat pump is performing {rating} ({score}/100 based on {scored} of {total} assessed parts).',
@@ -283,7 +283,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       telemetry: '{ok} of {n} checks OK ({samples} samples in 24 hours)',
       disconnects: '{count} connection interruptions today',
       no_fault: 'no fault',
-      fault: 'fault {value}',
+      fault: 'active faults: {value}',
       connection_lost: 'no connection',
     },
   },
@@ -300,7 +300,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       delta_high: 'Großer Unterschied zwischen Vorlauf- und Rücklauftemperatur (durchschnittlich {value} K) — Wasserdurchfluss und Filter prüfen',
       no_flow: 'Kein Wasserdurchfluss gemessen, während der Kompressor heizte — Umwälzpumpe prüfen',
       disconnect_high: 'Viele Verbindungsunterbrechungen heute ({count}) — Netzwerkverbindung prüfen',
-      fault_active: 'Fehlercode {fault} ist aktiv — siehe Fehlermeldung der Wärmepumpe',
+      fault_active: 'Aktive Störungen: {fault} — siehe Fehlermeldung der Wärmepumpe',
       connection_lost: 'Keine Verbindung zur Wärmepumpe zum Zeitpunkt des Berichts',
     },
     summaryTemplate: 'Ihre Wärmepumpe arbeitet {rating} ({score}/100 basierend auf {scored} von {total} bewerteten Bereichen).',
@@ -346,7 +346,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       telemetry: '{ok} von {n} Prüfungen in Ordnung ({samples} Momentaufnahmen in 24 Stunden)',
       disconnects: '{count} Verbindungsunterbrechungen heute',
       no_fault: 'keine Störung',
-      fault: 'Störung {value}',
+      fault: 'aktive Störungen: {value}',
       connection_lost: 'keine Verbindung',
     },
   },
@@ -363,7 +363,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       delta_high: 'Grand écart entre la température de départ et de retour (en moyenne {value} K) — vérifiez le débit d\'eau et le filtre',
       no_flow: 'Aucun débit d\'eau mesuré pendant que le compresseur chauffait — vérifiez la pompe de circulation',
       disconnect_high: 'Nombreuses interruptions de connexion aujourd\'hui ({count}) — vérifiez la connexion réseau',
-      fault_active: 'Le code de défaut {fault} est actif — voir le message de défaut de la pompe à chaleur',
+      fault_active: 'Défauts actifs : {fault} — voir le message de défaut de la pompe à chaleur',
       connection_lost: 'Aucune connexion avec la pompe à chaleur au moment du rapport',
     },
     summaryTemplate: 'Votre pompe à chaleur fonctionne {rating} ({score}/100 sur la base de {scored} des {total} parties évaluées).',
@@ -409,7 +409,7 @@ const TRANSLATIONS: Record<string, Translations> = {
       telemetry: '{ok} contrôles sur {n} en ordre ({samples} instantanés sur 24 heures)',
       disconnects: '{count} interruptions de connexion aujourd\'hui',
       no_fault: 'aucun défaut',
-      fault: 'défaut {value}',
+      fault: 'défauts actifs : {value}',
       connection_lost: 'pas de connexion',
     },
   },
@@ -815,7 +815,8 @@ export class PerformanceReportService {
 
   private scoreHealth(t: Translations): DomainScore {
     const disconnects = this.getCapNum('adlar_daily_disconnect_count');
-    const fault = this.device.getCapabilityValue('adlar_fault') as string | null;
+    const faultCount = this.getCapNum('adlar_fault') ?? 0;
+    const fault = this.device.getCapabilityValue('adlar_fault_active');
     // Boolean capability: independent of the localized, timestamped status text
     const connectionActive = this.device.getCapabilityValue('adlar_connection_active') as boolean | null;
 
@@ -828,7 +829,8 @@ export class PerformanceReportService {
     else if (dc > 2) score -= 5;
 
     // Fault penalty
-    const faultActive = this.isFaultActive(fault);
+    const faultActive = faultCount > 0;
+    const description = typeof fault === 'string' && fault.trim() ? fault : String(faultCount);
     if (faultActive) {
       score -= 25;
     }
@@ -841,7 +843,7 @@ export class PerformanceReportService {
     score = Math.max(0, Math.min(100, score));
 
     const parts = [fill(t.detail.disconnects, { count: dc })];
-    parts.push(faultActive ? fill(t.detail.fault, { value: String(fault) }) : t.detail.no_fault);
+    parts.push(faultActive ? fill(t.detail.fault, { value: description }) : t.detail.no_fault);
     if (connectionActive === false) parts.push(t.detail.connection_lost);
 
     return {
@@ -850,16 +852,12 @@ export class PerformanceReportService {
       rating: this.scoreToRating(score, t),
       detail: parts.join(', '),
       disconnects: dc,
-      fault: faultActive ? String(fault) : undefined,
+      fault: faultActive ? description : undefined,
       connectionLost: connectionActive === false,
     };
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
-
-  private isFaultActive(fault: unknown): boolean {
-    return !!fault && fault !== '0' && fault !== '' && fault !== 'none';
-  }
 
   private getCapNum(capabilityId: string | null): number | null {
     if (!capabilityId) return null;

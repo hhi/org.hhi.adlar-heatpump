@@ -111,3 +111,15 @@ test('Aurora II process schema reads the six-hour forecast and enabled model con
   service.device.getSetting = () => false;
   assert.deepStrictEqual(service.getProcessSchemaReadings(), { forecast6h: null, modelConfidence: null });
 });
+
+test('forecast advice verifies the COP at the thermally feasible hour and tolerates missing temperatures', () => {
+  const service = new WeatherForecastService({ device: { getCapabilityValue: () => 9 } });
+  const advice = (current, temperatures) => {
+    service.forecast = { hourly: temperatures.map((temperature) => ({ temperature })) };
+    return service.calculateAdvice(current);
+  };
+  assert.strictEqual(advice(5, [5, 3, 2, -1, 12, 16]).delayHours, 0);
+  assert.strictEqual(advice(5, [5, 3, 2, null, 12, 16]).delayHours, 0);
+  assert.strictEqual(advice(-8, [-8, null]).delayHours, 0);
+  assert.strictEqual(advice(-8, [-8, null, 6]).delayHours, 2);
+});

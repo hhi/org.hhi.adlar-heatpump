@@ -4,6 +4,7 @@
 /* eslint-disable import/extensions */
 import Homey from 'homey';
 import { InternalPowerReading, selectMeasuredPower } from '../../shared/measured-power';
+import { EnergyFlowThresholds } from '../../shared/energy-flow-thresholds';
 import { PowerThresholdMonitor } from '../../shared/power-threshold-monitor';
 import { DeviceConstants } from '../constants';
 import { EnergyPriceOptimizer } from '../adaptive/energy-price-optimizer';
@@ -35,13 +36,10 @@ export class EnergyTrackingService {
   private isEnabled = false;
   private isDeviceConnected = false;
 
-  // State tracking for flow card triggers (v1.0.8)
-  private dailyThresholdTriggered = false; // Reset daily at midnight
-  private lastDailyConsumptionCheck = 0; // For rate limiting
-
   // Overlap protection guard (v1.0.2)
   private energyCalculationInProgress = false;
 
+  private readonly energyThresholds: EnergyFlowThresholds;
   private readonly powerThresholdMonitor: PowerThresholdMonitor;
 
   // Power measurement state (v1.1.0)
@@ -65,6 +63,7 @@ export class EnergyTrackingService {
     this.readInternalPower = options.readInternalPower;
     this.logger = options.logger || (() => { });
     this.energyPriceOptimizer = options.energyPriceOptimizer || null;
+    this.energyThresholds = new EnergyFlowThresholds(this.device, this.logger);
     this.powerThresholdMonitor = new PowerThresholdMonitor(this.device, this.logger);
   }
 
@@ -264,6 +263,7 @@ export class EnergyTrackingService {
         const energyIncrement = (currentPower / 1000) * hoursElapsed;
 
         // Update total cumulative energy (Internal State v1.1.2)
+        const previousTotal = this.currentCumulativeEnergy;
         this.currentCumulativeEnergy += energyIncrement;
         const newTotal = this.currentCumulativeEnergy;
 
@@ -273,21 +273,23 @@ export class EnergyTrackingService {
         // Update capability if it exists (for visualization only - decoupling v1.1.2)
         if (this.device.hasCapability('meter_power.electric_total')) {
           await this.device.setCapabilityValue('meter_power.electric_total', Math.round(newTotal * 100) / 100);
-
-          // Check for energy milestones (v1.0.7 - total_consumption_milestone trigger)
-          await this.checkEnergyMilestones(newTotal);
         }
+        await this.energyThresholds.check('total_consumption_milestone', previousTotal, newTotal, currentTime, (threshold) => ({
+          total_consumption: Math.round(newTotal * 100) / 100,
+          milestone_value: threshold,
+        }));
 
-        // Update daily consumption
+        const dailyConsumption = this.device.getStoreValue('daily_consumption_kwh') ?? 0;
+        const newDailyTotal = dailyConsumption + energyIncrement;
+        await this.device.setStoreValue('daily_consumption_kwh', newDailyTotal);
         if (this.device.hasCapability('meter_power.power_consumption')) {
-          const dailyConsumption = await this.device.getStoreValue('daily_consumption_kwh') || 0;
-          const newDailyTotal = dailyConsumption + energyIncrement;
           await this.device.setCapabilityValue('meter_power.power_consumption', Math.round(newDailyTotal * 100) / 100);
-          await this.device.setStoreValue('daily_consumption_kwh', newDailyTotal);
-
-          // Check daily consumption threshold (v1.0.8)
-          await this.checkDailyConsumptionThreshold(newDailyTotal);
         }
+        await this.energyThresholds.check('daily_consumption_threshold', dailyConsumption, newDailyTotal, currentTime, (threshold) => ({
+          daily_consumption: Math.round(newDailyTotal * 100) / 100,
+          threshold_value: threshold,
+          exceeded_by: Math.round((newDailyTotal - threshold) * 100) / 100,
+        }));
 
         // === UNIFIED COST CALCULATION (v1.1.0) ===
         // Calculate costs regardless of power source (internal/external/calculated)
@@ -297,10 +299,11 @@ export class EnergyTrackingService {
 
           // 1. Accumulate Daily Cost
           // Adds incremental cost to the daily total based on current energy increment and effective price
+          const previousCost = this.energyPriceOptimizer.getAccumulatedDailyCost();
           this.energyPriceOptimizer.accumulateCost(energyIncrement);
+          const dailyCost = this.energyPriceOptimizer.getAccumulatedDailyCost();
 
           if (this.device.hasCapability('adlar_energy_cost_daily')) {
-            const dailyCost = this.energyPriceOptimizer.getAccumulatedDailyCost();
             const roundedDailyCost = Math.round(dailyCost * 10000) / 10000;
             await this.device.setCapabilityValue('adlar_energy_cost_daily', roundedDailyCost);
             // Persist for app restart recovery
@@ -323,6 +326,9 @@ export class EnergyTrackingService {
           // Persist optimizer state to ensure hourStartEnergy and accumulated costs are saved immediately
           // This makes the calculation resilient to app restarts (v1.1.1)
           await this.device.setStoreValue('energy_optimizer_state', this.energyPriceOptimizer.getState());
+          if (this.device.getSetting('price_optimizer_enabled')) {
+            await this.energyThresholds.checkDailyCost(previousCost, dailyCost, newDailyTotal, currentTime, this.energyPriceOptimizer);
+          }
         }
 
         this.logger(`EnergyTrackingService: Energy updated: +${(energyIncrement * 1000).toFixed(1)}Wh (power: ${currentPower}W, time: ${(hoursElapsed * 60).toFixed(1)}min)`);
@@ -427,7 +433,6 @@ export class EnergyTrackingService {
   private async performDailyReset(): Promise<void> {
     this.logger('EnergyTrackingService: Performing daily reset at midnight');
     const timeZone = resolveHomeyTimezone(this.device.homey);
-    await this.device.setStoreValue('energy_tracking_day', new Date().toLocaleDateString('en-CA', { timeZone }));
 
     try {
       // Reset external daily energy
@@ -439,11 +444,18 @@ export class EnergyTrackingService {
       // Reset internal daily consumption
       if (this.device.hasCapability('meter_power.power_consumption')) {
         await this.device.setCapabilityValue('meter_power.power_consumption', 0);
-        await this.device.setStoreValue('daily_consumption_kwh', 0);
       }
+      await this.device.setStoreValue('daily_consumption_kwh', 0);
 
       // Reset daily cost via EnergyPriceOptimizer
       this.resetDailyCost();
+      // Startup can reset the day before the adaptive service restores the price optimizer.
+      const savedOptimizer = this.device.getStoreValue('energy_optimizer_state');
+      if (savedOptimizer) {
+        await this.device.setStoreValue('energy_optimizer_state', {
+          ...savedOptimizer, accumulatedDailyCost: 0, lastEnergyTotal: 0,
+        });
+      }
 
       // Reset daily cost capability and cache
       if (this.device.hasCapability('adlar_energy_cost_daily')) {
@@ -454,9 +466,7 @@ export class EnergyTrackingService {
       // Reset hourly cost cache as well (new day starts fresh)
       await this.device.setStoreValue('hourly_cost_cache', 0);
 
-      // Reset daily threshold trigger flag
-      this.dailyThresholdTriggered = false;
-
+      await this.device.setStoreValue('energy_tracking_day', new Date().toLocaleDateString('en-CA', { timeZone }));
       this.logger('EnergyTrackingService: Daily reset completed');
     } catch (error) {
       this.logger('EnergyTrackingService: Error during daily reset:', error);
@@ -525,86 +535,6 @@ export class EnergyTrackingService {
     _changedKeys: string[],
   ): Promise<void> {
     // Tracking is always active. Display settings do not disable energy accounting.
-  }
-
-  /**
-   * Check and trigger daily consumption threshold (v1.0.8)
-   * Fires when daily energy consumption exceeds specified threshold
-   * Resets daily at midnight
-   */
-  private async checkDailyConsumptionThreshold(dailyConsumption: number): Promise<void> {
-    try {
-      const settings = await this.device.getSettings();
-      const threshold = settings.daily_consumption_threshold_kwh || 50; // Default 50 kWh
-
-      // Only trigger once per day when threshold is exceeded
-      if (!this.dailyThresholdTriggered && dailyConsumption >= threshold) {
-        // Fire trigger - cast device to access triggerFlowCard method
-        const deviceWithTrigger = this.device as unknown as {
-          triggerFlowCard: (cardId: string, tokens: Record<string, unknown>) => Promise<void>;
-        };
-
-        await deviceWithTrigger.triggerFlowCard('daily_consumption_threshold', {
-          daily_consumption: Math.round(dailyConsumption * 100) / 100,
-          threshold_value: threshold,
-          exceeded_by: Math.round((dailyConsumption - threshold) * 100) / 100,
-        });
-
-        this.dailyThresholdTriggered = true;
-        this.logger(`Daily consumption threshold exceeded: ${dailyConsumption.toFixed(2)} kWh >= ${threshold} kWh`);
-      }
-    } catch (error) {
-      this.logger('Error in checkDailyConsumptionThreshold:', error);
-    }
-  }
-
-  /**
-   * Check if cumulative energy has reached milestone thresholds and trigger flow card (v1.0.7)
-   * Milestones are triggered at 100 kWh increments (100, 200, 300, etc.)
-   * Uses deduplication to prevent multiple triggers for the same milestone
-   * @param currentTotal - Current cumulative energy in kWh
-   */
-  private async checkEnergyMilestones(currentTotal: number): Promise<void> {
-    try {
-      // Milestone increment (100 kWh steps)
-      const MILESTONE_INCREMENT = 100;
-
-      // Get list of already triggered milestones from store
-      const triggeredMilestones = (await this.device.getStoreValue('triggered_energy_milestones') as number[]) || [];
-
-      // Calculate which milestones have been reached
-      // Example: currentTotal = 523 kWh → milestones reached: 100, 200, 300, 400, 500
-      const highestMilestone = Math.floor(currentTotal / MILESTONE_INCREMENT) * MILESTONE_INCREMENT;
-
-      // Check each milestone from last triggered to current
-      for (let milestone = MILESTONE_INCREMENT; milestone <= highestMilestone; milestone += MILESTONE_INCREMENT) {
-        // Only trigger if this milestone hasn't been triggered before
-        if (!triggeredMilestones.includes(milestone)) {
-          try {
-            // Trigger the flow card
-            const triggerCard = this.device.homey.flow.getDeviceTriggerCard('total_consumption_milestone');
-            await triggerCard.trigger(this.device, {
-              total_consumption: Math.round(currentTotal * 100) / 100,
-              milestone_value: milestone,
-            }, {});
-
-            this.logger(`EnergyTrackingService: 🎯 Energy milestone reached: ${milestone} kWh (total: ${Math.round(currentTotal * 100) / 100} kWh)`);
-
-            // Add to triggered list
-            triggeredMilestones.push(milestone);
-          } catch (err) {
-            this.logger(`EnergyTrackingService: Failed to trigger milestone ${milestone}:`, err);
-          }
-        }
-      }
-
-      // Save updated triggered milestones list (if any new milestones were added)
-      if (triggeredMilestones.length > 0) {
-        await this.device.setStoreValue('triggered_energy_milestones', triggeredMilestones);
-      }
-    } catch (error) {
-      this.logger('EnergyTrackingService: Error checking energy milestones:', error);
-    }
   }
 
   /**

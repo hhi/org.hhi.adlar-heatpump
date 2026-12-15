@@ -595,7 +595,7 @@ Tokens: Totale Kosten Vandaag (€), Verbruik Vandaag (kWh), Gemiddelde Prijs
 Vandaag (€/kWh)
 
 **Voorbeeld:** krijg één melding per dag als de energiekosten een bedrag
-overschrijden. Werkt alleen met prijsoptimalisatie en een externe energiemeting.
+overschrijden. Werkt met prijsoptimalisatie en gemeten verbruik.
 
 ```text
 WANNEER Dagelijkse kosten overschreden €5
@@ -1350,6 +1350,7 @@ Modbus
 Controleer de COP prestatie trend over een opgegeven tijdsperiode
 
 - Tijdsperiode : getal, 1 tot 168 h
+- Trend: verbeterend, stabiel, verslechterend
 
 **Voorbeeld:** een wekelijkse controle van het rendement.
 

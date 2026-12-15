@@ -54,3 +54,47 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
     assert.strictEqual(active.size, 0);
   });
 }
+
+for (const driver of ['tuya', 'modbus', 'aurora3']) {
+  test(`${driver}: enabling after startup restores state and starts one periodic evaluation`, async () => {
+    const { service, active } = createService(driver);
+    const calls = [];
+    service.enabled = false;
+    service.restoreState = async () => {
+      calls.push('restore');
+    };
+    service.evaluateInsights = async () => {
+      calls.push('evaluate');
+    };
+    await service.initialize();
+    assert.deepStrictEqual(calls, []);
+    await service.onSettingsChanged({ building_insights_enabled: true });
+    assert.deepStrictEqual(calls, ['restore', 'evaluate']);
+    assert.strictEqual(active.size, 1);
+    await service.onSettingsChanged({ building_insights_enabled: false });
+    assert.strictEqual(active.size, 0);
+  });
+
+  test(`${driver}: a ten-point change relative to the last notification bypasses the cooldown`, () => {
+    const { service } = createService(driver);
+    const history = { category: 'profile_mismatch', confidence: 72, detectedAt: Date.now() };
+    service.insightHistory = [history];
+    const current = { ...history, confidence: 82 };
+    service.activeInsights.set(current.category, current);
+    assert.strictEqual(service.shouldTriggerInsight({ ...current, confidence: 81 }), false);
+    assert.strictEqual(service.shouldTriggerInsight(current), true);
+    assert.strictEqual(service.shouldTriggerInsight({ ...current, dismissedUntil: Date.now() + 10000 }), false);
+  });
+
+  test(`${driver}: ten consecutive missing values emit one degradation, then one recovery`, () => {
+    const { CapabilityHealthService } = require(`../../.homeybuild/lib/${driver}/services/capability-health-service`);
+    const events = [];
+    const health = new CapabilityHealthService({ device: { emit: (name) => events.push(name) } });
+    health.updateCapabilityHealth('measure_temperature', 3);
+    for (let i = 0; i < 9; i++) health.updateCapabilityHealth('measure_temperature', null);
+    assert.deepStrictEqual(events, []);
+    for (let i = 0; i < 6; i++) health.updateCapabilityHealth('measure_temperature', null);
+    health.updateCapabilityHealth('measure_temperature', 4);
+    assert.deepStrictEqual(events, ['capability:health-degraded', 'capability:health-recovered']);
+  });
+}

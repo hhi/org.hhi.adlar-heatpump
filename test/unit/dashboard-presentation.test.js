@@ -40,6 +40,24 @@ for (const kind of ['modbus', 'aurora3', 'tuya']) {
     Promise.resolve(handler.call(service, { method: 'GET', url }, response)).catch(reject);
   });
 
+  if (kind === 'modbus') {
+    test('register changelog decodes signed temperatures and L28, retaining the raw words', async () => {
+      service.setGetChangeLogCallback(() => new Map([
+        [0x0300, { intervals: [], lastValue: 0xFFFB, previousValue: null }],
+        [0x0811, { intervals: [], lastValue: 0xFFF1, previousValue: 0 }],
+      ]));
+      for (const [scale, expected] of [['x1', -5], ['x10', -0.5]]) {
+        service.setGetTemperatureScaleCallback(() => scale);
+        const result = await request('/api/register-changelog');
+        const [temperature, coefficient] = JSON.parse(result.body);
+        assert.equal(temperature.lastValue, 65531);
+        assert.equal(temperature.lastValueDecoded, expected);
+        assert.equal(temperature.previousValueDecoded, null);
+        assert.equal(coefficient.lastValueDecoded, -15);
+      }
+    });
+  }
+
   test(`${kind}: process schema has the app favicon and a consistent model/protocol title`, async () => {
     const page = await request('/processchema');
     assert.equal(page.status, 200);

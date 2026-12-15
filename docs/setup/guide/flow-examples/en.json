@@ -476,7 +476,7 @@
     ]
   },
   "daily_cost_threshold": {
-    "text": "get one notification a day when energy costs exceed an amount. Only works with price optimization and an external energy measurement.",
+    "text": "get one notification a day when energy costs exceed an amount. Requires price optimization and measured consumption.",
     "flow": [
       "WHEN Daily cost exceeded €5",
       "THEN Send a push notification \"Cost today € [Today's Total Cost (€)]\""

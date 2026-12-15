@@ -1,4 +1,5 @@
-/* eslint-disable import/prefer-default-export */
+/* eslint-disable import/prefer-default-export, import/no-unresolved, node/no-missing-import, import/extensions */
+import { getZonedDate } from './utils/time-format';
 /**
  * SeasonalModeCalculator - Production-ready utility for seasonal mode determination
  *
@@ -191,7 +192,12 @@ export class SeasonalModeCalculator {
    * //   daysUntilSeasonChange: 120
    * // }
    */
-  static getCurrentSeason(date: Date = new Date()): SeasonalModeResult {
+  static getCurrentSeason(instant: Date = new Date(), timeZone?: string): SeasonalModeResult {
+    let date = instant;
+    if (timeZone) {
+      const { year, month, day } = getZonedDate(instant, timeZone);
+      date = new Date(year, month - 1, day);
+    }
     const isHeating = this.isHeatingSeason(date);
 
     return {

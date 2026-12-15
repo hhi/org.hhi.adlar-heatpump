@@ -712,8 +712,7 @@ Tokens: Gesamtkosten Heute (€), Verbrauch Heute (kWh), Durchschnittspreis Heut
 (€/kWh)
 
 **Beispiel:** erhalten Sie eine Benachrichtigung pro Tag, wenn die Energiekosten
-einen Betrag überschreiten. Funktioniert nur mit Preisoptimierung und einer
-externen Energiemessung.
+einen Betrag überschreiten. Erfordert Preisoptimierung und gemessenen Verbrauch.
 
 ```text
 WENN Tägliche Kosten überschritten €5
@@ -1385,6 +1384,7 @@ DANN Warmwassertemperatur einstellen auf 48
 Prüfen Sie den COP-Leistungstrend über einen bestimmten Zeitraum
 
 - Zeitraum : Zahl, 1 bis 168 h
+- Trend: steigend, stabil, sinkend
 
 **Beispiel:** eine wöchentliche Prüfung der Effizienz.
 

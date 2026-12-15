@@ -146,3 +146,17 @@ test('Tuya and Aurora II/III services give the same correction', () => {
   const b = createService(mockDevice({ wind: 33, store: { ...store } }), modbus.WindCorrectionService).calculateCorrection(request());
   assert.deepStrictEqual(a, b);
 });
+
+test('a running service immediately uses a fresh Flow reading and falls back when it expires', () => {
+  for (const { WindCorrectionService } of [tuya, modbus]) {
+    const device = mockDevice({ wind: 7 });
+    device.hasCapability = () => true;
+    device.getCapabilityValue = () => 25;
+    const service = createService(device, WindCorrectionService);
+    assert.strictEqual(service.getWindSpeed(), 7);
+    device.store.external_wind_speed_timestamp = Date.now();
+    assert.strictEqual(service.getWindSpeed(), 25);
+    device.store.external_wind_speed_timestamp -= 3600000;
+    assert.strictEqual(service.getWindSpeed(), 7);
+  }
+});

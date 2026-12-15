@@ -88,6 +88,8 @@ export class BuildingInsightsService {
   // Note: maxActiveInsights removed in v2.5.10 - each category has dedicated capability
 
   // Timers
+  private initialization: Promise<void> | null = null;
+  private evaluation: Promise<void> | null = null;
   private evaluationTimer: NodeJS.Timeout | null = null;
   private readonly EVALUATION_INTERVAL_MS = 50 * 60 * 1000; // 50 minutes (10 samples @ 5min)
 
@@ -118,6 +120,15 @@ export class BuildingInsightsService {
    * - Update capabilities with current insights
    */
   public async initialize(): Promise<void> {
+    if (!this.initialization) {
+      this.initialization = this.startEvaluationTimer().finally(() => {
+        this.initialization = null;
+      });
+    }
+    await this.initialization;
+  }
+
+  private async startEvaluationTimer(): Promise<void> {
     this.logger('BuildingInsightsService: Initializing...');
 
     if (!this.enabled) {
@@ -131,6 +142,8 @@ export class BuildingInsightsService {
     // Evaluate insights immediately on initialization (v2.5.21)
     // This ensures capabilities show current status right after app install/update
     await this.evaluateInsights();
+
+    if (!this.enabled) return;
 
     // Start periodic evaluation (every 50 minutes)
     // Pre-heat recommendations are now triggered based on ΔT threshold during evaluation
@@ -153,6 +166,11 @@ export class BuildingInsightsService {
    */
   public async destroy(): Promise<void> {
     this.logger('BuildingInsightsService: Destroying...');
+    const wasEnabled = this.enabled;
+    this.enabled = false;
+
+    await this.initialization;
+    await this.evaluation;
 
     // Clear timers
     if (this.evaluationTimer) {
@@ -160,8 +178,8 @@ export class BuildingInsightsService {
       this.evaluationTimer = null;
     }
 
-    // Persist final state
-    await this.persistState();
+    // A disabled service may never have restored the stored insights.
+    if (wasEnabled && this.lastEvaluationTime > 0) await this.persistState();
 
     this.logger('BuildingInsightsService: Destroyed successfully');
   }
@@ -186,9 +204,13 @@ export class BuildingInsightsService {
       configChanged = true;
     }
 
-    // Note: insights_max_active setting removed in v2.5.10
-
-    if (configChanged && this.enabled) {
+    if (!this.enabled && this.evaluationTimer) {
+      this.device.homey.clearInterval(this.evaluationTimer);
+      this.evaluationTimer = null;
+    }
+    if (this.enabled && !this.evaluationTimer) {
+      await this.initialize();
+    } else if (configChanged && this.enabled) {
       // Re-evaluate insights with new thresholds
       await this.evaluateInsights();
     }
@@ -202,6 +224,15 @@ export class BuildingInsightsService {
    * - Update capabilities and trigger flow cards
    */
   public async evaluateInsights(): Promise<void> {
+    if (!this.evaluation) {
+      this.evaluation = this.evaluateCurrentInsights().finally(() => {
+        this.evaluation = null;
+      });
+    }
+    await this.evaluation;
+  }
+
+  private async evaluateCurrentInsights(): Promise<void> {
     this.logger('BuildingInsightsService: Evaluating insights...');
 
     if (!this.enabled) {
@@ -254,10 +285,13 @@ export class BuildingInsightsService {
 
     // Process each insight
     for (const insight of prioritizedInsights) {
-      // Always add/update in activeInsights (for UI display)
+      const previous = this.activeInsights.get(insight.category);
+      if (previous) {
+        insight.status = previous.status;
+        insight.dismissedUntil = previous.dismissedUntil;
+      }
       this.activeInsights.set(insight.category, insight);
 
-      // Check if we should trigger flow card (advice fatigue prevention)
       if (this.shouldTriggerInsight(insight)) {
         // Update status to active
         this.updateInsightStatus(insight);
@@ -279,12 +313,12 @@ export class BuildingInsightsService {
     await this.updateInsightCapabilities();
 
     // Persist state
+    this.lastEvaluationTime = Date.now();
     await this.persistState();
 
     // v2.6.0: Check ΔT threshold for pre-heat recommendation trigger
     await this.checkPreHeatThreshold(diagnostics);
 
-    this.lastEvaluationTime = Date.now();
     this.logger('BuildingInsightsService: Evaluation complete');
   }
 
@@ -814,30 +848,15 @@ export class BuildingInsightsService {
    * 3. Check time-based fatigue (12 hours)
    */
   private shouldTriggerInsight(insight: Insight): boolean {
-    const existingInsight = this.activeInsights.get(insight.category);
+    if (insight.dismissedUntil && Date.now() < insight.dismissedUntil) return false;
 
-    // STEP 1: Check if dismissed by user
-    if (existingInsight?.dismissedUntil && Date.now() < existingInsight.dismissedUntil) {
-      this.logger(`BuildingInsightsService: Insight ${insight.category} dismissed until ${new Date(existingInsight.dismissedUntil).toISOString()}`);
-      return false;
-    }
-
-    // STEP 2: Significant drift (>10%) bypasses time-based blocking
-    // This ensures important parameter changes are always reported
-    if (existingInsight) {
-      const confidenceDrift = Math.abs(insight.confidence - existingInsight.confidence) / 100;
-      if (confidenceDrift >= 0.10) {
-        this.logger(`BuildingInsightsService: Significant drift detected (${(confidenceDrift * 100).toFixed(1)}%) - bypassing time limit for ${insight.category}`);
-        return true; // Allow re-trigger regardless of time
-      }
-    }
-
-    // STEP 3: Time-based fatigue (12 hours for unchanged insights)
+    // Compare with the last notification so gradual drift also accumulates.
     const FATIGUE_PERIOD_MS = 12 * 60 * 60 * 1000; // 12 hours (v2.5.1: reduced from 24h)
-    const recentInsight = this.insightHistory.find(
+    const recentInsight = [...this.insightHistory].reverse().find(
       (h) => h.category === insight.category && Date.now() - h.detectedAt < FATIGUE_PERIOD_MS,
     );
     if (recentInsight) {
+      if (Math.abs(insight.confidence - recentInsight.confidence) >= 10) return true;
       this.logger(`BuildingInsightsService: Insight ${insight.category} already triggered within 12 hours (no significant change)`);
       return false;
     }

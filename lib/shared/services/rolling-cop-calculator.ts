@@ -219,11 +219,12 @@ export class RollingCOPCalculator {
       },
     };
 
-    // Check and trigger trend change flow card (v1.0.8)
-    // Fire and forget - don't await to avoid blocking calculation
-    this.checkAndTriggerTrendChange(result).catch((err) => {
-      this.logger('Error checking trend change:', err);
-    });
+    // The trigger describes the 24-hour trend. Other windows may have a different direction.
+    if (window === 24 * 60) {
+      this.checkAndTriggerTrendChange(result).catch((err) => {
+        this.logger('Error checking trend change:', err);
+      });
+    }
 
     return result;
   }
@@ -590,7 +591,7 @@ export class RollingCOPCalculator {
         trend_strength: Math.round(strength * 100) / 100,
         trend_description: trendDescription,
         current_daily_cop: Math.round(dailyCOP * 100) / 100,
-      }).catch((err) => {
+      }, { trend: currentTrend }).catch((err) => {
         this.logger('Failed to trigger cop_trend_detected flow card:', err);
       });
 
@@ -607,46 +608,31 @@ export class RollingCOPCalculator {
    * @param dailyCOP - Current daily COP average
    * @param monthlyCOP - Current monthly COP average
    */
-  private async checkAndTriggerCOPChanges(dailyCOP: number, monthlyCOP: number): Promise<void> {
-    if (!this.config.device) return;
-
-    const COP_CHANGE_THRESHOLD = 0.2; // ±0.2 threshold for daily/monthly changes
-
-    // Daily COP efficiency changed
-    if (this.lastDailyCOP > 0 && Math.abs(dailyCOP - this.lastDailyCOP) >= COP_CHANGE_THRESHOLD) {
-      const delta = dailyCOP - this.lastDailyCOP;
-      const condition = delta > 0 ? 'above' : 'below';
-
-      this.config.device.triggerFlowCard('daily_cop_efficiency_changed', {
-        current_daily_cop: Math.round(dailyCOP * 100) / 100,
-        previous_daily_cop: Math.round(this.lastDailyCOP * 100) / 100,
-        change: Math.round(delta * 100) / 100,
-      }, {
-        condition,
-        cop_value: dailyCOP,
-      }).catch((err) => {
-        this.logger('Failed to trigger daily_cop_efficiency_changed:', err);
-      });
+  public checkAndTriggerCOPChanges(dailyCOP?: number, monthlyCOP?: number): void {
+    if (dailyCOP !== undefined && dailyCOP > 0) {
+      this.triggerCOPChange('daily', this.lastDailyCOP, dailyCOP);
+      this.lastDailyCOP = dailyCOP;
     }
-    this.lastDailyCOP = dailyCOP;
-
-    // Monthly COP efficiency changed
-    if (this.lastMonthlyCOP > 0 && Math.abs(monthlyCOP - this.lastMonthlyCOP) >= COP_CHANGE_THRESHOLD) {
-      const delta = monthlyCOP - this.lastMonthlyCOP;
-      const condition = delta > 0 ? 'above' : 'below';
-
-      this.config.device.triggerFlowCard('monthly_cop_efficiency_changed', {
-        current_monthly_cop: Math.round(monthlyCOP * 100) / 100,
-        previous_monthly_cop: Math.round(this.lastMonthlyCOP * 100) / 100,
-        change: Math.round(delta * 100) / 100,
-      }, {
-        condition,
-        cop_value: monthlyCOP,
-      }).catch((err) => {
-        this.logger('Failed to trigger monthly_cop_efficiency_changed:', err);
-      });
+    if (monthlyCOP !== undefined && monthlyCOP > 0) {
+      this.triggerCOPChange('monthly', this.lastMonthlyCOP, monthlyCOP);
+      this.lastMonthlyCOP = monthlyCOP;
     }
-    this.lastMonthlyCOP = monthlyCOP;
+  }
+
+  private triggerCOPChange(period: 'daily' | 'monthly', previous: number, current: number): void {
+    // The calculator reports COP to two decimals. Compare at that precision, including exactly 0.20.
+    const change = Math.round((current - previous) * 100) / 100;
+    if (!this.config.device || previous <= 0 || Math.abs(change) < 0.2) return;
+
+    const card = `${period}_cop_efficiency_changed`;
+    this.config.device.triggerFlowCard(card, {
+      [`current_${period}_cop`]: current,
+      [`previous_${period}_cop`]: previous,
+      change,
+    }, {
+      condition: change > 0 ? 'above' : 'below',
+      cop_value: current,
+    }).catch((err) => this.logger(`Failed to trigger ${card}:`, err));
   }
 
   /**

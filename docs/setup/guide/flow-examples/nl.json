@@ -476,7 +476,7 @@
     ]
   },
   "daily_cost_threshold": {
-    "text": "krijg één melding per dag als de energiekosten een bedrag overschrijden. Werkt alleen met prijsoptimalisatie en een externe energiemeting.",
+    "text": "krijg één melding per dag als de energiekosten een bedrag overschrijden. Werkt met prijsoptimalisatie en gemeten verbruik.",
     "flow": [
       "WANNEER Dagelijkse kosten overschreden €5",
       "DAN Stuur een pushmelding \"Kosten vandaag € [Totale Kosten Vandaag (€)]\""

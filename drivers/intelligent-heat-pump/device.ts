@@ -283,6 +283,7 @@ class MyDevice extends Homey.Device {
 
   // Rolling COP calculation
   private rollingCOPCalculator: RollingCOPCalculator | null = null;
+
   private lastRollingCOPUpdate: number = 0;
   // Idle period monitoring
   private idleCheckInterval: NodeJS.Timeout | null = null;
@@ -356,6 +357,10 @@ class MyDevice extends Homey.Device {
     if (process.env.DEBUG === '1') {
       this.log(...args);
     }
+  }
+
+  public getRollingCOPCalculator(): RollingCOPCalculator | null {
+    return this.rollingCOPCalculator;
   }
 
   /**
@@ -908,21 +913,7 @@ class MyDevice extends Homey.Device {
         this.categoryLog('cop', '📅 Monthly COP updated:', monthlyCOP.averageCOP, `(${monthlyCOP.dataPoints} points, ${monthlyCOP.confidenceLevel} confidence)`);
       }
 
-      // Check and trigger daily/monthly COP change flow cards (v1.0.8)
-      const dailyValue = dailyCOP?.averageCOP || 0;
-      const monthlyValue = monthlyCOP?.averageCOP || 0;
-      if (dailyValue > 0 && monthlyValue > 0) {
-        // Call through the service method (non-blocking)
-        // Note: This is a workaround since rollingCOPCalculator already has device reference
-        // In v1.0.9+, consider refactoring to use event emitter pattern
-        if (this.rollingCOPCalculator) {
-          (this.rollingCOPCalculator as unknown as {
-            checkAndTriggerCOPChanges?: (daily: number, monthly: number) => Promise<void>;
-          }).checkAndTriggerCOPChanges?.(dailyValue, monthlyValue)?.catch((err) => {
-            this.error('Failed to trigger COP change checks:', err);
-          });
-        }
-      }
+      this.rollingCOPCalculator.checkAndTriggerCOPChanges(dailyCOP?.averageCOP, monthlyCOP?.averageCOP);
 
       // Update trend analysis
       const trendAnalysis = this.rollingCOPCalculator.getTrendAnalysis(24);
@@ -938,11 +929,6 @@ class MyDevice extends Homey.Device {
 
         await this.setCapabilityValue('adlar_cop_trend', translatedDescription);
         this.categoryLog('cop', '📈 COP Trend updated:', translatedDescription, `(${trendAnalysis.strength.toFixed(3)} strength)`);
-
-        // Trigger trend flow cards (fire-and-forget to prevent blocking)
-        this.triggerCOPTrendFlowCards({ ...trendAnalysis, description: translatedDescription }, dailyCOP).catch((err) => {
-          this.error('Failed to trigger COP trend flow cards:', err);
-        });
       }
     } catch (error) {
       this.error('Failed to update rolling COP capabilities:', error);
@@ -991,26 +977,6 @@ class MyDevice extends Homey.Device {
 
       // Note: Actual threshold comparison would be done in flow card listener
       this.categoryLog('cop', '📅 Daily COP flow tokens ready:', tokens);
-    }
-  }
-
-  /**
-   * Trigger COP trend flow cards
-   */
-  private async triggerCOPTrendFlowCards(trendAnalysis: { trend: string; strength: number; description: string }, dailyCOP: RollingCOPResult | null): Promise<void> {
-    if (trendAnalysis.strength > 0.15) { // Only trigger for significant trends
-      const tokens = {
-        trend_direction: trendAnalysis.trend,
-        trend_strength: trendAnalysis.strength,
-        trend_description: trendAnalysis.description,
-        current_daily_cop: dailyCOP?.averageCOP || 0,
-      };
-
-      // Fire-and-forget to prevent blocking
-      this.triggerFlowCard('cop_trend_detected', tokens).catch((err) => {
-        this.error('Failed to trigger cop_trend_detected:', err);
-      });
-      this.categoryLog('cop', '📈 COP trend flow card triggered:', tokens);
     }
   }
 
@@ -1151,7 +1117,7 @@ class MyDevice extends Homey.Device {
         logger: (message: string, ...args: unknown[]) => this.log(message, ...args),
         device: {
           // Device reference for flow card triggers (v1.0.8)
-          triggerFlowCard: (cardId: string, tokens: Record<string, unknown>) => this.triggerFlowCard(cardId, tokens),
+          triggerFlowCard: (cardId, tokens, state) => this.triggerFlowCard(cardId, tokens, state),
           getCapabilityValue: (capability: string) => this.getCapabilityValue(capability),
         },
       });
@@ -4263,7 +4229,7 @@ class MyDevice extends Homey.Device {
     ];
 
     if (changedKeys.some((key) => capabilityRelatedKeys.includes(key))) {
-      await this.handleOptionalCapabilities();
+      await this.handleOptionalCapabilities(newSettings);
       this.logger.info('Capability visibility updated based on settings changes');
     }
 
@@ -4485,7 +4451,7 @@ class MyDevice extends Homey.Device {
         }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
       }
 
-      await this.handleOptionalCapabilities();
+      await this.handleOptionalCapabilities(newSettings);
       this.log('Power measurement settings updated');
       return 'Power measurement settings updated. Capabilities and flow cards will be updated shortly.';
     }
@@ -4564,14 +4530,14 @@ class MyDevice extends Homey.Device {
         }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
       }
 
-      await this.handleOptionalCapabilities();
+      await this.handleOptionalCapabilities(newSettings);
       this.log('Slider control settings updated');
       return 'Slider control settings updated. Capabilities will be updated shortly.';
     }
 
     // Handle curve controls settings (v0.99.54+)
     if (changedKeys.includes('enable_curve_controls')) {
-      await this.handleOptionalCapabilities();
+      await this.handleOptionalCapabilities(newSettings);
       this.log('Curve control picker settings updated');
       return 'Curve control picker settings updated. Picker capabilities visibility will be updated shortly. Sensor capabilities remain always visible.';
     }
@@ -4640,14 +4606,19 @@ class MyDevice extends Homey.Device {
   /**
    * Handle optional capabilities based on settings
    */
-  private async handleOptionalCapabilities(): Promise<void> {
-    const enablePowerMeasurements = this.getSetting('enable_power_measurements') ?? true;
-    const enableSliderControls = this.getSetting('enable_slider_controls') ?? true;
-    const enableCOPCalculation = this.getSetting('cop_calculation_enabled') !== false; // default true
-    const enableCurveControls = this.getSetting('enable_curve_controls') ?? false; // default false (v0.99.54+)
-    const enableBuildingModel = this.getSetting('building_model_enabled') ?? false; // default false
-    const enableBuildingInsights = this.getSetting('building_insights_enabled') ?? false; // default false
-    const enableAdaptiveControl = this.getSetting('adaptive_control_enabled') ?? false; // default false
+  private async handleOptionalCapabilities(newSettings: Record<string, unknown> = {}): Promise<void> {
+    // Homey commits settings after onSettings returns.
+    const getSetting = (key: string): boolean | null | undefined => {
+      const value = newSettings[key];
+      return typeof value === 'boolean' ? value : this.getSetting(key);
+    };
+    const enablePowerMeasurements = getSetting('enable_power_measurements') ?? true;
+    const enableSliderControls = getSetting('enable_slider_controls') ?? true;
+    const enableCOPCalculation = getSetting('cop_calculation_enabled') !== false;
+    const enableCurveControls = getSetting('enable_curve_controls') ?? false;
+    const enableBuildingModel = getSetting('building_model_enabled') ?? false;
+    const enableBuildingInsights = getSetting('building_insights_enabled') ?? false;
+    const enableAdaptiveControl = getSetting('adaptive_control_enabled') ?? false;
 
     const powerCapabilities = [
       'measure_power',

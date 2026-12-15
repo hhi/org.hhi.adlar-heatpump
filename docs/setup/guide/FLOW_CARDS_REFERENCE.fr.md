@@ -655,8 +655,8 @@ Tokens: Coût Total Aujourd'hui (€), Consommation Aujourd'hui (kWh), Prix Moye
 Aujourd'hui (€/kWh)
 
 **Exemple:** recevez une notification par jour quand les coûts d'énergie
-dépassent un montant. Fonctionne seulement avec l'optimisation des prix et une
-mesure d'énergie externe.
+dépassent un montant. Nécessite l’optimisation des prix et une mesure de la
+consommation.
 
 ```text
 QUAND Coût quotidien dépassé €5
@@ -1340,6 +1340,7 @@ Modbus
 Vérifier la tendance de performance COP sur une période spécifiée
 
 - Période : nombre, 1 à 168 h
+- Tendance: en amélioration, stable, en dégradation
 
 **Exemple:** un contrôle hebdomadaire du rendement.
 

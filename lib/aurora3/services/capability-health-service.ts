@@ -148,7 +148,6 @@ export class CapabilityHealthService {
       };
     } else {
       // Update existing health data
-      const wasHealthy = healthData.isHealthy;
       healthData.isHealthy = isHealthy;
       healthData.lastUpdated = now;
       healthData.lastValue = value;
@@ -157,7 +156,7 @@ export class CapabilityHealthService {
         healthData.nullCount++;
 
         // Check for critical null count threshold
-        if (healthData.nullCount >= DeviceConstants.NULL_THRESHOLD && wasHealthy) {
+        if (healthData.nullCount === DeviceConstants.NULL_THRESHOLD) {
           this.logger(`CapabilityHealthService: Capability ${capability} became unhealthy (${healthData.nullCount} null values)`);
           this.device.emit('capability:health-degraded', { capability, healthData });
         }

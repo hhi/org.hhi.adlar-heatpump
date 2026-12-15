@@ -18,6 +18,7 @@ import {
   FLOW_PATTERNS,
 } from './lib/tuya/flow-helpers';
 import { CurveCalculator } from './lib/shared/curve-calculator';
+import { registerEnergyFlowThresholds } from './lib/shared/energy-flow-thresholds';
 import { registerPowerThresholdTrigger } from './lib/shared/power-threshold-monitor';
 import { TimeScheduleCalculator } from './lib/shared/time-schedule-calculator';
 import { resolveHomeyTimezone } from './lib/shared/utils/time-format';
@@ -394,6 +395,7 @@ class MyApp extends App implements Aurora3AppHost {
     // Custom triggers that don't fit the pattern
     // this.faultDetectedTrigger = this.homey.flow.getTriggerCard('fault_detected');
     registerPowerThresholdTrigger(this.homey.flow);
+    registerEnergyFlowThresholds(this.homey.flow);
 
     // Custom conditions with complex logic
     this.registerComplexConditions();
@@ -889,7 +891,7 @@ class MyApp extends App implements Aurora3AppHost {
     seasonalModeCard.registerRunListener(async (args, state) => {
       try {
         // Get current seasonal mode using SeasonalModeCalculator utility
-        const seasonResult = SeasonalModeCalculator.getCurrentSeason();
+        const seasonResult = SeasonalModeCalculator.getCurrentSeason(new Date(), resolveHomeyTimezone(this.homey));
 
         // Log result (only in debug mode)
         this.debugLog('Seasonal mode calculation:', {
@@ -957,6 +959,10 @@ class MyApp extends App implements Aurora3AppHost {
  * - State-based (3): compressor, defrost, backwater
  */
   registerChangedTriggerRunListeners() {
+    this.homey.flow.getDeviceTriggerCard('cop_trend_detected').registerRunListener(async (args, state) => (
+      args.trend_type === 'any' || args.trend_type === state?.trend
+    ));
+
     // ========================================
     // CATEGORY 1: Temperature-Based Triggers (3)
     // ========================================

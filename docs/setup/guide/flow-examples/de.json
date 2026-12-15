@@ -483,7 +483,7 @@
     ]
   },
   "daily_cost_threshold": {
-    "text": "erhalten Sie eine Benachrichtigung pro Tag, wenn die Energiekosten einen Betrag überschreiten. Funktioniert nur mit Preisoptimierung und einer externen Energiemessung.",
+    "text": "erhalten Sie eine Benachrichtigung pro Tag, wenn die Energiekosten einen Betrag überschreiten. Erfordert Preisoptimierung und gemessenen Verbrauch.",
     "flow": [
       "WENN Tägliche Kosten überschritten €5",
       "DANN Sende eine Push-Benachrichtigung \"Kosten heute € [Gesamtkosten Heute (€)]\""

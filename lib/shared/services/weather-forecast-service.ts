@@ -13,7 +13,7 @@ import { formatDateTimeMinutes, resolveHomeyTimezone } from '../utils/time-forma
 export interface HourlyForecast {
   hour: number; // Hours from now (0 = current hour)
   timestamp: number; // Unix timestamp (ms)
-  temperature: number; // Outdoor temperature °C
+  temperature: number | null; // Outdoor temperature °C
   humidity?: number; // Relative humidity 2m, 0-100%
   windSpeed?: number; // Wind speed 10m, km/h
   solarRadiation?: number; // Shortwave solar radiation W/m² (GHI, average of preceding hour)
@@ -179,7 +179,7 @@ export class WeatherForecastService {
       const hourly: HourlyForecast[] = data.hourly.time.map((time: string, index: number) => ({
         hour: index,
         timestamp: new Date(time).getTime(),
-        temperature: data.hourly.temperature_2m[index],
+        temperature: Number.isFinite(data.hourly.temperature_2m[index]) ? data.hourly.temperature_2m[index] : null,
         humidity: data.hourly.relative_humidity_2m?.[index],
         windSpeed: data.hourly.wind_speed_10m?.[index],
         solarRadiation: data.hourly.shortwave_radiation?.[index],
@@ -406,7 +406,6 @@ export class WeatherForecastService {
     // Step 1: Find peak and trough within lookahead window
     // Use weather-corrected COP for forecast hours (includes humidity + wind effects)
     let peakHour = 0;
-    let peakTemp = currentOutdoorTemp;
     let peakCop = currentCop;
     let troughHour = 0;
     let troughTemp = currentOutdoorTemp;
@@ -414,11 +413,10 @@ export class WeatherForecastService {
 
     for (let h = 1; h <= lookAhead; h++) {
       const entry = this.forecast.hourly[h];
-      if (!entry || entry.temperature === undefined) continue;
+      if (!entry || entry.temperature == null) continue;
       const hourCop = this.estimateCop(entry.temperature, entry.humidity, entry.windSpeed);
       if (hourCop > peakCop) {
         peakHour = h;
-        peakTemp = entry.temperature;
         peakCop = hourCop;
       }
       if (hourCop < troughCop) {
@@ -443,7 +441,7 @@ export class WeatherForecastService {
 
       for (let h = 1; h < peakHour; h++) {
         const entry = this.forecast.hourly[h];
-        if (entry && entry.temperature !== undefined) {
+        if (entry && entry.temperature != null) {
           const hourCop = this.estimateCop(entry.temperature, entry.humidity, entry.windSpeed);
           if (hourCop >= goodEnoughCop) {
             bestHour = h;
@@ -462,9 +460,12 @@ export class WeatherForecastService {
       }
 
       const bestEntry = this.forecast.hourly[bestHour];
-      const bestTemp = bestEntry?.temperature ?? peakTemp;
+      const bestTemp = bestEntry?.temperature;
+      if (bestTemp == null) return this.buildStableAdvice(currentOutdoorTemp, currentCop);
       const bestCop = this.estimateCop(bestTemp, bestEntry?.humidity, bestEntry?.windSpeed);
       const actualSavings = (1 - currentCop / bestCop) * 100;
+
+      if (actualSavings < threshold) return this.buildStableAdvice(currentOutdoorTemp, currentCop);
 
       const risingDefrost = this.getDefrostSuffix(currentOutdoorTemp, this.forecast.hourly[0]?.humidity);
       return {
@@ -587,7 +588,7 @@ export class WeatherForecastService {
     if (!this.forecast || this.forecast.hourly.length === 0) return null;
 
     const current = this.forecast.hourly[0];
-    if (!current) return null;
+    if (current?.temperature == null) return null;
 
     const baseCop = this.estimateCop(current.temperature);
     const correctedCop = this.estimateCop(current.temperature, current.humidity, current.windSpeed);
