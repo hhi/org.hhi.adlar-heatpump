@@ -52,6 +52,9 @@ const DiagnosticCapabilities = {
 // Extract allCapabilities and allArraysSwapped from AdlarMapping
 const { allCapabilities, allArraysSwapped } = AdlarMapping;
 
+type COPStoreKey = 'rolling_cop_data' | 'scop_daily_data';
+const COP_SAVE_DELAY_MS = 60 * 1000;
+
 // Types for combined flow card management
 interface CapabilityCategories {
   temperature: string[];
@@ -240,10 +243,11 @@ class MyDevice extends Homey.Device {
   }
 
   private forceReconnectResetTimer: NodeJS.Timeout | null = null;
-  private deleting = false;
+  private stopping = false;
+  private shutdownPromise: Promise<void> | null = null;
 
   private scheduleForceReconnectReset(): void {
-    if (this.deleting) return;
+    if (this.stopping) return;
     if (this.forceReconnectResetTimer) this.homey.clearTimeout(this.forceReconnectResetTimer);
     // Homey commits the settings after onSettings returns.
     this.forceReconnectResetTimer = this.homey.setTimeout(() => {
@@ -283,6 +287,9 @@ class MyDevice extends Homey.Device {
 
   // Rolling COP calculation
   private rollingCOPCalculator: RollingCOPCalculator | null = null;
+  private readonly pendingCOPData = new Set<COPStoreKey>();
+  private copSaveTimeout: NodeJS.Timeout | null = null;
+  private copSaveInProgress: Promise<void> | null = null;
 
   private lastRollingCOPUpdate: number = 0;
   // Idle period monitoring
@@ -688,7 +695,7 @@ class MyDevice extends Homey.Device {
    * Add COP measurement to SCOP calculator and update seasonal performance
    */
   private async addCOPMeasurementToSCOP(copResult: COPCalculationResult, combinedData: COPDataSources): Promise<void> {
-    if (!this.scopCalculator || !this.hasCapability('adlar_scop')) {
+    if (this.stopping || !this.scopCalculator || !this.hasCapability('adlar_scop')) {
       return;
     }
 
@@ -719,6 +726,7 @@ class MyDevice extends Homey.Device {
       // measurement of each UTC hour. Recalculate only when a new hour was added.
       const added = this.scopCalculator.addCOPMeasurement(scopMeasurement);
       if (!added) return;
+      this.scheduleCOPDataSave('scop_daily_data');
 
       // Calculate current SCOP
       const scopResult = this.scopCalculator.calculateSCOP();
@@ -772,7 +780,7 @@ class MyDevice extends Homey.Device {
    * Add COP measurement to rolling COP calculator
    */
   private async addCOPMeasurementToRolling(copResult: COPCalculationResult, combinedData: COPDataSources): Promise<void> {
-    if (!this.rollingCOPCalculator) {
+    if (this.stopping || !this.rollingCOPCalculator) {
       return;
     }
 
@@ -797,6 +805,7 @@ class MyDevice extends Homey.Device {
 
       // Add data point to rolling calculator
       this.rollingCOPCalculator.addDataPoint(dataPoint);
+      this.scheduleCOPDataSave('rolling_cop_data');
       const totalDataPoints = this.rollingCOPCalculator.exportData().dataPoints.length;
       this.categoryLog('cop', '📈 Rolling COP: Added data point with COP', copResult.cop, `(total points: ${totalDataPoints})`);
 
@@ -1059,7 +1068,7 @@ class MyDevice extends Homey.Device {
    * Handle idle period tracking and add zero-COP data points when needed
    */
   private async handleIdlePeriodTracking(): Promise<void> {
-    if (!this.rollingCOPCalculator) return;
+    if (this.stopping || !this.rollingCOPCalculator) return;
 
     const now = Date.now();
     const compressorState = this.getCapabilityValue('adlar_state_compressor_state');
@@ -1078,6 +1087,7 @@ class MyDevice extends Homey.Device {
       };
 
       this.rollingCOPCalculator.addDataPoint(idleDataPoint);
+      this.scheduleCOPDataSave('rolling_cop_data');
       this.lastCOPDataPointTime = now; // Update tracking time
       this.categoryLog('cop', '🕒 Added idle period data point (COP: 0) - compressor idle for > 1 hour');
 
@@ -1147,21 +1157,6 @@ class MyDevice extends Homey.Device {
   }
 
   /**
-   * Save rolling COP data to device store (unbounded, persistent storage)
-   */
-  private async saveRollingCOPData(): Promise<void> {
-    try {
-      if (this.rollingCOPCalculator) {
-        const dataToSave = this.rollingCOPCalculator.exportData();
-        await this.setStoreValue('rolling_cop_data', dataToSave);
-        this.categoryLog('cop', '📈 Rolling COP data saved to device store');
-      }
-    } catch (error) {
-      this.error('Failed to save rolling COP data:', error);
-    }
-  }
-
-  /**
    * Restore SCOP seasonal data from device store (v1.0.31+, unbounded storage)
    */
   private async restoreSCOPData(): Promise<void> {
@@ -1176,19 +1171,32 @@ class MyDevice extends Homey.Device {
     }
   }
 
-  /**
-   * Save SCOP seasonal data to device store (v1.0.31+, unbounded storage)
-   */
-  private async saveSCOPData(): Promise<void> {
-    try {
-      if (this.scopCalculator) {
-        const dataToSave = this.scopCalculator.exportData();
-        await this.setStoreValue('scop_daily_data', dataToSave);
-        this.categoryLog('scop', '🌤️ SCOP seasonal data saved to device store');
+  private scheduleCOPDataSave(key?: COPStoreKey): void {
+    if (key) this.pendingCOPData.add(key);
+    if (this.stopping || this.copSaveTimeout || this.copSaveInProgress || !this.pendingCOPData.size) return;
+
+    // Keep a checkpoint even when Homey stops the app without calling onUninit.
+    this.copSaveTimeout = this.homey.setTimeout(() => {
+      this.copSaveTimeout = null;
+      this.copSaveInProgress = this.savePendingCOPData().finally(() => {
+        this.copSaveInProgress = null;
+        this.scheduleCOPDataSave();
+      });
+    }, COP_SAVE_DELAY_MS);
+  }
+
+  private async savePendingCOPData(): Promise<void> {
+    const pending = [...this.pendingCOPData];
+    this.pendingCOPData.clear();
+    await Promise.all(pending.map(async (key) => {
+      try {
+        const calculator = key === 'rolling_cop_data' ? this.rollingCOPCalculator : this.scopCalculator;
+        if (calculator) await this.setStoreValue(key, calculator.exportData());
+      } catch (error) {
+        this.pendingCOPData.add(key);
+        this.error(`Failed to save ${key}:`, error);
       }
-    } catch (error) {
-      this.error('Failed to save SCOP seasonal data:', error);
-    }
+    }));
   }
 
   /**
@@ -1710,7 +1718,7 @@ class MyDevice extends Homey.Device {
    */
   private stopCOPCalculationInterval(): void {
     if (this.copCalculationInterval) {
-      clearInterval(this.copCalculationInterval);
+      this.homey.clearInterval(this.copCalculationInterval);
       this.copCalculationInterval = null;
       this.categoryLog('cop', 'Stopped COP calculation interval');
     }
@@ -1841,7 +1849,7 @@ class MyDevice extends Homey.Device {
    */
   private stopSCOPUpdateInterval(): void {
     if (this.scopUpdateInterval) {
-      clearInterval(this.scopUpdateInterval);
+      this.homey.clearInterval(this.scopUpdateInterval);
       this.scopUpdateInterval = null;
       this.log('Stopped SCOP update interval');
     }
@@ -1882,6 +1890,8 @@ class MyDevice extends Homey.Device {
    * Calculate and update COP value with enhanced debugging
    */
   private async calculateAndUpdateCOP(): Promise<void> {
+    if (this.stopping) return;
+
     // Enhanced debugging for daily COP investigation
     const hasCapability = this.hasCapability('adlar_cop');
     const copEnabled = this.copSettings?.enableCOP;
@@ -3222,7 +3232,7 @@ class MyDevice extends Homey.Device {
     // CRITICAL: Clear any pending retry timeout BEFORE attempting initialization (v2.0.2 re-init protection)
     // Prevents duplicate retry attempts if initializeFlowCards() is called multiple times
     if (this.flowCardInitRetryTimeout) {
-      clearTimeout(this.flowCardInitRetryTimeout);
+      this.homey.clearTimeout(this.flowCardInitRetryTimeout);
       this.flowCardInitRetryTimeout = null;
       this.log('Cleared pending flow card retry timeout to prevent duplicate attempts');
     }
@@ -3256,7 +3266,7 @@ class MyDevice extends Homey.Device {
     // CRITICAL: Clear existing interval BEFORE creating new one (v2.0.2 re-init protection)
     // Prevents multiple intervals if this function is called multiple times
     if (this.connectionStatusInterval) {
-      clearInterval(this.connectionStatusInterval);
+      this.homey.clearInterval(this.connectionStatusInterval);
       this.connectionStatusInterval = null;
       this.log('Cleared existing connection status interval to prevent accumulation');
     }
@@ -4289,7 +4299,7 @@ class MyDevice extends Homey.Device {
       } catch (error) {
         const message = this.tuyaConnectionErrorMessage(error);
         this.error('Failed to reconnect Tuya device:', error);
-        if (!this.deleting) await this.setUnavailable(`Repair failed: ${message}`);
+        if (!this.stopping) await this.setUnavailable(`Repair failed: ${message}`);
         return `Repair failed: ${message}\nVerify the device credentials, IP address and protocol version. Connection will retry automatically.`;
       } finally {
         if (forceReconnect) this.scheduleForceReconnectReset();
@@ -4963,27 +4973,33 @@ class MyDevice extends Homey.Device {
     }
   }
 
-  /**
-   * onDeleted is called when the user deleted the device.
-   */
-  async onDeleted() {
-    this.deleting = true;
+  async onUninit(): Promise<void> {
+    this.shutdownPromise ??= this.shutdown();
+    await this.shutdownPromise;
+  }
+
+  async onDeleted(): Promise<void> {
+    this.shutdownPromise ??= this.shutdown();
+    await this.shutdownPromise;
+  }
+
+  private async shutdown(): Promise<void> {
+    this.stopping = true;
+    this.stopCOPCalculationInterval();
+    this.stopIdleMonitoring();
+    this.stopDefrost24hRefresh();
+    this.stopSCOPUpdateInterval();
+    if (this.copSaveTimeout) {
+      this.homey.clearTimeout(this.copSaveTimeout);
+      this.copSaveTimeout = null;
+    }
     if (this.forceReconnectResetTimer) {
       this.homey.clearTimeout(this.forceReconnectResetTimer);
       this.forceReconnectResetTimer = null;
     }
-    this.log('MyDevice has been deleted');
-    this.dashboardState?.destroy();
-    this.dashboardState = null;
-    try {
-      await (this.homey.app as unknown as TuyaDashboardHost).tuyaDashboard.unregister(this.dashboardId());
-    } catch (error) {
-      this.error('Tuya dashboard cleanup failed', error);
-    }
-
     // Memory leak prevention: Stop all tracked timers (v2.0.1+)
     if (this.connectionStatusInterval) {
-      clearInterval(this.connectionStatusInterval);
+      this.homey.clearInterval(this.connectionStatusInterval);
       this.connectionStatusInterval = null;
       this.log('Connection status interval cleared');
     }
@@ -4995,9 +5011,22 @@ class MyDevice extends Homey.Device {
     }
 
     if (this.flowCardInitRetryTimeout) {
-      clearTimeout(this.flowCardInitRetryTimeout);
+      this.homey.clearTimeout(this.flowCardInitRetryTimeout);
       this.flowCardInitRetryTimeout = null;
       this.log('Flow card init retry timeout cleared');
+    }
+
+    await this.copSaveInProgress;
+    await this.savePendingCOPData();
+
+    if (this.dashboardState) {
+      this.dashboardState.destroy();
+      this.dashboardState = null;
+      try {
+        await (this.homey.app as unknown as TuyaDashboardHost).tuyaDashboard.unregister(this.dashboardId());
+      } catch (error) {
+        this.error('Tuya dashboard cleanup failed', error);
+      }
     }
 
     // Cleanup ServiceCoordinator and all managed services
@@ -5010,29 +5039,6 @@ class MyDevice extends Homey.Device {
         this.error('Error destroying ServiceCoordinator:', error);
       }
     }
-
-    // Stop health check interval
-    // Note: Health check intervals managed by ServiceCoordinator
-
-    // Note: Energy tracking interval stop managed by ServiceCoordinator
-
-    // Stop COP calculation interval
-    this.stopCOPCalculationInterval();
-
-    // Stop idle monitoring
-    this.stopIdleMonitoring();
-
-    // Stop 24h defrost counter refresh
-    this.stopDefrost24hRefresh();
-
-    // Save rolling COP data before shutdown
-    await this.saveRollingCOPData();
-
-    // Save SCOP seasonal data before shutdown (v1.0.31+)
-    await this.saveSCOPData();
-
-    // Stop SCOP update interval
-    this.stopSCOPUpdateInterval();
 
     // Destroy calculator services to release memory (prevent memory leaks)
     if (this.scopCalculator) {

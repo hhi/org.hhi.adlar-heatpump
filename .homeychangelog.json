@@ -1,4 +1,10 @@
 {
+  "3.16.3": {
+    "en": "On Tuya heat pumps, rolling COP and seasonal COP (SCOP) measurements are saved during use and restored when the app restarts.",
+    "nl": "Bij Tuya-warmtepompen worden de meetgegevens voor voortschrijdende COP en seizoens-COP (SCOP) tijdens gebruik opgeslagen en na een app-herstart teruggelezen.",
+    "de": "Bei Tuya-Wärmepumpen werden die Messdaten für den gleitenden COP und den saisonalen COP (SCOP) im Betrieb gespeichert und nach einem Neustart der App wiederhergestellt.",
+    "fr": "Sur les pompes à chaleur Tuya, les mesures du COP glissant et du COP saisonnier (SCOP) sont enregistrées en cours de fonctionnement et restaurées au redémarrage de l’application."
+  },
   "3.16.2": {
     "en": "Daily consumption, daily costs and one-off consumption milestones now use the threshold set in each Flow, and COP cards respond to the selected trend or threshold. Weather advice, wind correction and building insights have been fixed, including showing and hiding the insights on Tuya, and the performance report now arrives at 23:00 local time and lists active Modbus faults.",
     "nl": "Dagverbruik, dagkosten en eenmalige verbruiksmijlpalen gebruiken nu de drempel per Flow en de COP-kaarten reageren op de gekozen trend of drempel. Weeradvies, windcorrectie en gebouwinzichten zijn gecorrigeerd, inclusief het tonen en verbergen van gebouwinzichten op Tuya, en het prestatierapport verschijnt om 23.00 uur lokale tijd met de actieve Modbus-storingen.",
