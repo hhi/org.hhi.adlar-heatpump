@@ -287,6 +287,7 @@ class MyDevice extends Homey.Device {
 
   // Rolling COP calculation
   private rollingCOPCalculator: RollingCOPCalculator | null = null;
+  private rollingCOPWrite = Promise.resolve(true);
   private readonly pendingCOPData = new Set<COPStoreKey>();
   private copSaveTimeout: NodeJS.Timeout | null = null;
   private copSaveInProgress: Promise<void> | null = null;
@@ -779,16 +780,16 @@ class MyDevice extends Homey.Device {
   /**
    * Add COP measurement to rolling COP calculator
    */
-  private async addCOPMeasurementToRolling(copResult: COPCalculationResult, combinedData: COPDataSources): Promise<void> {
+  private async addCOPMeasurementToRolling(copResult: COPCalculationResult, combinedData: COPDataSources): Promise<boolean> {
     if (this.stopping || !this.rollingCOPCalculator) {
-      return;
+      return false;
     }
 
     try {
       // Guard: skip invalid COP values (sensor error, not an idle period)
       if (!copResult.cop || copResult.cop <= 0 || !Number.isFinite(copResult.cop)) {
         this.categoryLog('cop', '⚠️ Rolling COP: Skipping sample — invalid COP value', copResult.cop);
-        return;
+        return false;
       }
 
       // Create rolling COP data point
@@ -805,25 +806,16 @@ class MyDevice extends Homey.Device {
 
       // Add data point to rolling calculator
       this.rollingCOPCalculator.addDataPoint(dataPoint);
-      this.scheduleCOPDataSave('rolling_cop_data');
+      this.lastCOPDataPointTime = dataPoint.timestamp;
+      const saved = await this.saveRollingCOPData();
+      if (!saved || this.stopping) return false;
+
       const totalDataPoints = this.rollingCOPCalculator.exportData().dataPoints.length;
       this.categoryLog('cop', '📈 Rolling COP: Added data point with COP', copResult.cop, `(total points: ${totalDataPoints})`);
-
-      // Track when we last added a COP data point for idle monitoring
-      this.lastCOPDataPointTime = Date.now();
-
-      // Update rolling COP capabilities (every 5 minutes to avoid excessive updates)
-      const now = Date.now();
-      if (now - this.lastRollingCOPUpdate >= 5 * 60 * 1000) { // 5 minutes
-        this.categoryLog('cop', '🔄 Updating rolling COP capabilities (5 minute interval reached)');
-        await this.updateRollingCOPCapabilities();
-        this.lastRollingCOPUpdate = now;
-      } else {
-        const timeUntilUpdate = Math.round((5 * 60 * 1000 - (now - this.lastRollingCOPUpdate)) / 1000);
-        this.categoryLog('cop', `⏳ Next rolling COP update in ${timeUntilUpdate} seconds`);
-      }
+      return true;
     } catch (error) {
       this.error('Failed to add COP measurement to rolling calculator:', error);
+      return false;
     }
   }
 
@@ -1087,8 +1079,8 @@ class MyDevice extends Homey.Device {
       };
 
       this.rollingCOPCalculator.addDataPoint(idleDataPoint);
-      this.scheduleCOPDataSave('rolling_cop_data');
       this.lastCOPDataPointTime = now; // Update tracking time
+      if (!await this.saveRollingCOPData() || this.stopping) return;
       this.categoryLog('cop', '🕒 Added idle period data point (COP: 0) - compressor idle for > 1 hour');
 
       // Update rolling COP capabilities to reflect the idle state
@@ -1171,11 +1163,31 @@ class MyDevice extends Homey.Device {
     }
   }
 
+  private saveRollingCOPData(): Promise<boolean> {
+    const data = this.rollingCOPCalculator?.exportData();
+    if (!data) return this.rollingCOPWrite;
+
+    // Serialize writes so an older snapshot cannot replace a newer measurement.
+    const snapshot = { dataPoints: [...data.dataPoints] };
+    this.rollingCOPWrite = this.rollingCOPWrite.then(async () => {
+      try {
+        await this.setStoreValue('rolling_cop_data', snapshot);
+        this.pendingCOPData.delete('rolling_cop_data');
+        return true;
+      } catch (error) {
+        this.error('Failed to save rolling_cop_data:', error);
+        this.scheduleCOPDataSave('rolling_cop_data');
+        return false;
+      }
+    });
+    return this.rollingCOPWrite;
+  }
+
   private scheduleCOPDataSave(key?: COPStoreKey): void {
     if (key) this.pendingCOPData.add(key);
     if (this.stopping || this.copSaveTimeout || this.copSaveInProgress || !this.pendingCOPData.size) return;
 
-    // Keep a checkpoint even when Homey stops the app without calling onUninit.
+    // Batch SCOP updates and retry failed writes while the app is running.
     this.copSaveTimeout = this.homey.setTimeout(() => {
       this.copSaveTimeout = null;
       this.copSaveInProgress = this.savePendingCOPData().finally(() => {
@@ -1189,9 +1201,12 @@ class MyDevice extends Homey.Device {
     const pending = [...this.pendingCOPData];
     this.pendingCOPData.clear();
     await Promise.all(pending.map(async (key) => {
+      if (key === 'rolling_cop_data') {
+        await this.saveRollingCOPData();
+        return;
+      }
       try {
-        const calculator = key === 'rolling_cop_data' ? this.rollingCOPCalculator : this.scopCalculator;
-        if (calculator) await this.setStoreValue(key, calculator.exportData());
+        if (this.scopCalculator) await this.setStoreValue(key, this.scopCalculator.exportData());
       } catch (error) {
         this.pendingCOPData.add(key);
         this.error(`Failed to save ${key}:`, error);
@@ -1990,6 +2005,8 @@ class MyDevice extends Homey.Device {
 
       // Update COP capability if valid
       if (copResult.cop > 0 && !copResult.isOutlier) {
+        // Homey can restart without calling onUninit. Save the point before publishing the COP.
+        if (!await this.addCOPMeasurementToRolling(copResult, combinedData) || this.stopping) return;
         const roundedCOP = Math.round(copResult.cop * 100) / 100;
         await this.setCapabilityValue('adlar_cop', roundedCOP);
 
@@ -2027,9 +2044,16 @@ class MyDevice extends Homey.Device {
         // Add measurement to SCOP calculator if available
         await this.addCOPMeasurementToSCOP(copResult, combinedData);
 
-        // Add measurement to rolling COP calculator
-        this.categoryLog('cop', '📊 Adding COP measurement to rolling calculator:', roundedCOP);
-        await this.addCOPMeasurementToRolling(copResult, combinedData);
+        // Update rolling COP capabilities every five minutes.
+        const now = Date.now();
+        if (now - this.lastRollingCOPUpdate >= 5 * 60 * 1000) {
+          this.categoryLog('cop', '🔄 Updating rolling COP capabilities (5 minute interval reached)');
+          await this.updateRollingCOPCapabilities();
+          this.lastRollingCOPUpdate = now;
+        } else {
+          const timeUntilUpdate = Math.round((5 * 60 * 1000 - (now - this.lastRollingCOPUpdate)) / 1000);
+          this.categoryLog('cop', `⏳ Next rolling COP update in ${timeUntilUpdate} seconds`);
+        }
       } else if (copResult.isOutlier) {
         this.categoryLog('cop', `⚠️ COP outlier detected (${copResult.cop.toFixed(2)}): ${copResult.outlierReason}`);
         this.categoryLog('cop', 'Outlier data sources:', copResult.dataSources);
@@ -5017,6 +5041,7 @@ class MyDevice extends Homey.Device {
     }
 
     await this.copSaveInProgress;
+    await this.rollingCOPWrite;
     await this.savePendingCOPData();
 
     if (this.dashboardState) {

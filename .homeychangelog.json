@@ -1,4 +1,10 @@
 {
+  "3.16.4": {
+    "en": "On Tuya heat pumps, the latest rolling COP measurement is preserved when the app restarts.",
+    "nl": "Bij Tuya-warmtepompen blijft de laatste meting voor de voortschrijdende COP behouden bij een app-herstart.",
+    "de": "Bei Tuya-Wärmepumpen bleibt der letzte Messwert für den gleitenden COP bei einem Neustart der App erhalten.",
+    "fr": "Sur les pompes à chaleur Tuya, la dernière mesure du COP glissant est conservée au redémarrage de l’application."
+  },
   "3.16.3": {
     "en": "On Tuya heat pumps, rolling COP and seasonal COP (SCOP) measurements are saved during use and restored when the app restarts.",
     "nl": "Bij Tuya-warmtepompen worden de meetgegevens voor voortschrijdende COP en seizoens-COP (SCOP) tijdens gebruik opgeslagen en na een app-herstart teruggelezen.",

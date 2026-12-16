@@ -58,7 +58,7 @@ async function measure(device) {
   await device.addCOPMeasurementToSCOP(sample, measured);
 }
 
-test('Tuya checkpoints real rolling and seasonal data under the existing store keys', async (context) => {
+test('Tuya restores the last rolling point without shutdown and checkpoints SCOP separately', async (context) => {
   let now = Date.UTC(2026, 11, 16, 11);
   context.mock.method(Date, 'now', () => now);
   const {
@@ -68,6 +68,11 @@ test('Tuya checkpoints real rolling and seasonal data under the existing store k
   now += 30_000;
   await measure(device);
 
+  assert.deepEqual(writes, ['rolling_cop_data', 'rolling_cop_data']);
+  const restarted = (await makeDevice(store)).device;
+  assert.deepEqual(restarted.rollingCOPCalculator.exportData(), store.rolling_cop_data);
+  assert.deepEqual(store.rolling_cop_data.dataPoints.map((point) => point.timestamp), [now, now - 30_000]);
+
   assert.equal(timers.size, 1);
   const [[handle, timer]] = timers;
   assert.equal(timer.ms, 60_000);
@@ -75,16 +80,14 @@ test('Tuya checkpoints real rolling and seasonal data under the existing store k
   timer.callback();
   await device.copSaveInProgress;
 
-  assert.deepEqual(writes, ['rolling_cop_data', 'scop_daily_data']);
-  assert.equal(store.rolling_cop_data.dataPoints.length, 2);
+  assert.deepEqual(writes, ['rolling_cop_data', 'rolling_cop_data', 'scop_daily_data']);
   assert.equal(store.scop_daily_data.dailyData[0][1].measurements.length, 1);
 
-  const restarted = (await makeDevice(store)).device;
-  assert.deepEqual(restarted.rollingCOPCalculator.exportData(), store.rolling_cop_data);
-  assert.deepEqual(restarted.scopCalculator.exportData(), store.scop_daily_data);
+  const restartedAfterCheckpoint = (await makeDevice(store)).device;
+  assert.deepEqual(restartedAfterCheckpoint.scopCalculator.exportData(), store.scop_daily_data);
 });
 
-test('Tuya uninit cancels the queued timer and saves both series before releasing them', async (context) => {
+test('Tuya uninit cancels the queued SCOP timer and saves SCOP before releasing the calculators', async (context) => {
   context.mock.method(Date, 'now', () => Date.UTC(2026, 11, 16, 11));
   const {
     device, timers, writes, store,
@@ -112,12 +115,13 @@ test('Tuya retries a failed checkpoint while retaining the other series', async 
   const {
     device, timers, writes, store,
   } = await makeDevice();
-  await measure(device);
   const write = device.setStoreValue;
   device.setStoreValue = async (key, value) => {
     if (key === 'rolling_cop_data') throw new Error('Temporary store error');
     await write(key, value);
   };
+  await measure(device);
+  assert.deepEqual(writes, []);
   const [[handle, timer]] = timers;
   timers.delete(handle);
   timer.callback();
@@ -130,4 +134,76 @@ test('Tuya retries a failed checkpoint while retaining the other series', async 
   assert.equal(timers.size, 0);
   assert.deepEqual(writes, ['scop_daily_data', 'rolling_cop_data']);
   assert.equal(store.rolling_cop_data.dataPoints.length, 1);
+});
+
+test('Tuya writes overlapping rolling measurements in order with separate snapshots', async (context) => {
+  const firstTime = Date.UTC(2026, 11, 16, 11);
+  let now = firstTime;
+  context.mock.method(Date, 'now', () => now);
+  const { device, store } = await makeDevice();
+  const write = device.setStoreValue;
+  let release;
+  const firstWrite = new Promise((resolve) => {
+    release = resolve;
+  });
+  const snapshots = [];
+  device.setStoreValue = async (key, value) => {
+    snapshots.push(value);
+    if (snapshots.length === 1) await firstWrite;
+    await write(key, value);
+  };
+  const first = device.addCOPMeasurementToRolling(sample, measured);
+  now += 1;
+  const second = device.addCOPMeasurementToRolling(sample, measured);
+  await Promise.resolve();
+  const queuedSnapshots = snapshots.slice();
+  release();
+  await Promise.all([first, second]);
+
+  assert.equal(queuedSnapshots.length, 1);
+  assert.deepEqual(queuedSnapshots[0].dataPoints.map((point) => point.timestamp), [firstTime]);
+  assert.deepEqual(store.rolling_cop_data.dataPoints.map((point) => point.timestamp), [now, firstTime]);
+});
+
+test('Tuya waits for the rolling write before publishing a valid COP measurement', async (context) => {
+  const now = Date.UTC(2026, 11, 16, 11);
+  context.mock.method(Date, 'now', () => now);
+  const { device, store } = await makeDevice();
+  device.copSettings = { enableCOP: true };
+  device.gatherDeviceDataSources = () => ({
+    ...measured, electricalPower: 1_000, waterFlowRate: 10, inletTemperature: 30, outletTemperature: 35,
+  });
+  device.getExternalDeviceData = async () => ({});
+  device.checkCOPEfficiencyTriggers = async () => {};
+  const writes = [];
+  device.setCapabilityValue = async (key, value) => {
+    if (key === 'adlar_cop') writes.push(value);
+  };
+  const write = device.setStoreValue;
+  let release;
+  let announceWrite;
+  const writeReady = new Promise((resolve) => {
+    release = resolve;
+  });
+  const writeStarted = new Promise((resolve) => {
+    announceWrite = resolve;
+  });
+  device.setStoreValue = async (key, value) => {
+    announceWrite();
+    await writeReady;
+    await write(key, value);
+  };
+
+  const measurement = device.calculateAndUpdateCOP();
+  try {
+    await Promise.race([writeStarted, measurement]);
+    assert.deepEqual(writes, []);
+    assert.equal(store.rolling_cop_data, undefined);
+  } finally {
+    release();
+    await measurement;
+  }
+  const [storedPoint] = store.rolling_cop_data.dataPoints;
+  assert.deepEqual(writes, [Math.round(storedPoint.cop * 100) / 100]);
+  assert.equal(storedPoint.timestamp, now);
 });
