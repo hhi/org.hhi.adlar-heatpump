@@ -12,11 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Install dependencies
         run: npm ci
-      - uses: athombv/github-action-homey-app-validate@master
-        with:
-          level: publish
+      - name: Validate app at publish level
+        run: npx --yes --package homey@4.6.3 -- homey app validate --level publish
 
   lint:
     name: Lint
