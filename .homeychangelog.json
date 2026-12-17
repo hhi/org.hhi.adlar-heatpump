@@ -1,4 +1,10 @@
 {
+  "3.16.5": {
+    "en": "Tuya Flow triggers now accept zero as both a measurement and a threshold. The water flow condition uses the configured threshold, and the COP method condition supports all nine choices.",
+    "nl": "Tuya-flowtriggers accepteren 0 als meetwaarde en als drempel. De doorstroomvoorwaarde gebruikt de ingestelde drempel en de COP-methodevoorwaarde ondersteunt alle negen keuzes.",
+    "de": "Tuya-Flow-Auslöser akzeptieren 0 als Messwert und als Schwellenwert. Die Durchflussbedingung verwendet den eingestellten Schwellenwert und die COP-Methodenbedingung unterstützt alle neun Auswahlmöglichkeiten.",
+    "fr": "Les déclencheurs Flow Tuya acceptent 0 comme mesure et comme seuil. La condition de débit utilise le seuil configuré et la condition sur la méthode de calcul du COP propose les neuf choix."
+  },
   "3.16.4": {
     "en": "On Tuya heat pumps, the latest rolling COP measurement is preserved when the app restarts.",
     "nl": "Bij Tuya-warmtepompen blijft de laatste meting voor de voortschrijdende COP behouden bij een app-herstart.",

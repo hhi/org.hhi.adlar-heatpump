@@ -1309,7 +1309,9 @@ Controleer welke berekeningsmethode werd gebruikt voor de huidige COP waarde -
 nuttig voor automatisering op basis van data beschikbaarheid
 
 - Berekeningsmethode: Directe thermische (meest nauwkeurig), Carnot schatting
-  (gemiddelde nauwkeurigheid), Temperatuurverschil (basis), Onvoldoende data
+  (gemiddelde nauwkeurigheid), Temperatuurverschil (basis), Onvoldoende data,
+  Vermogen Module, Vermogen Schatting, Koelmiddel Circuit, Klep Correlatie,
+  Compressor uit
 
 **Voorbeeld:** reageer alleen op een lage COP als die is berekend uit gemeten
 doorstroming, temperaturen en stroomverbruik.

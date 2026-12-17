@@ -18,6 +18,7 @@ import {
   FLOW_PATTERNS,
 } from './lib/tuya/flow-helpers';
 import { CurveCalculator } from './lib/shared/curve-calculator';
+import type { COPDiagnostic } from './lib/shared/cop-diagnostics';
 import { registerEnergyFlowThresholds } from './lib/shared/energy-flow-thresholds';
 import { registerPowerThresholdTrigger } from './lib/shared/power-threshold-monitor';
 import { TimeScheduleCalculator } from './lib/shared/time-schedule-calculator';
@@ -72,7 +73,7 @@ interface ElectricalBalanceArgs extends DeviceFlowArgs {
 }
 
 interface FlowRateArgs extends DeviceFlowArgs {
-  flowRate: number;
+  'flow_rate': number;
 }
 
 interface PulseStepsDifferentialArgs extends DeviceFlowArgs {
@@ -569,7 +570,7 @@ class MyApp extends App implements Aurora3AppHost {
           }
 
           // Input validation
-          if (!args?.device || typeof args.flowRate !== 'number') {
+          if (!args?.device || !Number.isFinite(args.flow_rate)) {
             this.error(`${featureName}: Invalid args`, { args });
             this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid args', args });
             return false;
@@ -580,20 +581,20 @@ class MyApp extends App implements Aurora3AppHost {
           const rawFlowRate = device.getCapabilityValue('measure_water');
           const flowRateIsNull = rawFlowRate === null || rawFlowRate === undefined;
           const currentFlowRate = rawFlowRate || 0;
-          const result = currentFlowRate > args.flowRate;
+          const result = currentFlowRate > args.flow_rate;
 
           if (flowRateIsNull) {
             this.debugLog('Water flow rate condition: using fallback value for null capability', {
               flowRateRaw: rawFlowRate,
               flowRateFallback: currentFlowRate,
               flowRateIsNull,
-              threshold: args.flowRate,
+              threshold: args.flow_rate,
               result,
             });
           } else {
             this.debugLog('Water flow rate condition result', {
               currentFlowRate,
-              threshold: args.flowRate,
+              threshold: args.flow_rate,
               result,
             });
           }
@@ -605,6 +606,11 @@ class MyApp extends App implements Aurora3AppHost {
         }
       },
     );
+
+    this.homey.flow.getConditionCard('cop_calculation_method_is').registerRunListener(async (args) => {
+      const device = args?.device as (Device & { getCOPDiagnostic?(): COPDiagnostic | null }) | undefined;
+      return typeof args?.method === 'string' && device?.getCOPDiagnostic?.()?.method === args.method;
+    });
 
     // System Pulse-Steps Differential Condition - custom logic
     const systemPulseStepsDifferentialCondition: FlowCardCondition = this.homey.flow.getConditionCard('system_pulse_steps_differential');
@@ -980,12 +986,12 @@ class MyApp extends App implements Aurora3AppHost {
         }
 
         // Validate inputs (fail-safe: return false if invalid)
-        if (!state?.condition || !state?.temperature || typeof state.temperature !== 'number') {
+        if (!state?.condition || !Number.isFinite(state.temperature)) {
           this.error(`${featureName}: Invalid state object`, { state });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid state', state });
           return false;
         }
-        if (!args?.condition || !args?.temperature || typeof args.temperature !== 'number') {
+        if (!args?.condition || !Number.isFinite(args.temperature)) {
           this.error(`${featureName}: Invalid args object`, { args });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid args', args });
           return false;
@@ -1027,12 +1033,12 @@ class MyApp extends App implements Aurora3AppHost {
           return true; // Degraded mode: execute all flows
         }
 
-        if (!state?.condition || !state?.temperature || typeof state.temperature !== 'number') {
+        if (!state?.condition || !Number.isFinite(state.temperature)) {
           this.error(`${featureName}: Invalid state`, { state });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid state', state });
           return false;
         }
-        if (!args?.condition || !args?.temperature || typeof args.temperature !== 'number') {
+        if (!args?.condition || !Number.isFinite(args.temperature)) {
           this.error(`${featureName}: Invalid args`, { args });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid args', args });
           return false;
@@ -1072,12 +1078,12 @@ class MyApp extends App implements Aurora3AppHost {
           return true; // Degraded mode: execute all flows
         }
 
-        if (!state?.condition || !state?.temperature || typeof state.temperature !== 'number') {
+        if (!state?.condition || !Number.isFinite(state.temperature)) {
           this.error(`${featureName}: Invalid state`, { state });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid state', state });
           return false;
         }
-        if (!args?.condition || !args?.temperature || typeof args.temperature !== 'number') {
+        if (!args?.condition || !Number.isFinite(args.temperature)) {
           this.error(`${featureName}: Invalid args`, { args });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid args', args });
           return false;
@@ -1237,12 +1243,12 @@ class MyApp extends App implements Aurora3AppHost {
         }
 
         // Validate inputs
-        if (!state?.condition || !state?.frequency || typeof state.frequency !== 'number') {
+        if (!state?.condition || !Number.isFinite(state.frequency)) {
           this.error(`${featureName}: Invalid state object`, { state });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid state', state });
           return false;
         }
-        if (!args?.condition || !args?.frequency || typeof args.frequency !== 'number') {
+        if (!args?.condition || !Number.isFinite(args.frequency)) {
           this.error(`${featureName}: Invalid args object`, { args });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid args', args });
           return false;
@@ -1286,12 +1292,12 @@ class MyApp extends App implements Aurora3AppHost {
         }
 
         // Validate inputs
-        if (!state?.condition || !state?.frequency || typeof state.frequency !== 'number') {
+        if (!state?.condition || !Number.isFinite(state.frequency)) {
           this.error(`${featureName}: Invalid state object`, { state });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid state', state });
           return false;
         }
-        if (!args?.condition || !args?.frequency || typeof args.frequency !== 'number') {
+        if (!args?.condition || !Number.isFinite(args.frequency)) {
           this.error(`${featureName}: Invalid args object`, { args });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid args', args });
           return false;
@@ -1335,12 +1341,12 @@ class MyApp extends App implements Aurora3AppHost {
         }
 
         // Validate inputs
-        if (!state?.condition || !state?.flow_rate || typeof state.flow_rate !== 'number') {
+        if (!state?.condition || !Number.isFinite(state.flow_rate)) {
           this.error(`${featureName}: Invalid state object`, { state });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid state', state });
           return false;
         }
-        if (!args?.condition || !args?.flow_rate || typeof args.flow_rate !== 'number') {
+        if (!args?.condition || !Number.isFinite(args.flow_rate)) {
           this.error(`${featureName}: Invalid args object`, { args });
           this.selfHealing.trackError(this.scopedFeature(featureName, args), { error: 'Invalid args', args });
           return false;
