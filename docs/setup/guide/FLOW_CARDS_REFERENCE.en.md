@@ -1281,7 +1281,8 @@ Check which calculation method was used for the current COP value - useful for
 automation based on data availability
 
 - Calculation method: Direct thermal (most accurate), Carnot estimation (medium
-  accuracy), Temperature difference (basic), Insufficient data
+  accuracy), Temperature difference (basic), Insufficient data, Power Module,
+  Power Estimation, Refrigerant Circuit, Valve Correlation, Compressor off
 
 **Example:** only react to a low COP when it was calculated from measured flow,
 temperatures and power.

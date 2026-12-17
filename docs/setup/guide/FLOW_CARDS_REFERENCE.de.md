@@ -1342,7 +1342,9 @@ Prüfen Sie, welche Berechnungsmethode für den aktuellen COP-Wert verwendet
 wurde - nützlich für Automatisierung basierend auf Datenverfügbarkeit
 
 - Berechnungsmethode: Direkt thermisch (höchste Genauigkeit), Carnot-Schätzung
-  (mittlere Genauigkeit), Temperaturdifferenz (einfach), Unzureichende Daten
+  (mittlere Genauigkeit), Temperaturdifferenz (einfach), Unzureichende Daten,
+  Leistungsmodul, Leistungsschätzung, Kältemittelkreislauf, Ventil-Korrelation,
+  Kompressor aus
 
 **Beispiel:** reagieren Sie auf einen niedrigen COP nur, wenn er aus gemessenem
 Durchfluss, Temperaturen und Stromverbrauch berechnet wurde.

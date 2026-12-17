@@ -200,7 +200,7 @@ class MyDevice extends Homey.Device {
         values: () => Object.fromEntries(this.getCapabilities().map((id) => [id, this.getCapabilityValue(id)])),
         options: (id) => this.getCapabilityOptions(id) as CapabilityMeta,
         snapshot: () => this.getLiveOperationWidgetState(),
-        copDiagnostic: () => (this.copSettings?.enableCOP === false ? null : this.copDiagnostic),
+        copDiagnostic: () => this.getCOPDiagnostic(),
         adaptiveEnabled: () => this.getSetting('adaptive_control_enabled') === true,
         write: (id, value) => this.triggerCapabilityListener(id, value),
       });
@@ -369,6 +369,10 @@ class MyDevice extends Homey.Device {
 
   public getRollingCOPCalculator(): RollingCOPCalculator | null {
     return this.rollingCOPCalculator;
+  }
+
+  public getCOPDiagnostic(): COPDiagnostic | null {
+    return this.copSettings?.enableCOP === false ? null : this.copDiagnostic;
   }
 
   /**

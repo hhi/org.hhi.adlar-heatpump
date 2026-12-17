@@ -69,6 +69,51 @@
             "de": "Unzureichende Daten",
             "fr": "Données insuffisantes"
           }
+        },
+        {
+          "id": "power_module",
+          "title": {
+            "en": "Power Module",
+            "nl": "Vermogen Module",
+            "de": "Leistungsmodul",
+            "fr": "Module de Puissance"
+          }
+        },
+        {
+          "id": "power_estimation",
+          "title": {
+            "en": "Power Estimation",
+            "nl": "Vermogen Schatting",
+            "de": "Leistungsschätzung",
+            "fr": "Estimation de Puissance"
+          }
+        },
+        {
+          "id": "refrigerant_circuit",
+          "title": {
+            "en": "Refrigerant Circuit",
+            "nl": "Koelmiddel Circuit",
+            "de": "Kältemittelkreislauf",
+            "fr": "Circuit Frigorifique"
+          }
+        },
+        {
+          "id": "valve_correlation",
+          "title": {
+            "en": "Valve Correlation",
+            "nl": "Klep Correlatie",
+            "de": "Ventil-Korrelation",
+            "fr": "Corrélation de Vanne"
+          }
+        },
+        {
+          "id": "idle_mode",
+          "title": {
+            "en": "Compressor off",
+            "nl": "Compressor uit",
+            "de": "Kompressor aus",
+            "fr": "Compresseur arrêté"
+          }
         }
       ]
     }

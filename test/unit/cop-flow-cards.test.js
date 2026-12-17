@@ -38,8 +38,67 @@ function harness() {
     selfHealing: { isFeatureEnabled: () => true, trackError() {} },
   };
   App.prototype.registerChangedTriggerRunListeners.call(app);
+  App.prototype.registerComplexConditions.call(app);
   return { homey, listeners, events };
 }
+
+test('Tuya temperature, frequency and water-flow triggers accept zero and reject invalid numbers', async () => {
+  const { listeners } = harness();
+  const cards = [
+    ['ambient_temperature_changed', 'temperature'],
+    ['inlet_temperature_changed', 'temperature'],
+    ['outlet_temperature_changed', 'temperature'],
+    ['compressor_efficiency_alert', 'frequency'],
+    ['fan_motor_efficiency_alert', 'frequency'],
+    ['water_flow_alert', 'flow_rate'],
+  ];
+  for (const [id, field] of cards) {
+    const below = (value) => ({ condition: 'below', [field]: value });
+    const above = (value) => ({ condition: 'above', [field]: value });
+    const run = listeners[id];
+    assert.equal(await run(below(10), below(0)), true, id);
+    assert.equal(await run(above(0), above(5)), true, id);
+    assert.equal(await run(above(10), below(0)), false, id);
+    for (const invalid of [undefined, null, '0', NaN, Infinity]) {
+      assert.equal(await run(below(10), below(invalid)), false, id);
+      assert.equal(await run(below(invalid), below(0)), false, id);
+    }
+  }
+});
+
+test('Tuya water-flow condition compares the flow_rate argument with the current measurement', async () => {
+  const { listeners } = harness();
+  const run = listeners.water_flow_rate_check;
+  const device = { getCapabilityValue: () => 10 };
+  assert.equal(await run({ device, flow_rate: 5 }), true);
+  assert.equal(await run({ device, flow_rate: 10 }), false);
+  assert.equal(await run({ device, flow_rate: 15 }), false);
+  assert.equal(await run({ device }), false);
+  assert.equal(await run({ device: { getCapabilityValue: () => 0 }, flow_rate: 5 }), false);
+});
+
+test('Tuya COP method condition matches the last calculated method ID', async () => {
+  const { listeners } = harness();
+  const device = Object.create(TuyaDevice.prototype);
+  const run = listeners.cop_calculation_method_is;
+  const methods = [
+    'direct_thermal', 'carnot_estimation', 'temperature_difference', 'insufficient_data',
+    'power_module', 'power_estimation', 'refrigerant_circuit', 'valve_correlation', 'idle_mode',
+  ];
+  const card = require('../../.homeycompose/flow/conditions/cop_calculation_method_is.json');
+  assert.deepEqual(card.args.find(({ name }) => name === 'method').values.map(({ id }) => id), methods);
+  for (const method of methods) {
+    device.copDiagnostic = { method };
+    assert.equal(await run({ device, method }), true, method);
+    assert.equal(await run({ device, method: 'unknown' }), false, method);
+  }
+  assert.equal(await run({ device, method: 'direct_thermal' }), false);
+  device.copSettings = { enableCOP: false };
+  assert.equal(await run({ device, method: 'idle_mode' }), false);
+  device.copSettings = null;
+  device.copDiagnostic = null;
+  assert.equal(await run({ device, method: 'idle_mode' }), false);
+});
 
 for (const driver of ['tuya', 'modbus', 'aurora3']) {
   test(`${driver}: COP change checks deliver direction and COP to both app listeners`, async () => {

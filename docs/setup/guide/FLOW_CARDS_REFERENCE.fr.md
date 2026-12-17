@@ -1457,7 +1457,8 @@ utile pour l'automatisation basée sur la disponibilité des données
 
 - Méthode de calcul: Thermique direct (plus précis), Estimation Carnot
   (précision moyenne), Différence de température (basique), Données
-  insuffisantes
+  insuffisantes, Module de Puissance, Estimation de Puissance, Circuit
+  Frigorifique, Corrélation de Vanne, Compresseur arrêté
 
 **Exemple:** ne réagissez à un COP bas que s'il a été calculé à partir du débit,
 des températures et de la consommation mesurés.
