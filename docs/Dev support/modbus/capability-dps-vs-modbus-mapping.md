@@ -78,7 +78,7 @@ The Modbus columns show the current equivalent capability and register mapping.
 
 | DPS capability | DPS | Modbus capability | Register | Read wired | Write wired | Register only | Notes |
 |---|---:|---|---|---|---|---|---|
-| `adlar_state_compressor_state` | 27 | `adlar_compressor_on` | derived from `0x0040 > 0` | yes | no | no | Exact compatibility capability exists but is not populated |
+| `adlar_state_compressor_state` | 20 > 0 (27 without a frequency) | `adlar_compressor_on` | derived from `0x0040 > 0` | yes | no | no | Exact compatibility capability exists but is not populated |
 | `adlar_state_defrost_state` | 33 | `adlar_defrosting` | `0x0000` bit 8 | yes | no | no | Exact compatibility capability exists but is not populated |
 | `adlar_state_backwater` | 31 | - | - | no | no | no | Only backwater config registers `0x080B-0x080F`, no live state |
 | `adlar_fault` | 15 | `adlar_fault_active`, `adlar_fault_1/2/3` | `0x0002-0x0009` | yes | no | no | Semantically richer than single DPS fault code |

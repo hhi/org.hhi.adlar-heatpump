@@ -341,6 +341,7 @@ class MyDevice extends Homey.Device {
 
   // Boolean state change tracking (v1.1.0 - state change triggers)
   private lastCompressorState: boolean | null = null;
+  private compressorFrequency: number | null = null; // Latest DPS 20 value, determines the compressor state
   private lastDefrostState: boolean | null = null;
   private defrostStartTime: number | null = null; // v2.9.0: DefrostLearner event tracking
   private lastBackwaterState: boolean | null = null;
@@ -2578,6 +2579,22 @@ class MyDevice extends Homey.Device {
 
       // Collect all capability updates as promises for batching (v0.99.96)
       const updatePromises: Promise<void>[] = [];
+      const applyCapability = (dpsId: number, capability: string, newValue: unknown, rawValue: unknown): void => {
+        // Collect capability update promise for batching
+        const updatePromise = this.setCapabilityValue(capability, newValue)
+          .then(() => {
+            this.debugLog(`✅ Updated capability ${capability} = ${newValue} (DPS ${dpsId}, raw: ${rawValue})`);
+          })
+          .catch((error) => {
+            this.error(`Failed to update capability ${capability} with value ${newValue} (DPS ${dpsId}):`, error);
+          });
+
+        updatePromises.push(updatePromise);
+
+        // Update capability health tracking via service coordinator (synchronous)
+        // Use transformed value for health checks
+        this.serviceCoordinator?.getCapabilityHealth()?.updateCapabilityHealth(capability, newValue);
+      };
 
       // Convert string keys to numbers and process each DPS value
       Object.entries(dps).forEach(([dpsKey, value]) => {
@@ -2629,20 +2646,24 @@ class MyDevice extends Homey.Device {
               }
             }
 
-            // Collect capability update promise for batching
-            const updatePromise = this.setCapabilityValue(capability, transformedValue)
-              .then(() => {
-                this.debugLog(`✅ Updated capability ${capability} = ${transformedValue} (DPS ${dpsId}, raw: ${value})`);
-              })
-              .catch((error) => {
-                this.error(`Failed to update capability ${capability} with value ${transformedValue} (DPS ${dpsId}):`, error);
-              });
+            // DPS 27 can stay `true` while the compressor stands still. The frequency (DPS 20) determines the
+            // state, as in the Modbus drivers; DPS 27 only counts as long as no frequency is known.
+            if (dpsId === 27 && capability === 'adlar_state_compressor_state') {
+              const frequency = this.compressorFrequency ?? this.getCapabilityValue('measure_frequency.compressor_strength');
+              if (typeof frequency === 'number') transformedValue = frequency > 0;
+            }
 
-            updatePromises.push(updatePromise);
+            applyCapability(dpsId, capability, transformedValue, value);
 
-            // Update capability health tracking via service coordinator (synchronous)
-            // Use transformed value for health checks
-            this.serviceCoordinator?.getCapabilityHealth()?.updateCapabilityHealth(capability, transformedValue);
+            if (dpsId === 20 && capability === 'measure_frequency.compressor_strength'
+              && typeof transformedValue === 'number' && Number.isFinite(transformedValue)) {
+              // Kept in memory: setCapabilityValue is asynchronous and DPS 27 may follow in the same update
+              this.compressorFrequency = transformedValue;
+              if (this.hasCapability('adlar_state_compressor_state')) {
+                applyCapability(dpsId, 'adlar_state_compressor_state', transformedValue > 0, value);
+                this.trackCompressorState(transformedValue > 0);
+              }
+            }
 
             // Fault detection for DPS 15 (adlar_fault) - v1.0.7 feature
             // Trigger fault_detected flow card when new fault code appears
@@ -2675,14 +2696,7 @@ class MyDevice extends Homey.Device {
 
             // Compressor state (adlar_state_compressor_state) - DPS 27
             if (dpsId === 27 && capability === 'adlar_state_compressor_state') {
-              const currentState = typeof transformedValue === 'boolean' ? transformedValue : false;
-
-              // Only log state changes (Homey automatically triggers flow cards on capability changes)
-              if (this.lastCompressorState !== null && currentState !== this.lastCompressorState) {
-                const stateLabel = currentState ? 'running' : 'stopped';
-                this.log(`⚙️ Compressor state changed to: ${stateLabel} (Homey auto-triggers flow cards)`);
-              }
-              this.lastCompressorState = currentState;
+              this.trackCompressorState(typeof transformedValue === 'boolean' ? transformedValue : false);
             }
 
             // Defrost state (adlar_state_defrost_state) - DPS 33
@@ -3220,6 +3234,15 @@ class MyDevice extends Homey.Device {
       this.error('❌ Critical error in updateCapabilitiesFromDps:', error);
       // Don't rethrow - allow device to continue operating even if one DPS update fails
     }
+  }
+
+  /** Only logs state changes: Homey automatically triggers flow cards on capability changes. */
+  private trackCompressorState(currentState: boolean): void {
+    if (this.lastCompressorState !== null && currentState !== this.lastCompressorState) {
+      const stateLabel = currentState ? 'running' : 'stopped';
+      this.log(`⚙️ Compressor state changed to: ${stateLabel} (Homey auto-triggers flow cards)`);
+    }
+    this.lastCompressorState = currentState;
   }
 
   private getCapabilityFriendlyTitle(capability: string): string {

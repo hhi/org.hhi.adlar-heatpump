@@ -57,6 +57,11 @@ export interface DashboardCommand {
   requestedAt: number;
   observedAt?: number;
 }
+// The frequency (DPS 20) determines the compressor state; the pump's own signal (DPS 27) can stay on at standstill.
+const COMPRESSOR_STATE = 'adlar_state_compressor_state';
+const COMPRESSOR_FREQUENCY_DPS = 20;
+const COMPRESSOR_STATE_DPS = 27;
+
 const WRITABLE = new Set([
   'onoff', 'target_temperature', 'adlar_hotwater', 'adlar_enum_mode',
   'adlar_enum_work_mode', 'adlar_enum_water_mode',
@@ -170,7 +175,8 @@ export class TuyaDashboardDevice {
       }
       const dps = AdlarMapping.allCapabilities[id]?.[0] ?? null;
       // measure_power can be selected/estimated by the energy service; its age is not DPS 104's age.
-      const receivedAt = dps && id !== 'measure_power' ? this.cache.get(dps)?.receivedAt ?? null : null;
+      let receivedAt = dps && id !== 'measure_power' ? this.cache.get(dps)?.receivedAt ?? null : null;
+      if (id === COMPRESSOR_STATE) receivedAt = this.cache.get(COMPRESSOR_FREQUENCY_DPS)?.receivedAt ?? receivedAt;
       return {
         id,
         value: value ?? null,
@@ -226,11 +232,16 @@ export class TuyaDashboardDevice {
       const entry = this.cache.get(id);
       const definition = AdlarMapping.dps[`dps_${id}`];
       const mapped = capabilities.filter((cap) => cap.dps === id);
+      let value = entry ? AdlarMapping.transformDpsValue(id, entry.raw) : null;
+      if (entry && id === COMPRESSOR_STATE_DPS) {
+        // `raw` keeps the signal from the pump; `value` is the state the app uses
+        value = mapped.find((cap) => cap.id === COMPRESSOR_STATE)?.value ?? value;
+      }
       return {
         id,
         name: definition ? { en: definition.name, nl: definition.adlar } : null,
         raw: entry?.raw ?? null,
-        value: entry ? AdlarMapping.transformDpsValue(id, entry.raw) : null,
+        value,
         receivedAt: entry?.receivedAt ?? null,
         changedAt: entry?.changedAt ?? null,
         capabilities: AdlarMapping.dpsToCapabilities[id] ?? [],

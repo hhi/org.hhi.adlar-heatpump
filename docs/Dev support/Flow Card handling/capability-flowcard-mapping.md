@@ -147,7 +147,7 @@ This document provides a comprehensive mapping between device capabilities and t
   - **Usage**: Safety interlocks, maintenance alerts
 
 ### adlar_state_compressor_state → Flow Cards
-**Capability**: `adlar_state_compressor_state` (DPS 27)
+**Capability**: `adlar_state_compressor_state` (DPS 20 above 0; DPS 27 only as long as no frequency is known)
 - **Trigger**: `compressor_state_changed` 🔥
   - **Purpose**: Monitor compressor on/off state changes
   - **Tokens**: compressor_state (boolean)

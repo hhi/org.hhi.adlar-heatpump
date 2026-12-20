@@ -1,4 +1,10 @@
 {
+  "3.16.6": {
+    "en": "On Tuya heat pumps, the compressor state now shows off when the compressor stands still. The Flow cards for the compressor and the building model use this state.",
+    "nl": "Bij Tuya-warmtepompen staat de compressorstatus nu op uit als de compressor stilstaat. De flowkaarten voor de compressor en het gebouwmodel gebruiken deze status.",
+    "de": "Bei Tuya-Wärmepumpen steht der Kompressorstatus jetzt auf Aus, wenn der Kompressor stillsteht. Die Flow-Karten für den Kompressor und das Gebäudemodell verwenden diesen Status.",
+    "fr": "Sur les pompes à chaleur Tuya, l’état du compresseur indique désormais arrêt lorsque le compresseur ne tourne pas. Les cartes Flow du compresseur et le modèle de bâtiment utilisent cet état."
+  },
   "3.16.5": {
     "en": "Tuya Flow triggers now accept zero as both a measurement and a threshold. The water flow condition uses the configured threshold, and the COP method condition supports all nine choices.",
     "nl": "Tuya-flowtriggers accepteren 0 als meetwaarde en als drempel. De doorstroomvoorwaarde gebruikt de ingestelde drempel en de COP-methodevoorwaarde ondersteunt alle negen keuzes.",

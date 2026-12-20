@@ -129,7 +129,7 @@ This document provides a comprehensive overview of all device capabilities suppo
 - **Properties**: Read-only, sensor UI, insights enabled
 
 #### adlar_state_compressor_state
-- **DPS**: 27 (compressor_state)
+- **DPS**: 20 (compressor_strength): on when the frequency is above 0; 27 (compressor_state) only as long as no frequency is known
 - **Type**: boolean
 - **Purpose**: Indicates whether the heat pump compressor is running
 - **Insights**: 
