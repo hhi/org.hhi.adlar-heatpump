@@ -1,4 +1,10 @@
 {
+  "3.16.7": {
+    "en": "What adaptive control has learned (COP measurements, defrost learning and the recent control history) is now kept when the app restarts or is updated. On Aurora I/II (Modbus) and Aurora III heat pumps, rolling COP and seasonal COP (SCOP) measurements are now also saved during use.",
+    "nl": "Wat de adaptieve regeling heeft geleerd (COP-metingen, het leren van ontdooiingen en de recente regelgeschiedenis) blijft nu bewaard bij een app-herstart of een update. Bij Aurora I/II (Modbus) en Aurora III worden de meetgegevens voor voortschrijdende COP en seizoens-COP (SCOP) nu ook tijdens gebruik opgeslagen.",
+    "de": "Was die adaptive Regelung gelernt hat (COP-Messungen, das Lernen der Abtauvorgänge und der jüngste Regelverlauf), bleibt jetzt bei einem Neustart oder Update der App erhalten. Bei Aurora I/II (Modbus) und Aurora III werden die Messdaten für den gleitenden COP und den saisonalen COP (SCOP) jetzt auch im Betrieb gespeichert.",
+    "fr": "Ce que la régulation adaptative a appris (mesures du COP, apprentissage des dégivrages et historique récent de la régulation) est désormais conservé au redémarrage ou à la mise à jour de l’application. Sur les Aurora I/II (Modbus) et Aurora III, les mesures du COP glissant et du COP saisonnier (SCOP) sont désormais aussi enregistrées en cours de fonctionnement."
+  },
   "3.16.6": {
     "en": "On Tuya heat pumps, the compressor state now shows off when the compressor stands still. The Flow cards for the compressor and the building model use this state.",
     "nl": "Bij Tuya-warmtepompen staat de compressorstatus nu op uit als de compressor stilstaat. De flowkaarten voor de compressor en het gebouwmodel gebruiken deze status.",
