@@ -483,6 +483,7 @@ if (currentCOP < minAcceptableCOP) {
 **State Persistence**:
 - `cop_optimizer_state` in device store
 - Contains: history array, optimal settings map
+- Stored after every COP measurement and in `destroy()`, because Homey can stop the app without calling `onUninit`
 - Survives app restarts and updates
 
 **Integration**: Called during adaptive control cycle when COP optimizer enabled in settings

@@ -193,8 +193,8 @@ interface AdaptiveControlStatus {
 **Persistence Keys** (Device Store):
 
 ```typescript
-// PI controller error history (24 data points, 2 hours)
-'adaptive_pi_history': number[]
+// PI controller error history (24 data points, 2 hours) with the time of the last classic cycle
+'adaptive_pi_history': { errors: number[]; savedAt: number } | null
 
 // Last controller action taken (for diagnostics)
 'adaptive_last_action': ControllerAction | null
@@ -903,23 +903,27 @@ Time    Event
 **1. PI Error History** (`adaptive_pi_history`)
 
 ```typescript
-// Type: number[]
-// Size: Max 24 data points (2 hours @ 5-minute intervals)
-// Example: [0.5, 0.4, 0.3, 0.2, 0.1, 0.0, -0.1]
+// Type: { errors: number[]; savedAt: number } | null
+// Size: Max 24 errors (2 hours @ 5-minute intervals)
+// Example: { errors: [0.5, 0.4, 0.3, 0.2, 0.1, 0.0, -0.1], savedAt: 1797791949825 }
 // Used by: HeatingController (integral term calculation)
 
-await this.device.setStoreValue('adaptive_pi_history', this.heatingController.getHistory());
+// After every classic control cycle (Homey can stop the app without onUninit)
+await this.device.setStoreValue('adaptive_pi_history', {
+  errors: this.heatingController.getErrorHistory(),
+  savedAt: Date.now(),
+});
 ```
 
-**Restoration** (On Initialize):
+**Restoration** (On Initialize): only when `savedAt` is at most 24 control cycles (2 hours) ago. An older history
+no longer describes the room, and a bare `number[]` (stored by older versions, only when the control was switched
+off) has no time, so neither is restored.
 
-```typescript
-const restoredHistory = await this.device.getStoreValue('adaptive_pi_history');
-if (restoredHistory && Array.isArray(restoredHistory)) {
-  this.heatingController.restoreHistory(restoredHistory);
-  this.logger('PI history restored:', restoredHistory.length, 'data points');
-}
-```
+**Switching off** (`stop()`): the history is emptied in memory and set to `null` in the store, so a later start
+does not average errors from before the pause.
+
+From v2.4.9 to this change the history was only stored when the control was switched off: the save in the cycle
+sat in the function that applied the setpoint itself, which flow-assisted mode no longer called.
 
 **2. Last Action** (`adaptive_last_action`)
 
@@ -977,11 +981,8 @@ async initialize(): Promise<void> {
   const enabled = await this.device.getStoreValue('adaptive_control_enabled');
   this.isEnabled = enabled ?? false;
 
-  // 2. Restore PI history
-  const history = await this.device.getStoreValue('adaptive_pi_history');
-  if (history && Array.isArray(history)) {
-    this.heatingController.restoreHistory(history);
-  }
+  // 2. Restore PI history (only { errors, savedAt } from at most 2 hours ago)
+  await this.restorePIHistory();
 
   // 3. Restore accumulated adjustment
   const accumulated = await this.device.getStoreValue('adaptive_accumulated_adjustment');
