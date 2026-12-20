@@ -64,6 +64,29 @@ test('partial DPS updates preserve reception age, scaling and all capability map
   }
 });
 
+test('DPS 27 keeps the raw pump signal and shows the compressor state of the app as value', () => {
+  const f = fixture(); const state = new TuyaDashboardDevice(f.adapter, metadata, timers);
+  const row = () => state.datapoints().find((dp) => dp.id === 27);
+  const receivedAt = () => state.capabilities().find((cap) => cap.id === 'adlar_state_compressor_state').receivedAt;
+  try {
+    assert.equal(row().raw, null); assert.equal(row().value, null);
+    state.receive({ 27: true }, 100);
+    assert.equal(receivedAt(), 100);
+
+    f.values.adlar_state_compressor_state = false;
+    state.receive({ 20: 0 }, 200);
+    assert.equal(row().raw, true); assert.equal(row().value, false);
+    assert.equal(row().receivedAt, 100); assert.equal(receivedAt(), 200);
+    const change = state.changeOverview().find((dp) => dp.id === 27);
+    assert.equal(change.raw, true); assert.equal(change.value, false);
+
+    delete f.values.adlar_state_compressor_state;
+    assert.equal(row().value, true);
+  } finally {
+    state.destroy();
+  }
+});
+
 test('unknown states and missing curve parameters remain unknown', () => {
   const f = fixture(); delete f.values.onoff; delete f.values.adlar_state_defrost_state;
   const state = new TuyaDashboardDevice(f.adapter, metadata, timers);

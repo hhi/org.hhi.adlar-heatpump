@@ -34,6 +34,9 @@ De beelden zijn vastgelegd op 29 november 2026.
 
 - **Expert** zoekt ook op waarde en capability. U kunt de datapunten ordenen
   op DPS-nummer, functie of eenheid en filteren op beschrijfbare datapunten.
+  Bij DPS 27 (compressorstatus) toont **Ruwe waarde** het signaal van de
+  warmtepomp en **Waarde** de status die de app uit de compressorfrequentie
+  afleidt. Die twee kunnen verschillen als de compressor stilstaat.
 - **Wijzigingen** biedt zoek- en sorteeropties en een filter voor gewijzigde
   datapunten. U kunt het gefilterde overzicht exporteren als JSON of
   Markdown. De app houdt de statistieken bij terwijl de tab gesloten is.
