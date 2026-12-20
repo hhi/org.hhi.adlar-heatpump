@@ -207,7 +207,7 @@ Volgt exact het **COPOptimizer-patroon**:
 | **Opslag** | Rolling FIFO history, max 500 events |
 | **Buckets** | 2°C temperatuur-buckets (zelfde als COPOptimizer) |
 | **Lookup** | 3-laags: exact → interpolatie → extrapolatie |
-| **Persistentie** | `setStoreValue('defrost_learning_state')` |
+| **Persistentie** | `setStoreValue('defrost_learning_state')`, na elke ontdooiing en bij het afsluiten |
 | **Minimum** | 3 events per bucket voor betrouwbare penalty |
 
 **Event-registratie** (device.ts → ServiceCoordinator → AdaptiveControlService):

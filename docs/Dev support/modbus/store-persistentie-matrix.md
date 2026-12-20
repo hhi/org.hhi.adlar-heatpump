@@ -58,7 +58,7 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 | `adaptive_last_adjustment_time` | `AdaptiveControlService` | `engine-state` | `store` | Nee — intern throttling | ✅ Correct |
 | `adaptive_accumulated_adjustment` | `AdaptiveControlService` | `engine-state` | `store` | Nee — intern PI state | ✅ Correct |
 | `adaptive_last_action` | `AdaptiveControlService` | `ttl-metadata` | `store` | Nee | ✅ Correct |
-| `adaptive_pi_history` | `AdaptiveControlService` | `engine-state` | `store` | Nee — intern PI-buffer | ✅ Correct |
+| `adaptive_pi_history` | `AdaptiveControlService` | `engine-state` | `store` | Nee — intern PI-buffer `{ errors, savedAt }`, opgeslagen na elke klassieke regelronde; bij het starten alleen teruggezet als hij hoogstens 2 uur oud is, bij uitzetten geleegd | ✅ Correct |
 
 ---
 
@@ -67,14 +67,17 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 | Store-key | Eigenaar | Semantiek | Auth. source | Capability-herstel | Status |
 |---|---|---|---|---|---|
 | `energy_optimizer_state` | `AdaptiveControlService` / `EnergyPriceOptimizer` | `engine-state` | `store` | Indirect via cost capabilities | ✅ Correct |
-| `cop_optimizer_state` | `AdaptiveControlService` / `COPOptimizer` | `engine-state` | `store` | Nee | ✅ Correct |
-| `defrost_learning_state` | `AdaptiveControlService` / `DefrostLearner` | `engine-state` | `store` | Nee | ✅ Correct |
+| `cop_optimizer_state` | `AdaptiveControlService` / `COPOptimizer` | `engine-state` | `store` | Nee — opgeslagen na elke COP-meting en bij het afsluiten | ✅ Correct |
+| `defrost_learning_state` | `AdaptiveControlService` / `DefrostLearner` | `engine-state` | `store` | Nee — opgeslagen na elke ontdooiing en bij het afsluiten | ✅ Correct |
 | `building_model_state` | `AdaptiveControlService` / `BuildingModelLearner` | `engine-state` | `store` | Capabilities via `updateModelCapabilities()` | ✅ Correct |
 | `building_insights_state` | `BuildingInsightsService` | `engine-state` | `store` | Nee — inzichten herberekend bij `initialize()` | ✅ Correct |
 
 ---
 
 ## COP & SCOP
+
+Homey kan de app stoppen zonder `onUninit` aan te roepen. Daarom worden beide reeksen na elk nieuw meetpunt opgeslagen
+(rolling COP elk halfuur, SCOP elk uur) en nog een keer bij het afsluiten.
 
 | Store-key | Eigenaar | Semantiek | Auth. source | Capability-herstel | Status |
 |---|---|---|---|---|---|

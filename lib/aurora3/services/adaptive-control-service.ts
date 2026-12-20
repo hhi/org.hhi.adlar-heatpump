@@ -155,6 +155,8 @@ export class AdaptiveControlService {
 
   // Component 7: Defrost Learner (v2.9.0+)
   private defrostLearner: DefrostLearner;
+  // True between restoring and destroying: only then may the learned data replace what is stored
+  private learnedStateRestored = false;
 
   // Component 8: Passive Cooldown / Coast (v2.10.0 ADR-024, ADR-047b)
   private _coastActive = false;
@@ -494,6 +496,7 @@ export class AdaptiveControlService {
       if (defrostState) {
         this.defrostLearner.restoreState(defrostState);
       }
+      this.learnedStateRestored = true;
 
       // Load priority settings from device settings (v2.4.1: bug fix - settings were defined but not used)
       await this.loadPrioritySettings();
@@ -626,8 +629,9 @@ export class AdaptiveControlService {
     this.isEnabled = false;
     await this.device.setStoreValue(this.STORE_KEY_ENABLED, false);
 
-    // Save PI history before stopping
-    await this.savePIHistory();
+    // A later start begins with an empty PI history: the stored errors would be from before this pause
+    this.heatingController.resetHistory();
+    await this.device.setStoreValue(this.STORE_KEY_PI_HISTORY, null);
 
     // Emit status change trigger
     await this.triggerStatusChange('disabled', 'Adaptive temperature control disabled');
@@ -1197,6 +1201,8 @@ export class AdaptiveControlService {
       // ADR-065: the positional PI replaces the incremental PI and its dead zone (D2–D4). It runs after
       // the optimizers, which shift its room target (O14).
       let heatingAction: ControllerAction | null = positional ? null : await this.heatingController.calculateAction(sensorData);
+      // Homey can stop the app without onUninit: store the errors of every classic cycle, with the time
+      if (!positional) await this.savePIHistory();
 
       // Step 4B: Component 3 - Energy Price Optimizer (if enabled)
       let priceAction = null;
@@ -1260,6 +1266,7 @@ export class AdaptiveControlService {
                 cop: currentCOP,
                 compressorFreq,
               });
+              await this.saveLearnedState('cop_optimizer_state');
             }
           }
         } catch (err) {
@@ -1524,14 +1531,13 @@ export class AdaptiveControlService {
   }
 
   /**
-   * Save PI controller error history to device store
+   * Save PI controller error history to device store, with the time of this control cycle
    */
   private async savePIHistory(): Promise<void> {
     try {
-      const history = this.heatingController.getErrorHistory();
-      await this.device.setStoreValue(this.STORE_KEY_PI_HISTORY, history);
-      this.logger('AdaptiveControlService: PI history saved', {
-        historySize: history.length,
+      await this.device.setStoreValue(this.STORE_KEY_PI_HISTORY, {
+        errors: this.heatingController.getErrorHistory(),
+        savedAt: Date.now(),
       });
     } catch (error) {
       this.logger('AdaptiveControlService: Failed to save PI history', {
@@ -1541,15 +1547,37 @@ export class AdaptiveControlService {
   }
 
   /**
-   * Restore PI controller error history from device store
+   * Restore PI controller error history from device store. The history covers at most 24 control cycles
+   * (2 hours); after a longer stop its errors no longer describe the room. A bare list without a time
+   * (stored by older versions when the control was switched off) is not restored either.
    */
   private async restorePIHistory(): Promise<void> {
     try {
-      const history = await this.device.getStoreValue(this.STORE_KEY_PI_HISTORY);
-      if (Array.isArray(history) && history.length > 0) {
-        this.heatingController.restoreHistory(history);
+      const stored = await this.device.getStoreValue(this.STORE_KEY_PI_HISTORY);
+      if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+        if (Array.isArray(stored) && stored.length > 0) {
+          this.logger('AdaptiveControlService: PI history without a time — not restored');
+        }
+        return;
+      }
+      const { errors, savedAt } = stored as { errors?: unknown; savedAt?: unknown };
+      if (!Array.isArray(errors) || !errors.every((e) => typeof e === 'number' && Number.isFinite(e))
+        || typeof savedAt !== 'number' || !Number.isFinite(savedAt)) {
+        this.logger('AdaptiveControlService: Invalid PI history — not restored');
+        return;
+      }
+      const ageMs = Date.now() - savedAt;
+      const maxAgeMs = DeviceConstants.ADAPTIVE_PI_HISTORY_SIZE * this.controlIntervalMs;
+      if (ageMs > maxAgeMs) {
+        this.logger('AdaptiveControlService: PI history older than 2 hours — not restored', {
+          ageMinutes: Math.round(ageMs / 60000),
+        });
+        return;
+      }
+      if (errors.length > 0) {
+        this.heatingController.restoreHistory(errors);
         this.logger('AdaptiveControlService: PI history restored', {
-          historySize: history.length,
+          historySize: errors.length,
         });
       }
     } catch (error) {
@@ -1797,6 +1825,7 @@ export class AdaptiveControlService {
     }
 
     this.defrostLearner.recordEvent(outdoorTemp, durationSec, humidity);
+    await this.saveLearnedState('defrost_learning_state');
 
     this.logger('AdaptiveControlService: Defrost event recorded', {
       outdoorTemp: `${outdoorTemp.toFixed(1)}°C`,
@@ -2487,6 +2516,21 @@ export class AdaptiveControlService {
   }
 
   /**
+   * Store what the COP optimizer or the defrost learner has learned. Homey can stop the app without calling
+   * onUninit, so this happens after every new measurement and not only in destroy().
+   */
+  private async saveLearnedState(key: 'cop_optimizer_state' | 'defrost_learning_state'): Promise<void> {
+    if (!this.learnedStateRestored) return;
+    const state = key === 'cop_optimizer_state' ? this.copOptimizer.getState() : this.defrostLearner.getState();
+    try {
+      await this.device.setStoreValue(key, { ...state, history: [...state.history] });
+    } catch (error) {
+      // The next measurement stores the complete history again
+      this.device.error(`AdaptiveControlService: Failed to store ${key}:`, error);
+    }
+  }
+
+  /**
    * Destroy service and clean up resources
    */
   async destroy(): Promise<void> {
@@ -2501,12 +2545,15 @@ export class AdaptiveControlService {
     // CRITICAL: Save optimizer states BEFORE destroying (ensures cost persistence across app restarts)
     try {
       await this.device.setStoreValue('energy_optimizer_state', this.energyOptimizer.getState());
-      await this.device.setStoreValue('cop_optimizer_state', this.copOptimizer.getState());
-      await this.device.setStoreValue('defrost_learning_state', this.defrostLearner.getState());
+      await this.saveLearnedState('cop_optimizer_state');
+      await this.saveLearnedState('defrost_learning_state');
       this.logger('AdaptiveControlService: Saved optimizer states before destroy');
     } catch (error) {
       this.device.error('AdaptiveControlService: Error saving optimizer states during destroy:', error);
     }
+
+    // A control cycle that is still running must not store the emptied learners
+    this.learnedStateRestored = false;
 
     // Destroy all sub-services (v2.0.1+: added missing components)
     this.heatingController.destroy();

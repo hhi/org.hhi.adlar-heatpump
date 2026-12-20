@@ -55,6 +55,7 @@ export class ModbusCOPService {
 
   private lastRollingMeasurementMs = 0;
   private lastScopMeasurementMs = 0;
+  private pendingWrite: Promise<void> = Promise.resolve();
 
   constructor(options: ModbusCOPServiceOptions) {
     this.device = options.device;
@@ -93,12 +94,28 @@ export class ModbusCOPService {
   }
 
   public async save(): Promise<void> {
-    try {
-      await this.device.setStoreValue('rolling_cop_data', this.rollingCOP.exportData());
-      await this.device.setStoreValue('scop_data', this.scopCalc.exportData());
-    } catch (error) {
-      this.logger('Failed to save COP data:', (error as Error).message);
-    }
+    await Promise.all([this.saveRollingCOP(), this.saveSCOP()]);
+  }
+
+  // Homey can stop the app without calling onUninit, so each series is also stored after every new point
+  private saveRollingCOP(): Promise<void> {
+    return this.store('rolling_cop_data', { dataPoints: [...this.rollingCOP.exportData().dataPoints] });
+  }
+
+  private saveSCOP(): Promise<void> {
+    return this.store('scop_data', this.scopCalc.exportData());
+  }
+
+  /** One write at a time, so that an older series never replaces a newer one */
+  private store(key: string, data: unknown): Promise<void> {
+    this.pendingWrite = this.pendingWrite.then(async () => {
+      try {
+        await this.device.setStoreValue(key, data);
+      } catch (error) {
+        this.logger('Failed to save COP data:', (error as Error).message);
+      }
+    });
+    return this.pendingWrite;
   }
 
   public destroy(): void {
@@ -207,6 +224,7 @@ export class ModbusCOPService {
         ambientTemperature,
       };
       this.rollingCOP.addDataPoint(dataPoint);
+      this.saveRollingCOP().catch(() => {});
     }
 
     if (!SCOP_SUPPORTED_METHODS.has(method as COPMeasurement['method'])) return;
@@ -223,6 +241,7 @@ export class ModbusCOPService {
       confidence: result.confidence,
     };
     this.scopCalc.addCOPMeasurement(measurement);
+    this.saveSCOP().catch(() => {});
   }
 
   private maybeUpdateRollingCOPCapabilities(set: CapabilitySetter): void {
