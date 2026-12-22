@@ -21,7 +21,7 @@ body[data-page="heating-curve"] h1 { font-size: 1.4rem; margin-bottom: 4px; }
 .status-connection.offline::before { background: #ef4444; }
 .muted { color: var(--muted); font-size: 0.78rem; margin: 8px 0 16px; }
 #freshness { font-size: 0.75rem; }
-#error,#alarm { color: #fbbf24; border: 1px solid #854d0e; border-radius: 6px; padding: 10px 16px; margin: 12px 0; font-size: 0.8rem; }
+#error,#alarm,#dialog-error { color: #fbbf24; border: 1px solid #854d0e; border-radius: 6px; padding: 10px 16px; margin: 12px 0; font-size: 0.8rem; }
 :where(input,select,button) { font-family: inherit; font-size: 0.8rem; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.75rem; max-width: 100%; }
 :where(button) { cursor: pointer; }
 :where(button:disabled) { opacity: 0.4; cursor: not-allowed; }
@@ -40,7 +40,7 @@ body[data-page="live"] .rubric-section { align-items: start; }
 .write-row input,.write-row select { min-width: 0; flex: 1; }
 body[data-page="expert"] .write-row input,body[data-page="expert"] .write-row select { margin-bottom: 0; }
 body[data-page="expert"] .write-row button { background: #3b82f6; color: #fff; border: 0; font-weight: 600; }
-#commands p { margin: 12px 0; padding: 10px 14px; border-left: 2px solid var(--accent); background: var(--panel); font-size: 0.8rem; }
+#commands p,#dialog-status p { margin: 12px 0; padding: 10px 14px; border-left: 2px solid var(--accent); background: var(--panel); font-size: 0.8rem; }
 body[data-page="heating-curve"] .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; margin: 20px 0; }
 body[data-page="heating-curve"] .card { padding: 16px; background: var(--panel); border-radius: 6px; }
 body[data-page="heating-curve"] .card-label { color: var(--muted); text-transform: uppercase; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 6px; }
@@ -52,7 +52,7 @@ dialog { margin: auto; max-width: min(420px,calc(100vw - 32px)); }
   :root { --panel: #fff; --line: #cbd5e1; }
   body:not([data-page="live"]) { --muted: #64748b; --accent: #0284c7; }
   body[data-page="dashboard"] #device-name { color: #475569; }
-  #error,#alarm { background: #fff7ed; border-color: #fed7aa; color: #92400e; }
+  #error,#alarm,#dialog-error { background: #fff7ed; border-color: #fed7aa; color: #92400e; }
 }
 @media (max-width: 560px) {
   .heading { align-items: flex-start; flex-wrap: wrap; }

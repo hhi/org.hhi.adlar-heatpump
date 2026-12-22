@@ -23,6 +23,8 @@
   let timer = null;
   let generation = 0;
   let commandIds = [];
+  // Command sent from the open dialog, so its progress is shown there as well
+  let dialogCommandId = null;
   const $ = (id) => document.getElementById(id);
   const t = (key) => texts[language]?.[key] || texts.en?.[key] || key;
   const label = (value) => (typeof value === 'string' ? value : value?.[language] || value?.en || '');
@@ -168,15 +170,25 @@
       let { value } = input;
       if (cap.type === 'boolean') value = input.value === 'true';
       if (cap.type === 'number') value = Number(input.value);
+      const inDialog = $('control-dialog').contains(form);
       button.disabled = true;
+      if (inDialog) {
+        dialogCommandId = null;
+        $('dialog-error').hidden = true; $('dialog-status').replaceChildren();
+      }
       try {
         const command = await send(api('commands'), { capability: cap.id, value });
         if (selectedId !== deviceId) return;
         commandIds = [...commandIds, command.id].slice(-10);
+        if (inDialog) dialogCommandId = command.id;
         sessionStorage.setItem(`tuya-commands-${deviceId}`, JSON.stringify(commandIds));
         await showCommands();
       } catch (error) {
-        showError(error.message);
+        if (inDialog && $('control-dialog').open) {
+          $('dialog-error').textContent = error.message; $('dialog-error').hidden = false;
+        } else {
+          showError(error.message);
+        }
       } finally {
         button.disabled = false;
       }
@@ -190,6 +202,16 @@
       capabilities.filter((cap) => cap.writable).forEach((cap) => grid.append(controlForm(cap)));
       $('content').append(el('p', t('confirmation_note'), 'muted'), grid);
     }
+  }
+  function openControlDialog(cap) {
+    dialogCommandId = null;
+    $('dialog-content').replaceChildren(controlForm(cap), el('p', t('confirmation_note'), 'muted'));
+    $('dialog-error').hidden = true;
+    $('dialog-status').replaceChildren();
+    $('control-dialog').showModal();
+  }
+  /** The value next to every input, on the page and in the dialog. */
+  function updateActualValues() {
     document.querySelectorAll('[data-capability]').forEach((node) => {
       const cap = capabilities.find((item) => item.id === node.dataset.capability);
       if (cap) node.textContent = `${t('actual')}: ${capValue(cap)} ${unit(cap)}`;
@@ -213,10 +235,7 @@
         const cap = capabilities.find((item) => item.id === id);
         if (!cap) return;
         const button = el('button', t('control'), 'btn-write');
-        button.addEventListener('click', () => {
-          $('dialog-content').replaceChildren(controlForm(cap), el('p', t('confirmation_note'), 'muted'));
-          $('control-dialog').showModal();
-        });
+        button.addEventListener('click', () => openControlDialog(cap));
         actions.append(button);
       });
       const stamp = el('span', time(dp.receivedAt));
@@ -467,10 +486,14 @@
       }
     }));
     if (token !== generation) return;
-    $('commands').replaceChildren(...results.filter(Boolean).map((cmd) => {
+    const line = (cmd) => {
       const cap = capabilities.find((item) => item.id === cmd.capability);
       return el('p', `${cap ? capName(cap) : cmd.capability}: ${format(cmd.value)} · ${t(cmd.status)}`);
-    }));
+    };
+    const commands = results.filter(Boolean);
+    $('commands').replaceChildren(...commands.map(line));
+    const fromDialog = commands.find((cmd) => cmd.id === dialogCommandId);
+    if (fromDialog) $('dialog-status').replaceChildren(line(fromDialog));
   }
   async function refresh(token = generation) {
     if (!deviceId || document.hidden) return;
@@ -488,7 +511,7 @@
       $('alarm').textContent = `${t('fault')}: ${format(snapshot.status.faultActive)}`;
       $('freshness').textContent = `${t('received')}: ${time(snapshot.data.timestamp)}${snapshot.data.freshness === 'stale' ? ` · ${t('stale')}` : ''}`;
       $('footnote').textContent = `${t('age_note')}${snapshot.adaptiveEnabled ? ` ${t('adaptive_note')}` : ''}`;
-      renderPage(); await showCommands(token);
+      renderPage(); updateActualValues(); await showCommands(token);
     } catch (error) {
       if (token === generation) showError(`${t('fetch_error')} ${error.message}`);
     }
