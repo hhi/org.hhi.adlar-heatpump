@@ -10,6 +10,10 @@ van Homey. Daar staat de volledige URL met de dashboardpoort. Wilt u een
 andere poort gebruiken, wijzig dan **Poort live monitoring**, sla op en
 kopieer de bijgewerkte URL. De tabellen gebruiken paden vanaf dat adres.
 
+Meekijken kan zonder code. Wijzigt u een waarde, dan vraagt het dashboard één
+keer per browser om de **Toegangscode live monitoring** uit dezelfde
+apparaatinstellingen.
+
 | Driver | Standaardpoort | Screenshots |
 | --- | ---: | ---: |
 | [Aurora I/II via Tuya](#aurora-i-en-ii-via-tuya) | `8092` | 7 |

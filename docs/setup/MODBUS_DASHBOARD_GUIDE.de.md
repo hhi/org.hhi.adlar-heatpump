@@ -61,4 +61,4 @@ Wenn ein Port bereits belegt ist, ändern Sie den **Port für Live-Monitoring**,
 <!-- aparte callouts -->
 
 > [!IMPORTANT]
-> **Kein Passwort für die Dashboards** Die Dashboards sind ohne Anmeldung für jedes Gerät in Ihrem lokalen Netzwerk erreichbar, einschließlich der Schreibfunktionen. Mit einem Gerät jedes Modells sind zwei solcher Ports offen. Verwenden Sie die Dashboards nur in einem vertrauenswürdigen Netzwerk und machen Sie sie nicht aus dem Internet erreichbar.
+> **Zugangscode für Änderungen** Ansehen ist ohne Anmeldung von jedem Gerät in Ihrem lokalen Netzwerk möglich. Zum Ändern von Werten fragt das Dashboard einmal pro Browser nach dem Zugangscode. Sie finden ihn in Homey in den Einstellungen der Wärmepumpe unter **Zugangscode Live-Monitoring**. Mit **Neuen Zugangscode erstellen** wird der alte Code in allen Browsern ungültig. Nach fünf falschen Codes wartet das Dashboard eine Minute. Verwenden Sie die Dashboards nur in einem vertrauenswürdigen Netzwerk und machen Sie sie nicht aus dem Internet erreichbar.

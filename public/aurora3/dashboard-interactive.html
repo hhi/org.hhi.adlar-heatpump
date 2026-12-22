@@ -286,6 +286,8 @@
   <a href="/live" style="color:#3b82f6;text-decoration:none;">Live dashboard (alle capabilities)</a>
 </p>
 
+<script src="/access-code.js"></script>
+<script src="/edited-fields.js"></script>
 <script>
 let refreshTimer = null;
 const FAN_RPM_MAX = 3000; // UI range of adlar_fan_speed
@@ -459,8 +461,7 @@ function updateDhwRange(range) {
 function updateControl(selectId, currentId, value, format) {
   document.getElementById(currentId).textContent = 'Huidig: ' + format(value);
   const sel = document.getElementById(selectId);
-  if (value == null || document.activeElement === sel) return;
-  sel.value = String(value);
+  if (adlarEditedFields.mayUpdate(selectId, value)) sel.value = String(value);
 }
 
 async function doControl(capability, selectId, fbId) {
@@ -469,20 +470,20 @@ async function doControl(capability, selectId, fbId) {
   const fb = document.getElementById(fbId);
   fb.textContent = 'Bezig…'; fb.className = 'feedback';
   try {
-    const r = await fetch('/api/control', {
+    const r = await adlarAccessFetch('/api/control', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ capability, value }),
     });
     const j = await r.json();
-    if (j.ok) { setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
+    if (j.ok) { adlarEditedFields.written(selectId, value); setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
     else setFb(fb, false, j.error ?? 'Fout');
   } catch (e) { setFb(fb, false, e.message); }
 }
 
 function updateInputIfNotActive(id, val) {
   const el = document.getElementById(id);
-  if (!el || document.activeElement === el || val == null) return;
+  if (!el || !adlarEditedFields.mayUpdate(id, val)) return;
   const formattedNewVal = Number(val).toFixed(1);
   if (el.value !== formattedNewVal) el.value = formattedNewVal;
 }
@@ -494,13 +495,13 @@ async function doWrite(key, inputId, fbId) {
   if (isNaN(value)) { setFb(fb, false, 'Voer een geldige waarde in'); return; }
   fb.textContent = 'Bezig…'; fb.className = 'feedback';
   try {
-    const r = await fetch('/api/write', {
+    const r = await adlarAccessFetch('/api/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key, value }),
     });
     const j = await r.json();
-    if (j.ok) { setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
+    if (j.ok) { adlarEditedFields.written(inputId, value); setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
     else setFb(fb, false, j.error ?? 'Fout');
   } catch (e) { setFb(fb, false, e.message); }
 }
@@ -508,20 +509,20 @@ async function doWrite(key, inputId, fbId) {
 async function doWriteSelect(key, selectId, fbId) {
   const sel = document.getElementById(selectId);
   const value = parseFloat(sel.value);
-  await doWriteValue(key, value, fbId);
+  await doWriteValue(key, value, fbId, selectId);
 }
 
-async function doWriteValue(key, value, fbId) {
+async function doWriteValue(key, value, fbId, fieldId) {
   const fb = document.getElementById(fbId);
   fb.textContent = 'Bezig…'; fb.className = 'feedback';
   try {
-    const r = await fetch('/api/write', {
+    const r = await adlarAccessFetch('/api/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key, value }),
     });
     const j = await r.json();
-    if (j.ok) { setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
+    if (j.ok) { adlarEditedFields.written(fieldId, value); setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
     else setFb(fb, false, j.error ?? 'Fout');
   } catch (e) { setFb(fb, false, e.message); }
 }

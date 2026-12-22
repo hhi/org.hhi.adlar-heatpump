@@ -11,6 +11,8 @@ const vm = require('node:vm');
 const { default: ParameterBankService, parameterBankAddresses } = require('../../.homeybuild/lib/modbus/protocol/parameter-bank-service');
 const { Adlar2ModbusService } = require('../../.homeybuild/lib/modbus/protocol/adlar2-modbus-service');
 const { DashboardService } = require('../../.homeybuild/lib/modbus/services/dashboard-service');
+
+const ACCESS_CODE = 'ABCD-2345';
 const fixture = require('../fixtures/modbus/p-l-433-143.json');
 
 function bankReader() {
@@ -348,6 +350,7 @@ test('heat pump clock metadata is localized and remains readable while expert wr
   const dashboard = new DashboardService({ appDir: process.cwd(), logger: () => {} });
   let writes = 0;
   dashboard.setReadRegisterCallback(async () => 5411);
+  dashboard.setAccessCodeCallback(() => ACCESS_CODE);
   dashboard.setWriteExpertCallback(async () => {
     writes++;
   });
@@ -355,7 +358,7 @@ test('heat pump clock metadata is localized and remains readable while expert wr
     let status;
     let json;
     dashboard._readBody = async () => body;
-    await dashboard._handleRequest({ method, url, headers: { 'accept-language': lang } }, {
+    await dashboard._handleRequest({ method, url, headers: { 'accept-language': lang, 'x-adlar-access-code': ACCESS_CODE } }, {
       setHeader() {},
       writeHead(code) {
         status = code;
@@ -390,6 +393,7 @@ test('User Control covers every address through 0x032F, preserving known definit
   dashboard.setReadRegisterCallback(async (address) => {
     reads.push(address); return 1234;
   });
+  dashboard.setAccessCodeCallback(() => ACCESS_CODE);
   dashboard.setWriteExpertCallback(async (...args) => {
     writes.push(args);
   });
@@ -397,7 +401,7 @@ test('User Control covers every address through 0x032F, preserving known definit
     let status;
     let json;
     dashboard._readBody = async () => body;
-    await dashboard._handleRequest({ method, url, headers: { 'accept-language': lang } }, {
+    await dashboard._handleRequest({ method, url, headers: { 'accept-language': lang, 'x-adlar-access-code': ACCESS_CODE } }, {
       setHeader() {},
       writeHead(code) {
         status = code;
@@ -493,7 +497,7 @@ test('negative bank ranges decode wire values for diagnostics; L28 remains raw a
 test('each definition bank has its own complete read-only block with explicit parameter references', async () => {
   const dashboard = new DashboardService({ appDir: process.cwd(), logger: () => {} });
   let blocks;
-  await dashboard._handleRequest({ method: 'GET', url: '/api/registers', headers: { 'accept-language': 'nl' } }, {
+  await dashboard._handleRequest({ method: 'GET', url: '/api/registers', headers: { 'accept-language': 'nl', 'x-adlar-access-code': ACCESS_CODE } }, {
     setHeader() {},
     writeHead() {},
     end(body) {
@@ -541,6 +545,7 @@ test('definition bank API permits bounded reads and refuses writes to the expose
   dashboard.setParameterBankCallbacks(async () => [], () => [], async (start, count) => {
     reads.push([start, count]); return Array(count).fill(65526);
   });
+  dashboard.setAccessCodeCallback(() => ACCESS_CODE);
   dashboard.setWriteExpertCallback(async () => {
     writes++;
   });
@@ -548,7 +553,7 @@ test('definition bank API permits bounded reads and refuses writes to the expose
     let status;
     let json;
     dashboard._readBody = async () => body;
-    await dashboard._handleRequest({ method: 'POST', url, headers: { 'accept-language': 'nl' } }, {
+    await dashboard._handleRequest({ method: 'POST', url, headers: { 'accept-language': 'nl', 'x-adlar-access-code': ACCESS_CODE } }, {
       setHeader() {},
       writeHead(code) {
         status = code;

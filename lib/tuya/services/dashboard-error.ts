@@ -1,6 +1,2 @@
-/* eslint-disable import/prefer-default-export */
-export class DashboardError extends Error {
-  constructor(public readonly status: number, public readonly code: string) {
-    super(code);
-  }
-}
+/* eslint-disable import/no-unresolved, node/no-missing-import, import/extensions, import/prefer-default-export */
+export { DashboardRequestError as DashboardError } from '../../shared/dashboard-request-error';

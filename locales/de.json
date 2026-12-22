@@ -190,6 +190,24 @@
     "not_available": "Nicht verfügbar: Port __port__ ist bereits belegt. Wählen Sie oben einen anderen Port.",
     "address_unknown": "Adresse unbekannt; verwenden Sie die IP-Adresse Ihres Homey mit Port __port__."
   },
+  "dashboardAccess": {
+    "prompt": {
+      "title": "Zugangscode erforderlich",
+      "explanation": "Zum Ändern von Werten ist der Zugangscode erforderlich. Öffnen Sie in der Homey-App die Einstellungen (Zahnrad) dieser Wärmepumpe. Der Code steht bei „Zugangscode Live-Monitoring“, direkt unter der Adresse dieser Seite.",
+      "label": "Zugangscode",
+      "confirm": "Weiter",
+      "cancel": "Abbrechen"
+    },
+    "errors": {
+      "access_code_required": "Nicht geändert: Geben Sie den Zugangscode aus den Geräteeinstellungen ein.",
+      "access_code_invalid": "Der Zugangscode ist nicht richtig.",
+      "access_code_blocked": "Zu viele falsche Zugangscodes. Versuchen Sie es in __seconds__ Sekunden erneut.",
+      "access_code_unavailable": "Nicht geändert: Es ist kein Zugangscode verfügbar. Starten Sie die App neu.",
+      "foreign_origin": "Anfrage einer anderen Website abgelehnt.",
+      "too_large": "Die Anfrage ist zu groß.",
+      "invalid_request": "Ungültige Anfrage."
+    }
+  },
   "modbusRegisterDescriptions": {
     "fan_type": "0=AC, 1=DC, 2=EC, 3=unbekannt (bei Programm 433 gemessen).",
     "sterilization_start_hour": "Startstunde 0..23 (23 = 23:00), bei Programm 433 / Protokoll 143 gemessen. Die ältere Spezifikation nannte HHMM 2300.",

@@ -61,4 +61,4 @@ Si un port est déjà utilisé, modifiez le **Port de la surveillance en direct*
 <!-- aparte callouts -->
 
 > [!IMPORTANT]
-> **Pas de mot de passe sur les tableaux de bord** Les tableaux de bord sont accessibles sans connexion depuis tout appareil de votre réseau local, y compris les fonctions d'écriture. Avec un appareil de chaque modèle, deux ports de ce type sont ouverts. Utilisez les tableaux de bord uniquement sur un réseau de confiance et ne les exposez pas à Internet.
+> **Code d'accès pour les modifications** La consultation est possible sans connexion depuis tout appareil de votre réseau local. Pour modifier des valeurs, le tableau de bord demande le code d'accès une fois par navigateur. Vous le trouverez dans Homey, dans les réglages de la pompe à chaleur, sous **Code d'accès de la surveillance en direct**. **Créer un nouveau code d'accès** rend l'ancien code inutilisable dans tous les navigateurs. Après cinq codes incorrects, le tableau de bord attend une minute. Utilisez les tableaux de bord uniquement sur un réseau de confiance et ne les exposez pas à Internet.

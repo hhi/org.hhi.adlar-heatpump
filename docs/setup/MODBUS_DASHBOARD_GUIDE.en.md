@@ -61,4 +61,4 @@ If a port is already in use, change **Live monitoring port**, save the setting, 
 <!-- aparte callouts -->
 
 > [!IMPORTANT]
-> **No password on the dashboards** The dashboards can be opened without signing in by any device on your local network, including the write functions. With a device of each model, two such ports are open. Use the dashboards only on a trusted network and do not expose them to the internet.
+> **Access code for changes** Any device on your local network can view the dashboards without signing in. To change values, the dashboard asks once per browser for the access code. You can find it in Homey, in the settings of the heat pump, under **Live monitoring access code**. **Create a new access code** ends the old code in all browsers. After five incorrect codes the dashboard waits one minute. Use the dashboards only on a trusted network and do not expose them to the internet.

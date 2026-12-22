@@ -371,6 +371,9 @@ Stappen:
 > `/api/expert/write`, `/api/control`). Dat is bestaand ontwerp (ADR-041a in de bronrepo's)
 > en geen merge-fout, maar na de merge staan er twee van zulke poorten open op hetzelfde
 > LAN-adres. Niet blokkerend voor 3.2.0; wel vermelden in de dashboardgids (5b).
+>
+> **Achterhaald.** De schrijfendpoints van alle drie de dashboards vragen inmiddels de
+> toegangscode van het apparaat (`lib/shared/dashboard-access.ts`).
 
 ### 4b. Widget
 

@@ -2667,5 +2667,39 @@
       "fr": "Renseignée par l'application. Ouvrez cette adresse dans un navigateur de votre réseau domestique ; elle n'est pas accessible depuis l'extérieur."
     },
     "value": ""
+  },
+  {
+    "id": "dashboard_access_code",
+    "type": "label",
+    "label": {
+      "en": "Live monitoring access code",
+      "nl": "Toegangscode live monitoring",
+      "de": "Zugangscode Live-Monitoring",
+      "fr": "Code d'accès de la surveillance en direct"
+    },
+    "hint": {
+      "en": "Filled in by the app. Live monitoring asks for this code once per browser before you can change values; viewing works without a code.",
+      "nl": "Vult de app zelf in. Live monitoring vraagt deze code één keer per browser voordat u waarden kunt wijzigen; meekijken kan zonder code.",
+      "de": "Wird von der App ausgefüllt. Live-Monitoring fragt diesen Code einmal pro Browser ab, bevor Sie Werte ändern können; Ansehen ist ohne Code möglich.",
+      "fr": "Renseigné par l'application. La surveillance en direct demande ce code une fois par navigateur avant de pouvoir modifier des valeurs ; la consultation est possible sans code."
+    },
+    "value": ""
+  },
+  {
+    "id": "dashboard_access_code_renew",
+    "type": "checkbox",
+    "label": {
+      "en": "Create a new access code",
+      "nl": "Nieuwe toegangscode maken",
+      "de": "Neuen Zugangscode erstellen",
+      "fr": "Créer un nouveau code d'accès"
+    },
+    "hint": {
+      "en": "The current code stops working in all browsers. Reopen the settings to see the new code.",
+      "nl": "De huidige code werkt daarna in geen enkele browser meer. Open de instellingen opnieuw om de nieuwe code te zien.",
+      "de": "Der aktuelle Code funktioniert danach in keinem Browser mehr. Öffnen Sie die Einstellungen erneut, um den neuen Code zu sehen.",
+      "fr": "Le code actuel ne fonctionnera plus dans aucun navigateur. Rouvrez les réglages pour voir le nouveau code."
+    },
+    "value": false
   }
 ]
