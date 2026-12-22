@@ -1,15 +1,15 @@
 {
-  "3.16.7": {
-    "en": "What adaptive control has learned (COP measurements, defrost learning and the recent control history) is now kept when the app restarts or is updated. On Aurora I/II (Modbus) and Aurora III heat pumps, rolling COP and seasonal COP (SCOP) measurements are now also saved during use.",
-    "nl": "Wat de adaptieve regeling heeft geleerd (COP-metingen, het leren van ontdooiingen en de recente regelgeschiedenis) blijft nu bewaard bij een app-herstart of een update. Bij Aurora I/II (Modbus) en Aurora III worden de meetgegevens voor voortschrijdende COP en seizoens-COP (SCOP) nu ook tijdens gebruik opgeslagen.",
-    "de": "Was die adaptive Regelung gelernt hat (COP-Messungen, das Lernen der Abtauvorgänge und der jüngste Regelverlauf), bleibt jetzt bei einem Neustart oder Update der App erhalten. Bei Aurora I/II (Modbus) und Aurora III werden die Messdaten für den gleitenden COP und den saisonalen COP (SCOP) jetzt auch im Betrieb gespeichert.",
-    "fr": "Ce que la régulation adaptative a appris (mesures du COP, apprentissage des dégivrages et historique récent de la régulation) est désormais conservé au redémarrage ou à la mise à jour de l’application. Sur les Aurora I/II (Modbus) et Aurora III, les mesures du COP glissant et du COP saisonnier (SCOP) sont désormais aussi enregistrées en cours de fonctionnement."
+  "3.16.8": {
+    "en": "Changing values through live monitoring now requires an access code. You can find it in the device settings and enter it once per browser; viewing works without a code.",
+    "nl": "Voor het wijzigen van waarden via live monitoring is nu een toegangscode nodig. U vindt die in de apparaatinstellingen en vult hem één keer per browser in; meekijken kan zonder code.",
+    "de": "Zum Ändern von Werten über Live-Monitoring ist jetzt ein Zugangscode erforderlich. Sie finden ihn in den Geräteeinstellungen und geben ihn einmal pro Browser ein; Ansehen ist ohne Code möglich.",
+    "fr": "La modification de valeurs via la surveillance en direct nécessite désormais un code d’accès. Vous le trouverez dans les réglages de l’appareil et le saisissez une fois par navigateur ; la consultation reste possible sans code."
   },
-  "3.16.6": {
-    "en": "On Tuya heat pumps, the compressor state now shows off when the compressor stands still. The Flow cards for the compressor and the building model use this state.",
-    "nl": "Bij Tuya-warmtepompen staat de compressorstatus nu op uit als de compressor stilstaat. De flowkaarten voor de compressor en het gebouwmodel gebruiken deze status.",
-    "de": "Bei Tuya-Wärmepumpen steht der Kompressorstatus jetzt auf Aus, wenn der Kompressor stillsteht. Die Flow-Karten für den Kompressor und das Gebäudemodell verwenden diesen Status.",
-    "fr": "Sur les pompes à chaleur Tuya, l’état du compresseur indique désormais arrêt lorsque le compresseur ne tourne pas. Les cartes Flow du compresseur et le modèle de bâtiment utilisent cet état."
+  "3.16.7": {
+    "en": "What adaptive control has learned is now kept when the app restarts or is updated. On Aurora I/II (Modbus) and Aurora III heat pumps, the measurements for COP and SCOP are now also saved during use. On Tuya heat pumps, the compressor state now shows off when the compressor stands still, also for the Flow cards and the building model.",
+    "nl": "Wat de adaptieve regeling heeft geleerd, blijft nu bewaard bij een herstart of update van de app. Bij Aurora I/II (Modbus) en Aurora III worden ook de meetgegevens voor COP en SCOP tijdens gebruik opgeslagen. Bij Tuya-warmtepompen staat de compressorstatus nu op uit als de compressor stilstaat, ook voor de flowkaarten en het gebouwmodel.",
+    "de": "Was die adaptive Regelung gelernt hat, bleibt jetzt bei einem Neustart oder Update der App erhalten. Bei Aurora I/II (Modbus) und Aurora III werden auch die Messdaten für COP und SCOP im Betrieb gespeichert. Bei Tuya-Wärmepumpen steht der Kompressorstatus jetzt auf Aus, wenn der Kompressor stillsteht, auch für die Flow-Karten und das Gebäudemodell.",
+    "fr": "Ce que la régulation adaptative a appris est désormais conservé au redémarrage ou à la mise à jour de l’application. Sur les Aurora I/II (Modbus) et Aurora III, les mesures du COP et du SCOP sont désormais aussi enregistrées en cours de fonctionnement. Sur les pompes à chaleur Tuya, l’état du compresseur indique désormais arrêt lorsque le compresseur ne tourne pas, y compris pour les cartes Flow et le modèle de bâtiment."
   },
   "3.16.5": {
     "en": "Tuya Flow triggers now accept zero as both a measurement and a threshold. The water flow condition uses the configured threshold, and the COP method condition supports all nine choices.",
