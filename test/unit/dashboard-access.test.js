@@ -134,6 +134,7 @@ for (const [name, { open, writes, page }] of Object.entries(DASHBOARDS)) {
       const script = await send(dashboard.port, '/access-code.js', { method: 'GET' });
       assert.equal(script.status, 200);
       assert.match(script.headers['content-type'], /^text\/javascript/);
+      if (name !== 'tuya') assert.equal((await send(dashboard.port, '/edited-fields.js', { method: 'GET' })).status, 200);
     } finally {
       await dashboard.stop();
     }

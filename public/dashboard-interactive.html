@@ -167,6 +167,7 @@
 </p>
 
 <script src="/access-code.js"></script>
+<script src="/edited-fields.js"></script>
 <script>
 let refreshTimer = null;
 
@@ -308,7 +309,7 @@ async function refresh() {
     updateInputIfNotActive('i-heat', control.heatingSetpointC);
     updateInputIfNotActive('i-dhw',  control.dhwSetpointC);
     updateInputIfNotActive('i-cool', control.coolingSetpointC);
-    setSelectIfUnchanged('i-switch', control.on ? '1' : '0');
+    setSelectIfUnchanged('i-switch', control.on == null ? null : (control.on ? '1' : '0'));
     setSelectIfUnchanged('i-mode',   control.userMode != null ? String(control.userMode) : null);
   } catch (e) {
     dot.className = 'dot';
@@ -318,15 +319,13 @@ async function refresh() {
 
 function updateInputIfNotActive(id, val) {
   const el = document.getElementById(id);
-  if (!el || document.activeElement === el || val == null) return;
+  if (!el || !adlarEditedFields.mayUpdate(id, val)) return;
   const formattedNewVal = Number(val).toFixed(1);
   if (el.value !== formattedNewVal) el.value = formattedNewVal;
 }
 
 function setSelectIfUnchanged(id, val) {
-  if (val == null) return;
-  const el = document.getElementById(id);
-  if (el && !el.dataset.userChanged) el.value = val;
+  if (adlarEditedFields.mayUpdate(id, val)) document.getElementById(id).value = val;
 }
 
 async function doWrite(key, inputId, fbId) {
@@ -342,7 +341,7 @@ async function doWrite(key, inputId, fbId) {
       body: JSON.stringify({ key, value }),
     });
     const j = await r.json();
-    if (j.ok) { setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
+    if (j.ok) { adlarEditedFields.written(inputId, value); setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
     else setFb(fb, false, j.error ?? 'Fout');
   } catch (e) { setFb(fb, false, e.message); }
 }
@@ -350,10 +349,10 @@ async function doWrite(key, inputId, fbId) {
 async function doWriteSelect(key, selectId, fbId) {
   const sel = document.getElementById(selectId);
   const value = parseFloat(sel.value);
-  await doWriteValue(key, value, fbId);
+  await doWriteValue(key, value, fbId, selectId);
 }
 
-async function doWriteValue(key, value, fbId) {
+async function doWriteValue(key, value, fbId, fieldId) {
   const fb = document.getElementById(fbId);
   fb.textContent = 'Bezig…'; fb.className = 'feedback';
   try {
@@ -363,7 +362,7 @@ async function doWriteValue(key, value, fbId) {
       body: JSON.stringify({ key, value }),
     });
     const j = await r.json();
-    if (j.ok) { setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
+    if (j.ok) { adlarEditedFields.written(fieldId, value); setFb(fb, true, 'Opgeslagen'); setTimeout(() => refresh(), 2000); }
     else setFb(fb, false, j.error ?? 'Fout');
   } catch (e) { setFb(fb, false, e.message); }
 }

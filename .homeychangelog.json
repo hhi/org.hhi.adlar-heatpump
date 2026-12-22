@@ -1,9 +1,9 @@
 {
   "3.16.8": {
-    "en": "Changing values through live monitoring now requires an access code. You can find it in the device settings and enter it once per browser; viewing works without a code.",
-    "nl": "Voor het wijzigen van waarden via live monitoring is nu een toegangscode nodig. U vindt die in de apparaatinstellingen en vult hem één keer per browser in; meekijken kan zonder code.",
-    "de": "Zum Ändern von Werten über Live-Monitoring ist jetzt ein Zugangscode erforderlich. Sie finden ihn in den Geräteeinstellungen und geben ihn einmal pro Browser ein; Ansehen ist ohne Code möglich.",
-    "fr": "La modification de valeurs via la surveillance en direct nécessite désormais un code d’accès. Vous le trouverez dans les réglages de l’appareil et le saisissez une fois par navigateur ; la consultation reste possible sans code."
+    "en": "Changing values through live monitoring now requires the access code from the device settings, once per browser; viewing works without a code. A chosen value no longer jumps back to the old one for a moment.",
+    "nl": "Voor het wijzigen van waarden via live monitoring is nu de toegangscode uit de apparaatinstellingen nodig, één keer per browser; meekijken kan zonder code. Een gekozen waarde springt daar niet meer even terug naar de oude stand.",
+    "de": "Zum Ändern von Werten über Live-Monitoring ist jetzt der Zugangscode aus den Geräteeinstellungen erforderlich, einmal pro Browser; Ansehen ist ohne Code möglich. Ein gewählter Wert springt dort nicht mehr kurz auf den alten Stand zurück.",
+    "fr": "La modification de valeurs via la surveillance en direct nécessite désormais le code d’accès indiqué dans les réglages de l’appareil, une fois par navigateur ; la consultation reste possible sans code. Une valeur choisie ne revient plus brièvement à l’ancienne."
   },
   "3.16.7": {
     "en": "What adaptive control has learned is now kept when the app restarts or is updated. On Aurora I/II (Modbus) and Aurora III heat pumps, the measurements for COP and SCOP are now also saved during use. On Tuya heat pumps, the compressor state now shows off when the compressor stands still, also for the Flow cards and the building model.",

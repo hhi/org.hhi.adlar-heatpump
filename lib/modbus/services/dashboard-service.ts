@@ -147,6 +147,9 @@ export interface DashboardServiceOptions {
   port?: number;
 }
 
+/** Scripts of the pages, in public/. */
+const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js']);
+
 /** Routes that write to the heat pump: these require the access code of the device. */
 const WRITE_ROUTES = new Set(['/api/write', '/api/expert/write', '/api/set-diy-curve']);
 
@@ -514,7 +517,7 @@ export class DashboardService {
       await this._serveFile(res, 'dashboard-schema.html');
       return;
     }
-    if (method === 'GET' && (url === '/schema-renderer.js' || url === '/access-code.js')) {
+    if (method === 'GET' && SHARED_SCRIPTS.has(url)) {
       await this._serveFile(res, url.slice(1));
       return;
     }
