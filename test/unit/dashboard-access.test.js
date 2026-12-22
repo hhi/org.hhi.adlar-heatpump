@@ -300,6 +300,12 @@ test('every driver has the settings and every language has the texts', () => {
   for (const driver of ['intelligent-heat-pump', 'intelligent-heatpump-modbus', 'intelligent-heatpump-aurora3']) {
     const flat = read(`drivers/${driver}/driver.settings.compose.json`).flatMap((item) => item.children ?? [item]);
     assert.equal(flat.find((item) => item.id === access.ACCESS_CODE_SETTING)?.type, 'label', driver);
+    // The question on the page names the setting and says that it is directly below the address
+    const position = flat.findIndex((item) => item.id === access.ACCESS_CODE_SETTING);
+    assert.equal(flat[position - 1].id, 'live_monitoring_address', driver);
+    for (const lang of ['en', 'nl', 'de', 'fr']) {
+      assert.ok(read(`locales/${lang}.json`).dashboardAccess.prompt.explanation.includes(flat[position].label[lang]), `${driver} ${lang}`);
+    }
     assert.equal(flat.find((item) => item.id === access.ACCESS_CODE_RENEW_SETTING)?.type, 'checkbox', driver);
   }
 });

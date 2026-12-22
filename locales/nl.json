@@ -308,7 +308,7 @@
   "dashboardAccess": {
     "prompt": {
       "title": "Toegangscode nodig",
-      "explanation": "Voor het wijzigen van waarden is de toegangscode nodig. U vindt die in de Homey-app, bij de instellingen van deze warmtepomp onder live monitoring.",
+      "explanation": "Voor het wijzigen van waarden is de toegangscode nodig. Open in de Homey-app de instellingen (tandwiel) van deze warmtepomp. De code staat bij \"Toegangscode live monitoring\", direct onder het adres van deze pagina.",
       "label": "Toegangscode",
       "confirm": "Doorgaan",
       "cancel": "Annuleren"

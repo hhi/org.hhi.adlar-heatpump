@@ -193,7 +193,7 @@
   "dashboardAccess": {
     "prompt": {
       "title": "Zugangscode erforderlich",
-      "explanation": "Zum Ändern von Werten ist der Zugangscode erforderlich. Sie finden ihn in der Homey-App in den Einstellungen dieser Wärmepumpe unter Live-Monitoring.",
+      "explanation": "Zum Ändern von Werten ist der Zugangscode erforderlich. Öffnen Sie in der Homey-App die Einstellungen (Zahnrad) dieser Wärmepumpe. Der Code steht bei „Zugangscode Live-Monitoring“, direkt unter der Adresse dieser Seite.",
       "label": "Zugangscode",
       "confirm": "Weiter",
       "cancel": "Abbrechen"

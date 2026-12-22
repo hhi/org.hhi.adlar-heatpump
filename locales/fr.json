@@ -193,7 +193,7 @@
   "dashboardAccess": {
     "prompt": {
       "title": "Code d’accès requis",
-      "explanation": "Le code d’accès est nécessaire pour modifier des valeurs. Vous le trouverez dans l’application Homey, dans les réglages de cette pompe à chaleur, sous Surveillance en direct.",
+      "explanation": "Le code d’accès est nécessaire pour modifier des valeurs. Dans l’application Homey, ouvrez les réglages (roue dentée) de cette pompe à chaleur. Le code se trouve sous « Code d'accès de la surveillance en direct », juste en dessous de l’adresse de cette page.",
       "label": "Code d’accès",
       "confirm": "Continuer",
       "cancel": "Annuler"

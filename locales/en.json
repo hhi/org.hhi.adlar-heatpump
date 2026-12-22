@@ -308,7 +308,7 @@
   "dashboardAccess": {
     "prompt": {
       "title": "Access code required",
-      "explanation": "Changing values requires the access code. You can find it in the Homey app, in the settings of this heat pump under live monitoring.",
+      "explanation": "Changing values requires the access code. In the Homey app, open the settings (gear icon) of this heat pump. The code is shown at \"Live monitoring access code\", directly below the address of this page.",
       "label": "Access code",
       "confirm": "Continue",
       "cancel": "Cancel"
