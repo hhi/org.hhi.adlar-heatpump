@@ -6,6 +6,10 @@
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import {
+  DashboardAccessGuard, DashboardRequestError, assertOwnOrigin, describeRequestError, limitReceiveTime,
+  readDashboardBody, setRequestErrorHeaders,
+} from '../../shared/dashboard-access';
 import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashboard-favicon';
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
@@ -126,6 +130,9 @@ export interface DashboardServiceOptions {
   port?: number;
 }
 
+/** Routes that write to the heat pump: these require the access code of the device. */
+const WRITE_ROUTES = new Set(['/api/write', '/api/control', '/api/expert/write']);
+
 /**
  * ADR-041a / ADR-044 / ADR-046: Lokale HTTP-server die drie dashboards serveert.
  *
@@ -168,6 +175,8 @@ export class DashboardService {
   private getSnapshotCallback: (() => DataSnapshot | null) | null = null;
   private getRegisterCache: (() => Map<number, number>) | null = null;
   private readonly historyBuffer = new SchemaHistoryBuffer();
+  private readonly accessGuard = new DashboardAccessGuard();
+  private getAccessCode: (() => unknown) | null = null;
 
   constructor(options: DashboardServiceOptions) {
     this.port = options.port ?? 8090;
@@ -177,6 +186,11 @@ export class DashboardService {
   }
 
   // ── Publieke setters voor laat binden van callbacks ──────────────────────────
+
+  /** Access code of the device that the write callbacks belong to; without a code nothing can be written. */
+  setAccessCodeCallback(fn: () => unknown): void {
+    this.getAccessCode = fn;
+  }
 
   setWriteRegisterCallback(fn: (address: number, rawValue: number) => Promise<void>): void {
     this.onWriteRegister = fn;
@@ -279,6 +293,7 @@ export class DashboardService {
     });
 
     const { server } = this;
+    limitReceiveTime(server);
     return new Promise((resolve) => {
       server.once('error', () => resolve());
       server.listen(this.port, () => {
@@ -310,17 +325,18 @@ export class DashboardService {
     const url = parsedUrl.pathname;
     const method = (req.method ?? 'GET').toUpperCase();
 
-    this._setCors(res);
+    if (method === 'POST') {
+      try {
+        assertOwnOrigin(req);
+        if (WRITE_ROUTES.has(url)) this.accessGuard.authorize(req, this.getAccessCode?.());
+      } catch (err) {
+        this._refuse(req, res, err);
+        return;
+      }
+    }
 
     if (method === 'GET' && url === '/favicon.png') {
       await serveDashboardFavicon(this.appDir, res);
-      return;
-    }
-
-    // OPTIONS preflight
-    if (method === 'OPTIONS') {
-      res.writeHead(204);
-      res.end();
       return;
     }
 
@@ -406,8 +422,8 @@ export class DashboardService {
       await this._serveSharedPublicFile(res, path.join('styles', sharedStyle), 'text/css; charset=utf-8');
       return;
     }
-    if (method === 'GET' && url === '/schema-renderer.js') {
-      await this._serveSharedPublicFile(res, 'schema-renderer.js', 'text/javascript; charset=utf-8');
+    if (method === 'GET' && (url === '/schema-renderer.js' || url === '/access-code.js')) {
+      await this._serveSharedPublicFile(res, url.slice(1), 'text/javascript; charset=utf-8');
       return;
     }
     if (method === 'GET' && (url === '/processchema' || url === '/processchema.html')) {
@@ -421,10 +437,18 @@ export class DashboardService {
 
   // ── Helpers ───────────────────────────────────────────────────────────────────
 
-  private _setCors(res: http.ServerResponse): void {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  /** Answers a refused or unreadable request; `fallback` is the text for errors without their own text. */
+  private _refuse(req: http.IncomingMessage, res: http.ServerResponse, err: unknown, fallback = 'Ongeldige JSON body'): void {
+    if (!(err instanceof DashboardRequestError)) {
+      this._jsonError(res, 400, fallback);
+      return;
+    }
+    const { code, message, prompt } = describeRequestError(err, req.headers?.['accept-language']);
+    setRequestErrorHeaders(res, err);
+    res.writeHead(err.status, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      ok: false, error: message, code, prompt,
+    }));
   }
 
   private _serveFile(res: http.ServerResponse, filename: string): Promise<void> {
@@ -490,20 +514,7 @@ export class DashboardService {
   }
 
   private _readBody(req: http.IncomingMessage): Promise<unknown> {
-    return new Promise((resolve, reject) => {
-      let body = '';
-      req.on('data', (chunk: Buffer) => {
-        body += chunk.toString();
-      });
-      req.on('end', () => {
-        try {
-          resolve(JSON.parse(body));
-        } catch {
-          reject(new Error('Ongeldige JSON body'));
-        }
-      });
-      req.on('error', reject);
-    });
+    return readDashboardBody(req);
   }
 
   private _jsonOk(res: http.ServerResponse, data?: unknown): void {
@@ -794,8 +805,8 @@ export class DashboardService {
     let body: unknown;
     try {
       body = await this._readBody(req);
-    } catch {
-      this._jsonError(res, 400, 'Ongeldige JSON body');
+    } catch (err) {
+      this._refuse(req, res, err);
       return;
     }
 
@@ -842,8 +853,8 @@ export class DashboardService {
     let body: unknown;
     try {
       body = await this._readBody(req);
-    } catch {
-      this._jsonError(res, 400, 'Ongeldige JSON body');
+    } catch (err) {
+      this._refuse(req, res, err);
       return;
     }
 
@@ -880,8 +891,8 @@ export class DashboardService {
     let body: unknown;
     try {
       body = await this._readBody(req);
-    } catch {
-      this._jsonError(res, 400, 'Ongeldige JSON body');
+    } catch (err) {
+      this._refuse(req, res, err);
       return;
     }
 
@@ -924,8 +935,8 @@ export class DashboardService {
     let body: unknown;
     try {
       body = await this._readBody(req);
-    } catch {
-      this._jsonError(res, 400, 'Ongeldige JSON body');
+    } catch (err) {
+      this._refuse(req, res, err);
       return;
     }
 

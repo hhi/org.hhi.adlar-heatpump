@@ -12,6 +12,9 @@ import { RollingCOPCalculator } from '../../lib/shared/services/rolling-cop-calc
 import { DeviceConstants } from '../../lib/aurora3/constants';
 import { isSetpointRangeValid, resolveMaxSetpoint, SETPOINT_RANGE_MIN_GAP } from '../../lib/shared/adaptive/setpoint-range';
 import { migratePriceThresholdMode, useAutoThresholdsForNewDevice } from '../../lib/shared/adaptive/price-threshold-mode-migration';
+import {
+  ACCESS_CODE_RENEW_SETTING, ACCESS_CODE_SETTING, ensureAccessCode,
+} from '../../lib/shared/dashboard-access';
 import { updateLiveMonitoringAddress } from '../../lib/shared/live-monitoring-address';
 import { Aurora3AppHost } from '../../lib/aurora3/types/app-host';
 import {
@@ -157,6 +160,7 @@ interface DeviceSettings {
   poll_medium_s: number;
   poll_slow_s: number;
   dashboard_port: number;
+  dashboard_access_code_renew: boolean;
   log_level: string;
   enable_power_measurements: boolean;
   adaptive_min_setpoint: number;
@@ -250,6 +254,7 @@ class Aurora3ModbusDevice extends Homey.Device {
 
     await this._applyDashboardPort(settings.dashboard_port ?? 8091);
     await this.showLiveMonitoringAddress();
+    await this._ensureAccessCode();
     await this._ensureCapabilities();
     await this._applyPowerCapabilities(settings.enable_power_measurements ?? true);
 
@@ -347,6 +352,13 @@ class Aurora3ModbusDevice extends Homey.Device {
       this._scheduleLiveMonitoringAddressRefresh();
     }
 
+    if (changedKeys.includes(ACCESS_CODE_RENEW_SETTING) && newSettings.dashboard_access_code_renew === true) {
+      // Homey saves the settings only after onSettings returns and would undo a setSettings() made now
+      this.homey.setTimeout(() => {
+        this._ensureAccessCode(true).catch(() => {});
+      }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
+    }
+
     // Restart connection if connection settings changed
     const connectionKeys = [
       'modbus_host',
@@ -399,6 +411,15 @@ class Aurora3ModbusDevice extends Homey.Device {
     const host = this._appHost;
     if (typeof host.setAurora3DashboardPort !== 'function') return;
     await host.setAurora3DashboardPort(port);
+  }
+
+  /** Gives this device an access code for changes through live monitoring, or a new one. */
+  private async _ensureAccessCode(renew = false): Promise<void> {
+    try {
+      await ensureAccessCode(this, renew);
+    } catch (error) {
+      this.logger.warn('Live monitoring access code not saved:', error);
+    }
   }
 
   /** v3.13.0: shows the live monitoring address in the read-only device setting. */
@@ -548,6 +569,7 @@ class Aurora3ModbusDevice extends Homey.Device {
     const dashboard = this._appHost.aurora3Dashboard;
     if (!dashboard || !this.coordinator) return;
 
+    dashboard.setAccessCodeCallback(() => this.getSetting(ACCESS_CODE_SETTING));
     dashboard.setWriteRegisterCallback(async (addr, rawValue) => {
       await this.coordinator!.writeRaw(addr, rawValue, false);
     });

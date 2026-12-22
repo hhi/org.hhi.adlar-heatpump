@@ -93,6 +93,7 @@
   <div class="dlg-feedback" id="report-feedback"></div>
 </dialog>
 
+<script src="/access-code.js"></script>
 <script>
 // ── State ──────────────────────────────────────────────────────────────────────
 let blocks = [];
@@ -1320,7 +1321,7 @@ async function confirmWrite() {
   }
 
   try {
-    const r = await fetch('/api/expert/write', {
+    const r = await adlarAccessFetch('/api/expert/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ address: addr, rawValue, isCoil: !!reg.isCoil }),

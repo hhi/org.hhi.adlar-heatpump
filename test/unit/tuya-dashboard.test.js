@@ -12,6 +12,7 @@ const { buildLiveOperationWidgetState } = require('../../.homeybuild/lib/tuya/se
 const appDir = path.resolve(__dirname, '../..');
 const metadata = require('../../app.json').capabilities;
 
+const ACCESS_CODE = 'ABCD-2345';
 const timers = { setTimeout: schedule };
 function fixture(name = 'Tuya A') {
   const values = {
@@ -35,6 +36,7 @@ function fixture(name = 'Tuya A') {
     values: () => values,
     options: () => ({}),
     adaptiveEnabled: () => false,
+    accessCode: () => ACCESS_CODE,
     snapshot: () => buildLiveOperationWidgetState({ device: reader, connected: true, lastDataAt: Date.now() }),
     write: async (id, value) => {
       writes.push({ id, value }); values[id] = value;
@@ -193,7 +195,7 @@ async function server() {
   };
 }
 const post = (base, route, body) => fetch(base + route, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Adlar-Access-Code': ACCESS_CODE }, body: JSON.stringify(body),
 });
 
 test('HTTP routes serve all pages, metadata and translations; commands are device-scoped', async () => {
@@ -220,7 +222,7 @@ test('HTTP routes serve all pages, metadata and translations; commands are devic
     assert.equal((await post(s.base, '/api/devices/a/commands', null)).status, 400);
     assert.equal((await post(s.base, '/api/devices/a/commands', { extra: 'a'.repeat(5000) })).status, 413);
     assert.equal((await fetch(`${s.base}/api/devices/a/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://elsewhere.invalid' }, body: '{}' })).status, 403);
-    assert.equal((await fetch(`${s.base}/api/devices/a/commands`, { method: 'POST', body: '{}' })).status, 415);
+    assert.equal((await fetch(`${s.base}/api/devices/a/commands`, { method: 'POST', headers: { 'X-Adlar-Access-Code': ACCESS_CODE }, body: '{}' })).status, 415);
     await s.service.unregister('a'); assert.notEqual(s.service.listeningPort, null);
     assert.equal((await fetch(`${s.base}/api/devices/a/snapshot`)).status, 404);
     await s.service.unregister('b'); assert.equal(s.service.listeningPort, null);

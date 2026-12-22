@@ -117,4 +117,4 @@ Als de pagina niet opent, controleer dan of Homey en je browser op hetzelfde lok
 
 In de [Modbus-dashboardhandleiding](MODBUS_DASHBOARD_GUIDE.nl.md) staan de beschikbare weergaven en aandachtspunten voor het wijzigen van registers. De [dashboardcatalogus](guide/DASHBOARD_CATALOG.nl.md) toont de schermen per driver.
 
-Het dashboard is op het lokale netwerk bereikbaar zonder wachtwoord. Houd het op een vertrouwd netwerk.
+Meekijken op het dashboard kan op het lokale netwerk zonder wachtwoord. Voor het wijzigen van waarden is de **Toegangscode live monitoring** uit de apparaatinstellingen nodig. Houd het dashboard op een vertrouwd netwerk.

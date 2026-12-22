@@ -34,6 +34,9 @@ import { migratePriceThresholdMode, useAutoThresholdsForNewDevice } from '../../
 import { formatHourMinute, nextLocalMidnight, resolveHomeyTimezone } from '../../lib/shared/utils/time-format';
 import { isExternalValueFresh } from '../../lib/shared/utils/external-value-age';
 import { formatCopMethodDisplay } from '../../lib/shared/utils/cop-method-display';
+import {
+  ACCESS_CODE_RENEW_SETTING, ACCESS_CODE_SETTING, ensureAccessCode,
+} from '../../lib/shared/dashboard-access';
 import { updateLiveMonitoringAddress } from '../../lib/shared/live-monitoring-address';
 
 /**
@@ -192,7 +195,17 @@ class MyDevice extends Homey.Device {
     return createHash('sha256').update(JSON.stringify(this.getData())).digest('hex');
   }
 
+  /** Gives this device an access code for changes through live monitoring, or a new one. */
+  private async ensureAccessCode(renew = false): Promise<void> {
+    try {
+      await ensureAccessCode(this, renew);
+    } catch (error) {
+      this.logger.warn('Live monitoring access code not saved:', error);
+    }
+  }
+
   private async registerDashboard(): Promise<void> {
+    await this.ensureAccessCode();
     const app = this.homey.app as unknown as TuyaDashboardHost;
     try {
       this.dashboardState = app.tuyaDashboard.register(this.dashboardId(), {
@@ -203,6 +216,7 @@ class MyDevice extends Homey.Device {
         copDiagnostic: () => this.getCOPDiagnostic(),
         adaptiveEnabled: () => this.getSetting('adaptive_control_enabled') === true,
         write: (id, value) => this.triggerCapabilityListener(id, value),
+        accessCode: () => this.getSetting(ACCESS_CODE_SETTING),
       });
       if (app.tuyaDashboard.listeningPort === null) {
         await app.setTuyaDashboardPort(Number(this.getSetting('dashboard_port') ?? 8092));
@@ -4273,6 +4287,13 @@ class MyDevice extends Homey.Device {
       if (!isSetpointRangeValid(minSetpoint, maxSetpoint)) {
         throw new Error(this.homey.__('errors.adaptive_setpoint_range', { gap: SETPOINT_RANGE_MIN_GAP }));
       }
+    }
+
+    if (changedKeys.includes(ACCESS_CODE_RENEW_SETTING) && newSettings[ACCESS_CODE_RENEW_SETTING] === true) {
+      // Homey saves the settings only after onSettings returns and would undo a setSettings() made now
+      this.homey.setTimeout(() => {
+        this.ensureAccessCode(true).catch(() => {});
+      }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
     }
 
     // Handle log level changes (v2.1.0)

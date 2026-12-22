@@ -166,6 +166,7 @@
   <a href="/live" style="color:#3b82f6;text-decoration:none;">Live dashboard (alle capabilities)</a>
 </p>
 
+<script src="/access-code.js"></script>
 <script>
 let refreshTimer = null;
 
@@ -335,7 +336,7 @@ async function doWrite(key, inputId, fbId) {
   if (isNaN(value)) { setFb(fb, false, 'Voer een geldige waarde in'); return; }
   fb.textContent = 'Bezig…'; fb.className = 'feedback';
   try {
-    const r = await fetch('/api/write', {
+    const r = await adlarAccessFetch('/api/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key, value }),
@@ -356,7 +357,7 @@ async function doWriteValue(key, value, fbId) {
   const fb = document.getElementById(fbId);
   fb.textContent = 'Bezig…'; fb.className = 'feedback';
   try {
-    const r = await fetch('/api/write', {
+    const r = await adlarAccessFetch('/api/write', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key, value }),

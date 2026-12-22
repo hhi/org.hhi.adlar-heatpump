@@ -24,6 +24,9 @@ import { RollingCOPCalculator } from '../../lib/shared/services/rolling-cop-calc
 import { DeviceConstants } from '../../lib/modbus/constants';
 import { isSetpointRangeValid, resolveMaxSetpoint, SETPOINT_RANGE_MIN_GAP } from '../../lib/shared/adaptive/setpoint-range';
 import { migratePriceThresholdMode, useAutoThresholdsForNewDevice } from '../../lib/shared/adaptive/price-threshold-mode-migration';
+import {
+  ACCESS_CODE_RENEW_SETTING, ACCESS_CODE_SETTING, ensureAccessCode,
+} from '../../lib/shared/dashboard-access';
 import { updateLiveMonitoringAddress } from '../../lib/shared/live-monitoring-address';
 import {
   LiveOperationWidgetState,
@@ -179,6 +182,7 @@ interface DeviceSettings {
   poll_medium_s: number;
   poll_slow_s: number;
   dashboard_port: number;
+  dashboard_access_code_renew: boolean;
   log_level: string;
   enable_power_measurements: boolean;
   adaptive_min_setpoint: number;
@@ -230,6 +234,7 @@ class AdlarModbusDevice extends Homey.Device {
 
     await this._applyDashboardPort(settings.dashboard_port ?? 8090);
     await this.showLiveMonitoringAddress();
+    await this._ensureAccessCode();
     await this._ensureCapabilities();
     await this._applyPowerCapabilities(settings.enable_power_measurements ?? true);
 
@@ -335,6 +340,13 @@ class AdlarModbusDevice extends Homey.Device {
       this._scheduleLiveMonitoringAddressRefresh();
     }
 
+    if (changedKeys.includes(ACCESS_CODE_RENEW_SETTING) && newSettings.dashboard_access_code_renew === true) {
+      // Homey saves the settings only after onSettings returns and would undo a setSettings() made now
+      this.homey.setTimeout(() => {
+        this._ensureAccessCode(true).catch(() => {});
+      }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
+    }
+
     // Restart connection if connection settings changed
     const connectionKeys = [
       'modbus_host',
@@ -383,6 +395,15 @@ class AdlarModbusDevice extends Homey.Device {
     };
     if (!app.setDashboardPort) return;
     await app.setDashboardPort(port);
+  }
+
+  /** Gives this device an access code for changes through live monitoring, or a new one. */
+  private async _ensureAccessCode(renew = false): Promise<void> {
+    try {
+      await ensureAccessCode(this, renew);
+    } catch (error) {
+      this.logger.warn('Live monitoring access code not saved:', error);
+    }
   }
 
   /** v3.13.0: shows the live monitoring address in the read-only device setting. */
@@ -531,6 +552,7 @@ class AdlarModbusDevice extends Homey.Device {
   private _registerDashboardCallbacks(): void {
     type DashboardApp = {
       dashboard: {
+        setAccessCodeCallback(fn: () => unknown): void;
         setWriteRegisterCallback(fn: (addr: number, rawValue: number) => Promise<void>): void;
         setCapabilityWriteCallback(fn: (capability: string, value: number) => Promise<void>): void;
         setReadRegisterCallback(fn: (addr: number, isCoil: boolean) => Promise<number>): void;
@@ -553,6 +575,7 @@ class AdlarModbusDevice extends Homey.Device {
     const app = this.homey.app as unknown as DashboardApp;
     if (!app.dashboard || !this.coordinator) return;
 
+    app.dashboard.setAccessCodeCallback(() => this.getSetting(ACCESS_CODE_SETTING));
     app.dashboard.setWriteRegisterCallback(async (addr, rawValue) => {
       await withWriteOrigin('dashboard', () => this.coordinator!.writeRaw(addr, rawValue, false));
     });

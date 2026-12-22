@@ -61,4 +61,4 @@ Als een poort al in gebruik is, pas dan **Poort live monitoring** aan, sla de in
 <!-- aparte callouts -->
 
 > [!IMPORTANT]
-> **Geen wachtwoord op de dashboards** De dashboards zijn zonder aanmelding bereikbaar voor ieder apparaat op uw lokale netwerk, inclusief de schrijffuncties. Met een apparaat van beide modellen staan er twee van zulke poorten open. Gebruik de dashboards alleen op een vertrouwd netwerk en stel ze niet open naar internet.
+> **Toegangscode voor wijzigen** Meekijken kan zonder aanmelding vanaf ieder apparaat op uw lokale netwerk. Voor het wijzigen van waarden vraagt het dashboard één keer per browser om de toegangscode. U vindt die in Homey bij de instellingen van de warmtepomp, onder **Toegangscode live monitoring**. Met **Nieuwe toegangscode maken** vervalt de oude code in alle browsers. Na vijf onjuiste codes wacht het dashboard een minuut. Gebruik de dashboards alleen op een vertrouwd netwerk en stel ze niet open naar internet.

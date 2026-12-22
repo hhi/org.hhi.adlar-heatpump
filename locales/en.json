@@ -305,6 +305,24 @@
     "not_available": "Not available: port __port__ is already in use. Choose another port above.",
     "address_unknown": "Address unknown; use the IP address of your Homey with port __port__."
   },
+  "dashboardAccess": {
+    "prompt": {
+      "title": "Access code required",
+      "explanation": "Changing values requires the access code. You can find it in the Homey app, in the settings of this heat pump under live monitoring.",
+      "label": "Access code",
+      "confirm": "Continue",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "access_code_required": "Not changed: enter the access code from the device settings.",
+      "access_code_invalid": "The access code is not correct.",
+      "access_code_blocked": "Too many incorrect access codes. Try again in __seconds__ seconds.",
+      "access_code_unavailable": "Not changed: no access code is available. Restart the app.",
+      "foreign_origin": "Request from another website refused.",
+      "too_large": "The request is too large.",
+      "invalid_request": "Invalid request."
+    }
+  },
   "modbusRegisterDescriptions": {
     "fan_type": "0=AC, 1=DC, 2=EC, 3=unknown (observed on program 433).",
     "sterilization_start_hour": "Start hour 0..23 (23 = 23:00), observed on program 433 / protocol 143. Older specification used HHMM 2300.",

@@ -305,6 +305,24 @@
     "not_available": "Niet beschikbaar: poort __port__ is al in gebruik. Kies hierboven een andere poort.",
     "address_unknown": "Adres onbekend; gebruik het IP-adres van uw Homey met poort __port__."
   },
+  "dashboardAccess": {
+    "prompt": {
+      "title": "Toegangscode nodig",
+      "explanation": "Voor het wijzigen van waarden is de toegangscode nodig. U vindt die in de Homey-app, bij de instellingen van deze warmtepomp onder live monitoring.",
+      "label": "Toegangscode",
+      "confirm": "Doorgaan",
+      "cancel": "Annuleren"
+    },
+    "errors": {
+      "access_code_required": "Niet gewijzigd: vul de toegangscode uit de apparaatinstellingen in.",
+      "access_code_invalid": "De toegangscode klopt niet.",
+      "access_code_blocked": "Te vaak een onjuiste toegangscode. Probeer het over __seconds__ seconden opnieuw.",
+      "access_code_unavailable": "Niet gewijzigd: er is geen toegangscode beschikbaar. Herstart de app.",
+      "foreign_origin": "Verzoek van een andere website geweigerd.",
+      "too_large": "Het verzoek is te groot.",
+      "invalid_request": "Ongeldig verzoek."
+    }
+  },
   "modbusRegisterDescriptions": {
     "fan_type": "0=AC, 1=DC, 2=EC, 3=onbekend (gemeten op programma 433).",
     "sterilization_start_hour": "Startuur 0..23 (23 = 23:00), gemeten op programma 433 / protocol 143. De oudere specificatie noemde HHMM 2300.",

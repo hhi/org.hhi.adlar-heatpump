@@ -43,22 +43,26 @@
   const capName = (cap) => label(cap.title) || (cap.id === 'onoff' ? t('onoff') : cap.id);
   const capValue = (cap) => label(cap.values?.find((item) => item.id === cap.value)?.title) || format(cap.value);
   const unit = (cap) => (['boolean', 'enum'].includes(cap.type) ? '' : label(cap.units) || cap.unit || '');
-  async function request(route, body) {
+  async function readResponse(response) {
+    const result = await response.json();
+    // Refused requests bring their own text, the other codes are translated here
+    if (!response.ok) throw new Error(result.message || t(result.error || 'server_error'));
+    return result;
+  }
+  async function request(route) {
     const controller = new window.AbortController();
     const deadline = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch(route, {
-        signal: controller.signal,
-        ...(body ? {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-        } : {}),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(t(result.error || 'server_error'));
-      return result;
+      return await readResponse(await fetch(route, { signal: controller.signal }));
     } finally {
       window.clearTimeout(deadline);
     }
+  }
+  /** Changing a value needs the access code of the selected heat pump. */
+  async function send(route, body) {
+    return readResponse(await window.adlarAccessFetch(route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept-Language': language }, body: JSON.stringify(body),
+    }, { scope: deviceId, timeoutMs: 8000 }));
   }
 
   const api = (resource) => `/api/devices/${encodeURIComponent(deviceId)}/${resource}`;
@@ -166,7 +170,7 @@
       if (cap.type === 'number') value = Number(input.value);
       button.disabled = true;
       try {
-        const command = await request(api('commands'), { capability: cap.id, value });
+        const command = await send(api('commands'), { capability: cap.id, value });
         if (selectedId !== deviceId) return;
         commandIds = [...commandIds, command.id].slice(-10);
         sessionStorage.setItem(`tuya-commands-${deviceId}`, JSON.stringify(commandIds));

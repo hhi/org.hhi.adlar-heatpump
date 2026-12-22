@@ -88,6 +88,7 @@
         </div>
     </div>
 
+    <script src="/access-code.js"></script>
     <script>
         const canvas = document.getElementById('graph');
         const ctx = canvas.getContext('2d');
@@ -288,7 +289,7 @@
         }
 
         async function writeRegister(address, rawValue) {
-            const r = await fetch('/api/expert/write', {
+            const r = await adlarAccessFetch('/api/expert/write', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ address, rawValue, isCoil: false }),
@@ -435,7 +436,7 @@
             applyFeedback.textContent = 'Bezig…';
             applyFeedback.className = 'feedback ok';
             try {
-                const r = await fetch('/api/set-diy-curve', {
+                const r = await adlarAccessFetch('/api/set-diy-curve', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ slope: k, intercept: b }),

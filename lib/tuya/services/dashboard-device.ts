@@ -24,6 +24,8 @@ export interface DashboardAdapter {
   options(id: string): CapabilityMeta;
   snapshot(): LiveOperationWidgetState;
   adaptiveEnabled(): boolean;
+  /** Code that commands from the page must carry; without a code nothing can be changed. */
+  accessCode(): unknown;
   copDiagnostic?(): COPDiagnostic | null;
   write(id: string, value: string | number | boolean): Promise<unknown>;
 }

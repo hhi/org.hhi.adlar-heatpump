@@ -2,6 +2,9 @@
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import {
+  DashboardAccessGuard, assertOwnOrigin, describeRequestError, limitReceiveTime, readDashboardBody, setRequestErrorHeaders,
+} from '../../shared/dashboard-access';
 import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashboard-favicon';
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
 import { DashboardError } from './dashboard-error';
@@ -23,6 +26,7 @@ export class TuyaDashboardService {
   private port = 8092;
   private operation: Promise<void> = Promise.resolve();
   private texts: Record<string, unknown>;
+  private readonly accessGuard = new DashboardAccessGuard();
 
   constructor(private readonly options: Options) {
     const manifest = JSON.parse(fs.readFileSync(path.join(options.appDir, 'app.json'), 'utf8'));
@@ -84,13 +88,22 @@ export class TuyaDashboardService {
           if (res.headersSent) {
             res.end(); return;
           }
-          const known = error instanceof DashboardError;
-          if (!known) this.options.logger('Tuya dashboard request failed', error);
-          this.json(res, known ? error.status : 500, { error: known ? error.code : 'server_error' });
+          if (!(error instanceof DashboardError)) {
+            this.options.logger('Tuya dashboard request failed', error);
+            this.json(res, 500, { error: 'server_error' });
+            return;
+          }
+          // The page translates the codes of `tuya_dashboard` itself; refused requests bring their own text.
+          const refused = error.code.startsWith('access_code') || ['foreign_origin', 'too_large'].includes(error.code);
+          if (!refused) {
+            this.json(res, error.status, { error: error.code });
+            return;
+          }
+          setRequestErrorHeaders(res, error);
+          this.json(res, error.status, { error: error.code, ...describeRequestError(error, req.headers['accept-language']) });
         });
       });
-      server.requestTimeout = 10_000;
-      server.headersTimeout = 10_000;
+      limitReceiveTime(server);
       try {
         await new Promise<void>((resolve, reject) => {
           const onError = (error: Error) => reject(error);
@@ -132,27 +145,6 @@ export class TuyaDashboardService {
     res.end(JSON.stringify(value));
   }
 
-  private async body(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-    if (!req.headers['content-type']?.startsWith('application/json')) throw new DashboardError(415, 'invalid_request');
-    const { origin } = req.headers;
-    if (origin && origin !== `http://${req.headers.host}`) throw new DashboardError(403, 'invalid_request');
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of req) {
-      const buffer = Buffer.from(chunk);
-      size += buffer.length;
-      if (size > 4096) throw new DashboardError(413, 'invalid_request');
-      chunks.push(buffer);
-    }
-    try {
-      const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
-      return parsed as Record<string, unknown>;
-    } catch {
-      throw new DashboardError(400, 'invalid_request');
-    }
-  }
-
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const route = url.pathname;
@@ -174,7 +166,9 @@ export class TuyaDashboardService {
       const device = this.devices.get(id);
       if (!device) throw new DashboardError(404, 'device_not_found');
       if (method === 'POST' && resource === 'commands' && !commandId) {
-        const body = await this.body(req);
+        assertOwnOrigin(req);
+        this.accessGuard.authorize(req, device.adapter.accessCode());
+        const body = await readDashboardBody(req);
         this.json(res, 202, device.command(body.capability, body.value)); return;
       }
       if (method !== 'GET') throw new DashboardError(405, 'invalid_request');
@@ -203,8 +197,8 @@ export class TuyaDashboardService {
       res.end(css);
       return;
     }
-    if (method === 'GET' && route === '/schema-renderer.js') {
-      const js = await fs.promises.readFile(path.join(this.options.appDir, 'public', 'schema-renderer.js'));
+    if (method === 'GET' && (route === '/schema-renderer.js' || route === '/access-code.js')) {
+      const js = await fs.promises.readFile(path.join(this.options.appDir, 'public', route.slice(1)));
       res.writeHead(200, {
         'Content-Type': 'text/javascript; charset=utf-8',
         'Cache-Control': 'no-cache',

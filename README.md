@@ -124,9 +124,9 @@ See the [dashboard catalog](docs/setup/guide/DASHBOARD_CATALOG.nl.md) (Dutch) fo
 the available tabs and the [Modbus dashboard guide](docs/setup/MODBUS_DASHBOARD_GUIDE.en.md)
 for Modbus-specific instructions.
 
-> The dashboards, including the write controls, are accessible without a
-> password on the local network. Check each setting and record its original
-> value before changing it.
+> Anyone on the local network can view the dashboards. Changing a value requires
+> the access code from the device settings. Check each setting and record its
+> original value before changing it.
 
 ## Connect External Sources
 
