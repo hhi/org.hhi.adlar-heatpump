@@ -133,7 +133,7 @@ remain numeric. The register is exposed read-only; the polling schedule is uncha
 | 0x0027 | compressorTargetFreq1 | Status/Fault | Compressor target frequency 1 | Hz | ×1 | ×1 | ×1 | — | — | 0 | read |  |
 | 0x0028 | compressorTargetFreq2 | Status/Fault | Compressor target frequency 2 | Hz | ×1 | ×1 | ×1 | — | — | 0 | read |  |
 | 0x0040 | compressorRunningFreq | Sensor | Compressor Running Frequency | Hz | ×1 | ×1 | ×1 | — | — | 0 | read |  |
-| 0x0041 | fanRunningSpeed | Sensor | Fan Running Speed | RPM | ×1 | ×1 | ×1 | — | — | 0 | read |  |
+| 0x0041 | fanRunningSpeed | Sensor | Fan Running Speed | Hz | ×1 | ×1 | ×1 | — | — | 0 | read |  |
 | 0x0042 | eevOpenStep | Sensor | EEV Open Step | P | ×1 | ×1 | ×1 | — | — | 250 | read |  |
 | 0x0043 | eviValveOpenStep | Sensor | EVI Valve Open Step | P | ×1 | ×1 | ×1 | — | — | 0 | read |  |
 | 0x0044 | acInputVoltage | Sensor | AC Input Voltage | V | ×0.99 | ×0.99 | ×0.99 | — | — | 227→224.7 | read | Kalibratie: 0.99 correctiefactor (marnie). Raw waarde is ~1% te hoog. |

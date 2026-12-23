@@ -175,6 +175,21 @@ test('Aurora II plots the native DIY curve and workpoint on the same temperature
   assert.equal(p.text('sc-rls-pct'), '—%');
 });
 
+test('the fan is shown in RPM: converted from Hz on Aurora II, unchanged on Aurora III', async () => {
+  const two = await page({ sensors: { fanSpeed: { value: 34, unit: 'Hz' } } }, 'aurora2');
+  assert.equal(two.text('sc-kpi-fan'), 'Fan: 510 RPM');
+  assert.equal(two.text('sc-z1-fan'), '510 RPM (34 Hz)');
+  assert.match(two.text('sc-leg-sub2'), /Fan: 510 RPM/);
+  await two.refresh({ sensors: { fanSpeed: { value: 0, unit: 'Hz' } } });
+  assert.equal(two.text('sc-z1-fan'), '0 RPM (0 Hz)');
+  await two.refresh({ sensors: {} });
+  assert.equal(two.text('sc-z1-fan'), '— RPM');
+
+  const three = await page({ sensors: { fanSpeed: { value: 620, unit: 'RPM' } } }, 'aurora3');
+  assert.equal(three.text('sc-kpi-fan'), 'Fan: 620 RPM');
+  assert.equal(three.text('sc-z1-fan'), '620 RPM');
+});
+
 test('Tuya draws a configured curve and clears it when its parameters disappear', async () => {
   const p = await page(null, 'tuya');
   p.tuya({}, []);

@@ -851,6 +851,13 @@
     return sensor.value * (sensor.unit === 'L/min' ? 1 : 1000 / 60);
   }
 
+  // Aurora I/II reports the fan in Hz (0x0041), Aurora III in RPM. RPM = Hz × 15 (parameter P66).
+  function modbusFan(sensor) {
+    const value = sensor?.value ?? null;
+    const isHz = value !== null && sensor.unit === 'Hz';
+    return { rpm: isHz ? value * 15 : value, hz: isHz ? value : null };
+  }
+
   function normalizeModbus(driver, snap, capList) {
     const caps = capMapFromList(capList);
     const s = snap?.sensors || {};
@@ -877,7 +884,7 @@
     const compTargetHz = s.compTargetFreq?.value ?? (isA3 ? null : compHz);
     const compAmps = s.compPhaseI?.value ?? s.acCurrent?.value ?? snap?.power?.inputCurrentA ?? null;
     const ipmTemp = isA3 ? null : (s.ipmTemp?.value ?? null);
-    const fanRpm = s.fanSpeed?.value ?? null;
+    const { rpm: fanRpm, hz: fanHz } = modbusFan(s.fanSpeed);
     const eevStep = s.eevStep?.value ?? null;
     const eviStep = s.eviStep?.value ?? null;
     const pumpPwm = s.pumpPwm?.value ?? null;
@@ -941,6 +948,7 @@
       compAmps,
       ipmTemp,
       fanRpm,
+      fanHz,
       eevStep,
       eviStep,
       pumpPwm,
@@ -1225,7 +1233,7 @@
     setText('sc-z1-comp-sub', isTuya ? `${fmt(vm.compAmps, 1)} A (DPS 102)` : `Doel: ${fmt(vm.compTargetHz, 0)} Hz · ${fmt(vm.compAmps, 1)} A`);
     setText('sc-z1-ipm', isTuya ? `Status: ${vm.running ? 'Actief' : 'Uit'} (DPS 27)` : `IPM: ${fmt(vm.ipmTemp, 1)} °C`);
     setText('sc-z1-sat', `HD: ${fmt(vm.hdSat, 1)}° · LD: ${fmt(vm.ldSat, 1)}°`);
-    setText('sc-z1-fan', isTuya ? `Fan: ${fmt(vm.fanRpm, 0)} Hz (DPS 40)` : `${fmt(vm.fanRpm, 0)} RPM`);
+    setText('sc-z1-fan', isTuya ? `Fan: ${fmt(vm.fanRpm, 0)} Hz (DPS 40)` : `${fmt(vm.fanRpm, 0)} RPM${Number.isFinite(vm.fanHz) ? ` (${fmt(vm.fanHz, 0)} Hz)` : ''}`);
     setText('sc-z1-t1', isTuya ? `Buiten (DPS 26): ${fmt(vm.t1, 1)} °C` : `Buitenlucht T1: ${fmt(vm.t1, 1)} °C`);
     setText('sc-z1-t2', isTuya ? `Coiler (DPS 23): ${fmt(vm.t2, 1)} °C` : `Outer Coil T2: ${fmt(vm.t2, 1)} °C`);
     setText('sc-z1-t3', isTuya ? `Incoiler (DPS 37): ${fmt(vm.t3, 1)} °C` : `Inner Coil T3: ${fmt(vm.t3, 1)} °C`);

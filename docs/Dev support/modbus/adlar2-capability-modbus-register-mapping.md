@@ -43,7 +43,7 @@ Alle registers hieronder worden in de huidige transportlaag gelezen als **FC03 h
 | `measure_temperature.zone1_mix` | sensor/default | `0x007C` | read only | zone 1 mixing temp |
 | `measure_frequency.compressor_freq` | sensor/default | `0x0040` | read only | compressor running frequency |
 | `measure_frequency.comp_target_freq` | sensor/default | `0x0027` | read only | compressor target frequency |
-| `adlar_fan_speed` | sensor | `0x0041` | read only | fan speed |
+| `adlar_fan_speed` | sensor | `0x0041` | read only | fan frequency in Hz; RPM = Hz × 15 |
 | `adlar_eev_step` | sensor | `0x0042` | read only | EEV open step |
 | `adlar_evi_step` | sensor | `0x0043` | read only | EVI valve open step |
 | `adlar_pump_pwm` | sensor | `0x0057` | read only | water pump PWM |

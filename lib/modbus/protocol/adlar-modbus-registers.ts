@@ -450,8 +450,9 @@ export const SENSOR_REGISTERS = {
   compressorRunningFreq: {
     address: 0x0040, unit: 'Hz', multiply: 1, name: 'Compressor Running Frequency',
   },
+  // Hz, not RPM: per-minute readings equal Tuya DPS 40 of the same heat pump (23 Dec 2026).
   fanRunningSpeed: {
-    address: 0x0041, unit: 'RPM', multiply: 1, name: 'Fan Running Speed',
+    address: 0x0041, unit: 'Hz', multiply: 1, name: 'Fan Running Speed',
   },
   eevOpenStep: {
     address: 0x0042, unit: 'P', multiply: 1, name: 'EEV Open Step',

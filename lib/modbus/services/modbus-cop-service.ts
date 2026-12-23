@@ -6,7 +6,6 @@ import Homey from 'homey';
 import { COPDiagnostic, describeCOP } from '../../shared/cop-diagnostics';
 import { DeviceConstants } from '../constants';
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
-import { FAN_RPM_MULTIPLIER } from '../protocol/adlar-modbus-registers';
 import {
   COPCalculator,
   type COPCalculationResult,
@@ -183,9 +182,7 @@ export class ModbusCOPService {
       outletTemperature: sensors.outletT7?.value,
       compressorFrequency: sensors.compRunningFreq?.value,
       ambientTemperature: this.firstDefined(externalAmbient, sensors.ambientT1?.value),
-      fanMotorFrequency: sensors.fanSpeed?.value !== undefined
-        ? sensors.fanSpeed.value / FAN_RPM_MULTIPLIER
-        : undefined,
+      fanMotorFrequency: sensors.fanSpeed?.value,
       highPressureTemperature: sensors.hpSatTemp?.value,
       lowPressureTemperature: sensors.lpSatTemp?.value,
       suctionTemperature: sensors.suctionT4?.value,

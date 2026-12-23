@@ -596,9 +596,13 @@ export class DashboardService {
       }
 
       const drivers = (appJson.drivers ?? []) as Array<Record<string, unknown>>;
-      for (const driver of drivers) {
+      const isOwn = (driver: Record<string, unknown>): boolean => driver.id === 'intelligent-heatpump-aurora3';
+      // The own driver goes last and wins. Other drivers only name capabilities that have no definition
+      // of their own: the same ID can have another title or unit there (adlar_fan_speed is Hz on Aurora II).
+      for (const driver of [...drivers].sort((a, b) => Number(isOwn(a)) - Number(isOwn(b)))) {
         const opts = (driver.capabilitiesOptions ?? {}) as Record<string, Record<string, unknown>>;
         for (const [id, opt] of Object.entries(opts)) {
+          if (!isOwn(driver) && id in caps) continue;
           const existing = map.get(id) ?? {
             title: id, unit: '', icon: '', type: 'number',
           };

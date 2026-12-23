@@ -33,7 +33,7 @@ Title source:
 | `measure_temperature.evlin` | `EVI wamtewisselaar zuiggas temperatuur` | `measure_temperature.econ_in` | `Economizer inlaat (T8)` | T8 economizer inlet |
 | `measure_temperature.eviout` | `EVI wamtewisselaar persgas temperatuur` | `measure_temperature.econ_out` | `Economizer uitlaat (T9)` | T9 economizer outlet |
 | `measure_frequency.compressor_strength` | `Compressor frequentie` | `adlar_compressor_freq` | `Compressorfrequentie` | compressor frequency |
-| `measure_frequency.fan_motor_frequency` | `Ventilator frequentie` | `adlar_fan_speed` | `Ventilatorsnelheid` | fan frequency / speed |
+| `measure_frequency.fan_motor_frequency` | `Ventilator frequentie` | `adlar_fan_speed` | `Ventilatorfrequentie` | fan frequency |
 | `adlar_measure_pulse_steps_temp_current` | `EEV Open` | `adlar_eev_step` | `EEV-openingsstappen` | EEV step |
 | `measure_water` | `Water doorstroming` | `adlar_water_flow` | `Waterdebiet` | water flow |
 | `meter_power.electric_total` | `Totaal stroomverbruik` | `meter_power` | `Homey standaardtitel` | total energy |
