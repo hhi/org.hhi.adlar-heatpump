@@ -1,4 +1,10 @@
 {
+  "3.16.9": {
+    "en": "On Aurora I/II (Modbus) heat pumps, the fan is now shown as “Fan frequency” in Hz (e.g. 34 Hz instead of 34 RPM). On Aurora III heat pumps, live monitoring now shows the correct names for the temperatures.",
+    "nl": "Bij Aurora I/II (Modbus) wordt de ventilator nu getoond als ‘Ventilatorfrequentie’ in Hz (bijv. 34 Hz in plaats van 34 RPM). Bij Aurora III toont live monitoring nu de juiste namen bij de temperaturen.",
+    "de": "Bei Aurora I/II (Modbus) wird der Lüfter jetzt als „Lüfterfrequenz“ in Hz angezeigt (z. B. 34 Hz statt 34 RPM). Bei Aurora III zeigt Live-Monitoring jetzt die richtigen Namen der Temperaturen.",
+    "fr": "Sur les Aurora I/II (Modbus), le ventilateur est désormais affiché comme « Fréquence du ventilateur » en Hz (p. ex. 34 Hz au lieu de 34 RPM). Sur les Aurora III, la surveillance en direct affiche désormais les noms corrects des températures."
+  },
   "3.16.8": {
     "en": "Changing values through live monitoring now requires the access code from the device settings, once per browser; viewing works without a code. A chosen value no longer jumps back to the old one for a moment.",
     "nl": "Voor het wijzigen van waarden via live monitoring is nu de toegangscode uit de apparaatinstellingen nodig, één keer per browser; meekijken kan zonder code. Een gekozen waarde springt daar niet meer even terug naar de oude stand.",

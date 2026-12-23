@@ -55,7 +55,7 @@ Missing metadata is shown as `-`.
 | `measure_temperature.evlin` | `measure_temperature.econ_in` | `-/-` | `-/-` | `-50/150/-` | `-` | Same sensor, different naming |
 | `measure_temperature.eviout` | `measure_temperature.econ_out` | `-/-` | `-/-` | `-50/150/-` | `-` | Same sensor, different naming |
 | `measure_frequency.compressor_strength` | `adlar_compressor_freq` | `-/-` | `number/sensor` | `0/200/-` | `0/120/-` | Modbus uses explicit number capability and tighter range |
-| `measure_frequency.fan_motor_frequency` | `adlar_fan_speed` | `-/-` | `number/sensor` | `0/100/-` | `0/3000/-` | Same metric, but different scale/presentation |
+| `measure_frequency.fan_motor_frequency` | `adlar_fan_speed` | `-/-` | `number/sensor` | `0/100/-` | `0/100/-` | Same metric, both in Hz |
 | `adlar_measure_pulse_steps_temp_current` | `adlar_eev_step` | `number/sensor` | `number/sensor` | `-500/500/1` | `0/500/-` | Modbus exposes only positive step range |
 | `adlar_measure_pulse_steps_effluent_temp` | `adlar_evi_step` | `number/sensor` | `number/sensor` | `-500/500/1` | `0/500/-` | Same as above for EVI step |
 | `measure_water` | `adlar_water_flow` | `-/-` | `number/sensor` | `0/100/-` | `0/60/-` | Modbus uses explicit flow capability with narrower range |

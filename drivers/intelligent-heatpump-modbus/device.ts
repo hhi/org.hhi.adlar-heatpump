@@ -236,6 +236,7 @@ class AdlarModbusDevice extends Homey.Device {
     await this.showLiveMonitoringAddress();
     await this._ensureAccessCode();
     await this._ensureCapabilities();
+    await this._migrateFanUnit();
     await this._applyPowerCapabilities(settings.enable_power_measurements ?? true);
 
     await this._logRestoreDiagnostics();
@@ -472,6 +473,32 @@ class AdlarModbusDevice extends Homey.Device {
       this.logger.info(`Migration v3.6.2: forgetting factor ${String(stored)} set to ${replacement}`);
     } catch (error) {
       this.logger.warn('Migration v3.6.2: failed to update the forgetting factor:', error);
+    }
+  }
+
+  /**
+   * Migration: the fan value (0x0041) is in Hz, not RPM. Homey keeps the capability options from
+   * pairing, so existing devices get the title and unit from the driver manifest once.
+   */
+  private async _migrateFanUnit(): Promise<void> {
+    const capability = 'adlar_fan_speed';
+    if (!this.hasCapability(capability)) return;
+    const options = this.driver.manifest?.capabilitiesOptions?.[capability] as Record<string, unknown> | undefined;
+    if (!options) return;
+
+    let current: Record<string, unknown> = {};
+    try {
+      current = (this.getCapabilityOptions(capability) ?? {}) as Record<string, unknown>;
+    } catch {
+      // No options stored yet
+    }
+    if (JSON.stringify(current.units) === JSON.stringify(options.units)) return;
+
+    try {
+      await this.setCapabilityOptions(capability, { ...current, ...options });
+      this.logger.info('Migration: fan value is now shown in Hz');
+    } catch (error) {
+      this.logger.warn('Migration: failed to set the fan unit to Hz:', error);
     }
   }
 

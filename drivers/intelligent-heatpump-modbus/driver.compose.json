@@ -129,6 +129,35 @@
     "onoff": {
       "uiQuickAction": false
     },
+    "adlar_fan_speed": {
+      "title": {
+        "en": "Fan frequency",
+        "nl": "Ventilatorfrequentie",
+        "de": "Lüfterfrequenz",
+        "fr": "Fréquence du ventilateur"
+      },
+      "units": {
+        "en": "Hz",
+        "nl": "Hz",
+        "de": "Hz",
+        "fr": "Hz"
+      },
+      "min": 0,
+      "max": 100,
+      "insights": true,
+      "insightsTitle": {
+        "en": "Fan frequency",
+        "nl": "Ventilatorfrequentie",
+        "de": "Lüfterfrequenz",
+        "fr": "Fréquence du ventilateur"
+      },
+      "description": {
+        "en": "Frequency of the outdoor unit fan, in Hz.",
+        "nl": "Frequentie van de ventilator in de buitenunit, in Hz.",
+        "de": "Frequenz des Ventilators der Außeneinheit, in Hz.",
+        "fr": "Fréquence du ventilateur de l'unité extérieure, en Hz."
+      }
+    },
     "measure_frequency.compressor_freq": {
       "title": {
         "en": "Compressor frequency",

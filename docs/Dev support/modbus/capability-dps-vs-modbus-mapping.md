@@ -59,7 +59,7 @@ The Modbus columns show the current equivalent capability and register mapping.
 | DPS capability | DPS | Modbus capability | Register | Read wired | Write wired | Register only | Notes |
 |---|---:|---|---|---|---|---|---|
 | `measure_frequency.compressor_strength` | 20 | `adlar_compressor_freq` | `0x0040` | yes | no | no | |
-| `measure_frequency.fan_motor_frequency` | 40 | `adlar_fan_speed` | `0x0041` | yes | no | no | Unit label may differ from DPS naming |
+| `measure_frequency.fan_motor_frequency` | 40 | `adlar_fan_speed` | `0x0041` | yes | no | no | Same value in Hz on both sides (measured 23 December 2026) |
 | `adlar_measure_pulse_steps_temp_current` | 16 | `adlar_eev_step` | `0x0042` | yes | no | no | |
 | `adlar_measure_pulse_steps_effluent_temp` | 25 | - | `0x0043` | no | no | yes | EVI step register exists |
 | `measure_water` | 39 | `adlar_water_flow` | `0x0058` | yes | no | no | |
