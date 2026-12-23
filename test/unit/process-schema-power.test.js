@@ -37,12 +37,16 @@ for (const driver of ['modbus', 'aurora3']) {
     fresh = true;
     externalPower = 0;
     assert.equal(service.gatherDeviceDataSources(snapshot).electricalPower, 0);
+    const samples = [];
+    service.rollingCOP = { addSample: (sample) => samples.push(sample) };
+    service.maybeUpdateRollingCOPCapabilities = () => {};
     const values = {};
     service.processSnapshot(snapshot, (id, value) => {
       values[id] = value;
     });
     assert.equal(values.adlar_cop, null);
     assert.match(values.adlar_cop_method, /insufficient_data/);
+    assert.deepEqual(samples, [null]);
   });
 
   test(`${driver}: outlier becomes unknown and does not enter COP averages`, () => {
@@ -54,8 +58,12 @@ for (const driver of ['modbus', 'aurora3']) {
       homey: { __: (key) => key },
     };
     service.isExternalCapabilityFresh = () => true;
-    service.addCOPMeasurement = () => {
-      throw new Error('Rejected measurement entered averages');
+    service.maybeUpdateRollingCOPCapabilities = () => {};
+    service.rollingCOP = {
+      addSample: (sample) => assert.equal(sample, null, 'Rejected measurement entered averages'),
+    };
+    service.addSCOPMeasurement = () => {
+      throw new Error('Rejected measurement entered SCOP');
     };
     const values = {};
     service.processSnapshot({
@@ -110,8 +118,7 @@ test('Aurora II applies the current device COP limit to each new measurement', (
   };
   service.isExternalCapabilityFresh = () => true;
   const accepted = [];
-  service.addCOPMeasurement = (result) => accepted.push(result.cop);
-  service.maybeUpdateRollingCOPCapabilities = () => {};
+  service.addSCOPMeasurement = (result) => accepted.push(result.cop);
   const snapshot = {
     power: {},
     status: {},
@@ -120,12 +127,16 @@ test('Aurora II applies the current device COP limit to each new measurement', (
   };
   for (const [setting, expected] of [[undefined, null], [8.5, 8.19], [8, null]]) {
     limit = setting;
+    const samples = [];
+    service.rollingCOP = { addSample: (sample) => samples.push(sample) };
+    service.maybeUpdateRollingCOPCapabilities = () => {};
     const values = {};
     service.processSnapshot(snapshot, (id, value) => {
       values[id] = value;
     });
     assert.equal(values.adlar_cop, expected);
     assert.equal(service.getCOPDiagnostic().rawCOP, 8.19);
+    assert.equal(samples[0] === null, expected === null);
   }
   assert.equal(accepted.length, 1);
 });

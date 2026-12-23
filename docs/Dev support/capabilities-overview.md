@@ -189,41 +189,41 @@ This document provides a comprehensive overview of all device capabilities suppo
 
 #### adlar_cop_daily
 - **Type**: number
-- **Purpose**: 24-hour rolling average COP for trend analysis and daily performance monitoring
+- **Purpose**: COP over the last 24 hours: total heat divided by total electricity
 - **Range**: 0.0 to 8.0 (step 0.01, 2 decimals)
 - **Units**: COP
 - **Icon**: `/assets/cop-efficiency.svg`
 - **Properties**: Read-only, sensor UI, insights enabled
 - **Service**: Calculated by **RollingCOPCalculator** service (`lib/shared/services/rolling-cop-calculator.ts`)
 - **Added**: v0.98.5 for rolling time-series analysis
-- **Note**: Weighted by compressor runtime for accurate efficiency representation.
+- **Note**: Includes defrosting; cooling and standstill do not count. Unknown when the compressor ran for less than 30 minutes.
 
 #### adlar_cop_weekly
 - **Type**: number
-- **Purpose**: 7-day rolling average COP for seasonal pattern identification and long-term monitoring
+- **Purpose**: COP over the last 7 days, calculated like `adlar_cop_daily`
 - **Range**: 0.0 to 8.0 (step 0.01, 2 decimals)
 - **Units**: COP
 - **Icon**: `/assets/cop-efficiency.svg`
 - **Properties**: Read-only, sensor UI, insights enabled
 - **Service**: Calculated by **RollingCOPCalculator** service (`lib/shared/services/rolling-cop-calculator.ts`)
 - **Added**: v0.98.5 for long-term efficiency analysis
-- **Note**: Helps identify optimal operating conditions and seasonal patterns.
+- **Note**: Available 3 days after the first measurement.
 
 #### adlar_cop_monthly
 - **Type**: number
-- **Purpose**: 30-day rolling average COP for seasonal trend analysis and long-term efficiency monitoring
+- **Purpose**: COP over the last 30 days, calculated like `adlar_cop_daily`
 - **Range**: 0.0 to 8.0 (step 0.01, 2 decimals)
 - **Units**: COP
 - **Icon**: `/assets/cop-efficiency.svg`
 - **Properties**: Read-only, sensor UI, insights enabled
 - **Service**: Calculated by **RollingCOPCalculator** service (`lib/shared/services/rolling-cop-calculator.ts`)
 - **Added**: v0.99.8 for extended seasonal analysis
-- **Note**: Ideal for detecting gradual performance changes, seasonal baseline establishment, and maintenance scheduling based on long-term efficiency trends.
+- **Note**: Available 14 days after the first measurement.
 
 #### adlar_cop_trend
 - **Type**: string
 - **Purpose**: COP performance trend analysis showing efficiency direction and strength
-- **Values**: "Strong improvement", "Moderate improvement", "Slight improvement", "Stable", "Slight decline", "Moderate decline", "Significant decline"
+- **Values**: Tuya: a translated description (strong or moderate improvement, stable, moderate or significant decline); Modbus drivers: `improving`, `stable` or `degrading`
 - **Icon**: `/assets/cop-efficiency.svg`
 - **Properties**: Read-only, sensor UI, insights disabled
 - **Service**: Calculated by **RollingCOPCalculator** service (`lib/shared/services/rolling-cop-calculator.ts`)

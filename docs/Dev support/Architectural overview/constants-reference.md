@@ -417,94 +417,19 @@ static readonly RECONNECTION_INTERVAL_MS = 45 * 1000; // 45 seconds
 
 ## Rolling COP Constants
 
-### ROLLING_COP_DATA_POINTS
+These constants are defined in `lib/shared/services/rolling-cop-calculator.ts`; see
+[Average COP](rolling-cop-architecture.md).
 
-**Value**: `1440` (24 hours × 60 minutes)
-
-**Purpose**: Maximum data points stored in circular buffer
-
-**Used By**:
-- RollingCOPCalculator - Circular buffer size
-
-**Rationale**:
-- 1440 points = 24 hours at 1-minute resolution
-- Enables daily/weekly/monthly rolling averages
-- Memory footprint: ~288KB per device (1440 × 200 bytes)
-
-**Customization**:
-- Increase for longer history (up to 2880 = 48 hours)
-- Decrease for memory optimization (down to 720 = 12 hours minimum for daily average)
-
-### ROLLING_COP_MIN_DATA_POINTS
-
-**Value**: `12`
-
-**Purpose**: Minimum data points required for valid rolling average
-
-**Used By**:
-- RollingCOPCalculator - Data sufficiency check
-
-**Rationale**:
-- 12 points = 6 hours of data (assuming 30-minute COP interval)
-- Prevents unreliable averages from sparse data
-- Balances quick availability vs. statistical validity
-
-**Customization**:
-- Increase for smoother averages (up to 24 = 12 hours)
-- Decrease for quick estimates (down to 6 minimum)
-
-### ROLLING_COP_UPDATE_INTERVAL_MS
-
-**Value**: `5 * 60 * 1000` (5 minutes)
-
-**Purpose**: Frequency of rolling average updates (capability value publishing)
-
-**Used By**:
-- RollingCOPCalculator - Update timer
-
-**Rationale**:
-- COP data points added every 30 seconds
-- Updating capabilities every 30s: Excessive UI refreshes
-- 5 minutes: Smooth UI updates, reduced processing
-
-**Customization**:
-- Increase for low-priority monitoring (up to 10 minutes)
-- Decrease for real-time monitoring (down to 2 minutes)
-
-### ROLLING_COP_OUTLIER_THRESHOLD
-
-**Value**: `2.5` (standard deviations)
-
-**Purpose**: Standard deviation threshold for outlier detection in rolling averages
-
-**Used By**:
-- RollingCOPCalculator - Statistical outlier filtering
-
-**Rationale**:
-- 2.5 σ: Excludes ~1% of data (99% within range)
-- Balances outlier removal vs. retaining valid extremes
-- Standard statistical practice
-
-**Customization**:
-- Increase for lenient filtering (up to 3.0)
-- Decrease for strict filtering (down to 2.0)
-
-### ROLLING_COP_IDLE_MONITOR_INTERVAL_MS
-
-**Value**: `30 * 60 * 1000` (30 minutes)
-
-**Purpose**: Frequency of idle period detection and COP=0 data point insertion
-
-**Used By**:
-- RollingCOPCalculator - Idle monitoring timer
-
-**Rationale**:
-- Checks every 30 minutes for extended idle periods (compressor off)
-- Prevents gaps in time-series data during off periods
-- Enables accurate idle ratio calculations
-
-**Customization**:
-- **Not recommended to change** - affects time-series continuity
+| Constant | Value | Purpose |
+|---|---|---|
+| `MONTH_HOURS` | 720 | Hours of totals that are kept |
+| `DEFAULT_MAX_GAP_MS` | 60 seconds | Longest time one measurement counts |
+| `MIN_RUNTIME_SECONDS` | 30 minutes | Compressor time needed for an average |
+| `MIN_RECORDED_WEEK_MS` | 3 days | Recording time before the weekly COP is shown |
+| `MIN_RECORDED_MONTH_MS` | 14 days | Recording time before the monthly COP is shown |
+| `MIN_MEASURED_SHARE` | 0.5 | Share of measured time from which estimates are left out |
+| `MAX_PLAUSIBLE_THERMAL_W` | 40000 W | More heat is a sensor error |
+| `TREND_SENSITIVITY` | 0.15 | Change from which a trend is reported |
 
 ---
 
@@ -707,11 +632,7 @@ export class DeviceConstants {
 
 ### RollingCOPCalculator
 
-- `ROLLING_COP_DATA_POINTS`
-- `ROLLING_COP_MIN_DATA_POINTS`
-- `ROLLING_COP_UPDATE_INTERVAL_MS`
-- `ROLLING_COP_OUTLIER_THRESHOLD`
-- `ROLLING_COP_IDLE_MONITOR_INTERVAL_MS`
+- See [Rolling COP Constants](#rolling-cop-constants)
 
 ### EnergyTrackingService
 

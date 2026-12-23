@@ -165,23 +165,22 @@ for (const driver of Object.keys(copServices)) {
       await service.restore();
       return service;
     };
-    const measure = async (service) => {
-      service.addCOPMeasurement(
+    const service = await start();
+    for (let minute = 0; minute <= 60; minute++) {
+      service.rollingCOP.addSample({ thermalOutput: 4000, electricalPower: 1000 });
+      service.addSCOPMeasurement(
         { cop: 4, method: 'direct_thermal', confidence: 'high' },
         { ambientTemperature: 6, electricalPower: 1000 },
         { sensors: { compRunningFreq: { value: 60 } } },
       );
-      await new Promise(setImmediate);
-    };
-    const service = await start();
-    await measure(service);
-    now += 31 * 60 * 1000;
-    await measure(service);
-    now += 31 * 60 * 1000;
-    await measure(service);
+      service.maybeUpdateRollingCOPCapabilities(() => {});
+      now += 60 * 1000;
+    }
+    await new Promise(setImmediate);
 
     const restarted = await start();
-    assert.strictEqual(restarted.rollingCOP.exportData().dataPoints.length, 3);
+    assert.deepStrictEqual(restarted.rollingCOP.exportData(), service.rollingCOP.exportData());
+    assert.strictEqual(restarted.rollingCOP.getDailyCOP().averageCOP, 4);
     assert.deepStrictEqual(restarted.scopCalc.exportData(), service.scopCalc.exportData());
     assert.ok(JSON.stringify(store.scop_data).includes('direct_thermal'));
   });

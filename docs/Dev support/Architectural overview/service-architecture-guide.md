@@ -299,43 +299,24 @@ class COPCalculator {
 
 **File**: `lib/shared/services/rolling-cop-calculator.ts`
 
-**Responsibility**: Time-series COP analysis (daily/weekly/monthly)
-
-**Key Features**:
-
-- Circular buffer (1440 data points = 24h × 60min)
-- Runtime-weighted averaging for accurate representation
-- Trend detection (7 levels: strong improvement → significant decline)
-- Idle period awareness (auto COP = 0 data points)
-- Statistical outlier filtering (2.5 standard deviation threshold)
-- Memory-efficient incremental updates (O(n) complexity)
+**Responsibility**: COP over the last 24 hours, 7 days and 30 days, and its trend
 
 **Public Interface**:
 
 ```typescript
 class RollingCOPCalculator {
-  async initialize(): Promise<void>;
-  addDataPoint(data: COPDataPoint): void;
-  getDailyCOP(): number | null;
-  getWeeklyCOP(): number | null;
-  getMonthlyCOP(): number | null;
-  getTrend(): string;
-  getDiagnosticInfo(): object;
+  addSample(sample: COPSample | null, maxGapMs?: number): void;
+  getDailyCOP(): RollingCOPResult | null;
+  getWeeklyCOP(): RollingCOPResult | null;
+  getMonthlyCOP(): RollingCOPResult | null;
+  getTrendAnalysis(hours?: number): COPTrendAnalysis | null;
+  exportData(): RollingCOPData;
+  importData(data: unknown): void;
 }
 ```
 
-**Dependencies**:
-
-- COPCalculator (subscribes to `cop-calculated` events)
-- CapabilityHealthService (validates data point quality)
-- SettingsManagerService (persists circular buffer)
-
-**Published Capabilities**:
-
-- `adlar_cop_daily` - 24-hour rolling average
-- `adlar_cop_weekly` - 7-day rolling average
-- `adlar_cop_monthly` - 30-day rolling average
-- `adlar_cop_trend` - Text description (7 levels)
+The Tuya device and the Modbus COP services call `addSample()` directly after every COP calculation.
+Details: [Average COP](rolling-cop-architecture.md)
 
 #### 8. SCOPCalculator
 

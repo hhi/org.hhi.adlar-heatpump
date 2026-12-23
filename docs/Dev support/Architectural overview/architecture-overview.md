@@ -224,31 +224,16 @@ class ServiceCoordinator {
 
 ### RollingCOPCalculator Service (`lib/shared/services/rolling-cop-calculator.ts`)
 
-**Purpose**: Time-series analysis with daily (24h), weekly (7d), and monthly (30d) rolling averages.
+**Purpose**: COP over the last 24 hours, 7 days and 30 days, and its trend.
 
-**Service Integration**:
-- **COPCalculator**: Subscribes to real-time COP calculation events
-- **CapabilityHealthService**: Validates data point quality before storage
-- **SettingsManagerService**: Persists circular buffer (1440 data points) across restarts
+- Total heat divided by total electricity while the compressor runs, kept per hour for 30 days
+- Defrosting counts; cooling and standstill do not
+- Stored under `rolling_cop_data` every 5 minutes and on shutdown
 
-**Key Features**:
-- Runtime-weighted averaging for accurate efficiency representation
-- Idle period awareness with automatic COP = 0 data point insertion
-- Trend detection (7 levels: strong improvement → significant decline)
-- Statistical outlier filtering (2.5 standard deviation threshold)
-- Memory-efficient circular buffer with automatic cleanup
+**Published Capabilities**: `adlar_cop_daily`, `adlar_cop_weekly`, `adlar_cop_monthly`, `adlar_cop_trend` (`null` when
+there is too little data)
 
-**Data Management**:
-- Stores 1440 COP data points (24h × 60min intervals) ≈ 288KB per device
-- Automatic data point generation during extended idle periods (>1 hour compressor off)
-- Persistence via SettingsManagerService for app restart survival
-- Incremental calculation updates (O(n) complexity) every 5 minutes
-
-**Published Capabilities**:
-- `adlar_cop_daily`: 24-hour rolling average (null during excessive idle periods)
-- `adlar_cop_weekly`: 7-day rolling average
-- `adlar_cop_monthly`: 30-day rolling average
-- `adlar_cop_trend`: Text description with 7 trend classifications
+Details: [Average COP](rolling-cop-architecture.md)
 
 ### SCOPCalculator Service (`lib/tuya/services/scop-calculator.ts`)
 

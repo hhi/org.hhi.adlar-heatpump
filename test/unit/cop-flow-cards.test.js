@@ -130,7 +130,6 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
     let daily = 3;
     let monthly = 4;
     calc.getDailyCOP = () => ({ averageCOP: daily });
-    calc.getDailyCOPWithIdleAwareness = calc.getDailyCOP;
     calc.getMonthlyCOP = () => ({ averageCOP: monthly });
     await sample();
     daily = 3.5;
