@@ -1,4 +1,10 @@
 {
+  "3.17.0": {
+    "en": "The daily, weekly and monthly COP are now calculated from the total heat and electricity in that period, including defrosting. The weekly COP appears after 3 days and the monthly COP after 14 days.",
+    "nl": "De dag-, week- en maand-COP worden nu berekend uit de totale warmte en stroom in die periode, inclusief ontdooien. De week-COP verschijnt na 3 dagen en de maand-COP na 14 dagen.",
+    "de": "Der Tages-, Wochen- und Monats-COP wird jetzt aus der gesamten Wärme und dem gesamten Strom des Zeitraums berechnet, einschließlich Abtauung. Der Wochen-COP erscheint nach 3 Tagen, der Monats-COP nach 14 Tagen.",
+    "fr": "Le COP journalier, hebdomadaire et mensuel est désormais calculé à partir de la chaleur et de l’électricité totales de la période, dégivrage compris. Le COP hebdomadaire apparaît après 3 jours et le COP mensuel après 14 jours."
+  },
   "3.16.9": {
     "en": "On Aurora I/II (Modbus) heat pumps, the fan is now shown as “Fan frequency” in Hz (e.g. 34 Hz instead of 34 RPM). On Aurora III heat pumps, live monitoring now shows the correct names for the temperatures.",
     "nl": "Bij Aurora I/II (Modbus) wordt de ventilator nu getoond als ‘Ventilatorfrequentie’ in Hz (bijv. 34 Hz in plaats van 34 RPM). Bij Aurora III toont live monitoring nu de juiste namen bij de temperaturen.",

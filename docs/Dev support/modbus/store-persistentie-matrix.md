@@ -76,8 +76,8 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 
 ## COP & SCOP
 
-Homey kan de app stoppen zonder `onUninit` aan te roepen. Daarom worden beide reeksen na elk nieuw meetpunt opgeslagen
-(rolling COP elk halfuur, SCOP elk uur) en nog een keer bij het afsluiten.
+Homey kan de app stoppen zonder `onUninit` aan te roepen. Daarom worden beide reeksen ook tussendoor opgeslagen
+(rolling COP elke 5 minuten zolang er metingen bijkomen, SCOP elk uur) en nog een keer bij het afsluiten.
 
 | Store-key | Eigenaar | Semantiek | Auth. source | Capability-herstel | Status |
 |---|---|---|---|---|---|

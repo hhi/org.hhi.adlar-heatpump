@@ -13,7 +13,7 @@ import { isSetpointRangeValid, resolveMaxSetpoint, SETPOINT_RANGE_MIN_GAP } from
 import { TuyaErrorCategorizer, type CategorizedError } from '../../lib/shared/error-types';
 import { COPCalculator, type COPDataSources, type COPCalculationResult } from '../../lib/shared/services/cop-calculator';
 import { SCOPCalculator, type COPMeasurement } from '../../lib/tuya/services/scop-calculator';
-import { RollingCOPCalculator, type COPDataPoint, type RollingCOPResult } from '../../lib/shared/services/rolling-cop-calculator';
+import { RollingCOPCalculator, toCOPSample } from '../../lib/shared/services/rolling-cop-calculator';
 import { ServiceCoordinator } from '../../lib/tuya/services/service-coordinator';
 import {
   INDOOR_MEASUREMENT_CAPABILITIES,
@@ -57,6 +57,7 @@ const { allCapabilities, allArraysSwapped } = AdlarMapping;
 
 type COPStoreKey = 'rolling_cop_data' | 'scop_daily_data';
 const COP_SAVE_DELAY_MS = 60 * 1000;
+const ROLLING_COP_UPDATE_MS = 5 * 60 * 1000;
 
 // Types for combined flow card management
 interface CapabilityCategories {
@@ -307,10 +308,6 @@ class MyDevice extends Homey.Device {
   private copSaveInProgress: Promise<void> | null = null;
 
   private lastRollingCOPUpdate: number = 0;
-  // Idle period monitoring
-  private idleCheckInterval: NodeJS.Timeout | null = null;
-  private lastCOPDataPointTime: number = 0;
-  private compressorStateHistory: Array<{ timestamp: number, running: boolean }> = [];
 
   // Memory leak prevention: tracked timers for cleanup (v2.0.1+)
   private connectionStatusInterval: NodeJS.Timeout | null = null;
@@ -797,159 +794,32 @@ class MyDevice extends Homey.Device {
   }
 
   /**
-   * Add COP measurement to rolling COP calculator
-   */
-  private async addCOPMeasurementToRolling(copResult: COPCalculationResult, combinedData: COPDataSources): Promise<boolean> {
-    if (this.stopping || !this.rollingCOPCalculator) {
-      return false;
-    }
-
-    try {
-      // Guard: skip invalid COP values (sensor error, not an idle period)
-      if (!copResult.cop || copResult.cop <= 0 || !Number.isFinite(copResult.cop)) {
-        this.categoryLog('cop', '⚠️ Rolling COP: Skipping sample — invalid COP value', copResult.cop);
-        return false;
-      }
-
-      // Create rolling COP data point
-      const dataPoint: COPDataPoint = {
-        timestamp: Date.now(),
-        cop: copResult.cop,
-        method: copResult.method,
-        confidence: copResult.confidence,
-        electricalPower: combinedData.electricalPower,
-        thermalOutput: copResult.calculationDetails?.thermalOutput,
-        ambientTemperature: combinedData.ambientTemperature,
-        compressorRuntime: this.getCompressorRuntime(),
-      };
-
-      // Add data point to rolling calculator
-      this.rollingCOPCalculator.addDataPoint(dataPoint);
-      this.lastCOPDataPointTime = dataPoint.timestamp;
-      const saved = await this.saveRollingCOPData();
-      if (!saved || this.stopping) return false;
-
-      const totalDataPoints = this.rollingCOPCalculator.exportData().dataPoints.length;
-      this.categoryLog('cop', '📈 Rolling COP: Added data point with COP', copResult.cop, `(total points: ${totalDataPoints})`);
-      return true;
-    } catch (error) {
-      this.error('Failed to add COP measurement to rolling calculator:', error);
-      return false;
-    }
-  }
-
-  /**
-   * Force refresh of trend capability with translation - for debugging
-   */
-  public async forceRefreshTrendCapability(): Promise<void> {
-    try {
-      if (!this.hasCapability('adlar_cop_trend')) {
-        this.categoryLog('cop', '⚠️ adlar_cop_trend capability not available');
-        return;
-      }
-
-      const trendAnalysis = this.rollingCOPCalculator?.getTrendAnalysis(24);
-      if (trendAnalysis) {
-        const translatedDescription = this.homey.__(`trend_descriptions.${trendAnalysis.trendKey}`);
-        this.categoryLog('cop', '🔄 Force refreshing trend capability:');
-        this.categoryLog('cop', '  - trendKey:', trendAnalysis.trendKey);
-        this.categoryLog('cop', '  - translated:', translatedDescription);
-        this.categoryLog('cop', '  - fallback test (stable):', this.homey.__('trend_descriptions.stable'));
-
-        await this.setCapabilityValue('adlar_cop_trend', translatedDescription);
-        this.categoryLog('cop', '✅ Trend capability force refreshed');
-      } else {
-        // Set a test translation to verify the system works
-        const testTranslation = this.homey.__('trend_descriptions.stable');
-        this.categoryLog('cop', '🧪 Setting test translation:', testTranslation);
-        this.categoryLog('cop', '🧪 Direct translation test:', this.homey.__('trend_descriptions.stable'));
-        this.categoryLog('cop', '🧪 All available keys check:', {
-          stable: this.homey.__('trend_descriptions.stable'),
-          strong_improvement: this.homey.__('trend_descriptions.strong_improvement'),
-          moderate_decline: this.homey.__('trend_descriptions.moderate_decline'),
-        });
-        await this.setCapabilityValue('adlar_cop_trend', testTranslation);
-      }
-    } catch (error) {
-      this.error('Failed to force refresh trend capability:', error);
-    }
-  }
-
-  /**
    * Update rolling COP capabilities with latest calculations
    */
   private async updateRollingCOPCapabilities(): Promise<void> {
-    if (!this.rollingCOPCalculator) {
-      return;
-    }
+    const calculator = this.rollingCOPCalculator;
+    if (!calculator) return;
 
     try {
-      // Use idle-aware calculation for daily COP
-      const dailyCOP = this.rollingCOPCalculator.getDailyCOPWithIdleAwareness?.()
-        || this.rollingCOPCalculator.getDailyCOP();
+      const daily = calculator.getDailyCOP();
+      const weekly = calculator.getWeeklyCOP();
+      const monthly = calculator.getMonthlyCOP();
+      const trend = calculator.getTrendAnalysis();
 
-      // Get diagnostic info for better logging
-      const diagnostics = this.rollingCOPCalculator.getDiagnosticInfo?.();
-
-      this.categoryLog('cop', `📅 Daily COP calculation result: ${dailyCOP ? `${dailyCOP.averageCOP} (${dailyCOP.dataPoints} points)` : 'null/undefined'}`);
-
-      if (diagnostics) {
-        this.categoryLog('cop', `📊 COP Diagnostics: ${diagnostics.dataPointsInWindow} points in window, ${(diagnostics.idleRatio * 100).toFixed(1)}% idle, data age: ${diagnostics.dataFreshness}h`);
+      // An average that is not available (yet) is unknown, not the last known value
+      const values: Array<[string, number | string | null]> = [
+        ['adlar_cop_daily', daily?.averageCOP ?? null],
+        ['adlar_cop_weekly', weekly?.averageCOP ?? null],
+        ['adlar_cop_monthly', monthly?.averageCOP ?? null],
+        ['adlar_cop_trend', trend ? this.homey.__(`trend_descriptions.${trend.trendKey}`) : null],
+      ];
+      for (const [capability, value] of values) {
+        if (this.hasCapability(capability)) await this.setCapabilityValue(capability, value);
       }
+      this.categoryLog('cop', '📅 Average COP updated:', values);
 
-      if (dailyCOP && this.hasCapability('adlar_cop_daily')) {
-        await this.setCapabilityValue('adlar_cop_daily', dailyCOP.averageCOP);
-        this.categoryLog('cop', '📅 Daily COP updated:', dailyCOP.averageCOP, `(${dailyCOP.dataPoints} points, ${dailyCOP.confidenceLevel} confidence)`);
-
-        // Trigger daily COP efficiency flow cards (fire-and-forget)
-        this.triggerDailyCOPFlowCards(dailyCOP).catch((err) => {
-          this.error('Failed to trigger daily COP flow cards:', err);
-        });
-      } else if (!dailyCOP) {
-        // Explicitly set to null when no meaningful data (mostly idle or stale)
-        if (this.hasCapability('adlar_cop_daily')) {
-          await this.setCapabilityValue('adlar_cop_daily', null);
-        }
-
-        const reason = diagnostics
-          ? `idle ratio: ${(diagnostics.idleRatio * 100).toFixed(1)}%, data age: ${diagnostics.dataFreshness.toFixed(1)}h`
-          : 'no data points in rolling window';
-        this.categoryLog('cop', `⚠️ Daily COP set to null - ${reason}`);
-      } else if (!this.hasCapability('adlar_cop_daily')) {
-        this.categoryLog('cop', '⚠️ Daily COP capability not available');
-      }
-
-      // Calculate weekly COP
-      const weeklyCOP = this.rollingCOPCalculator.getWeeklyCOP();
-      if (weeklyCOP && this.hasCapability('adlar_cop_weekly')) {
-        await this.setCapabilityValue('adlar_cop_weekly', weeklyCOP.averageCOP);
-        this.categoryLog('cop', '📊 Weekly COP updated:', weeklyCOP.averageCOP, `(${weeklyCOP.dataPoints} points, ${weeklyCOP.confidenceLevel} confidence)`);
-      }
-
-      // Calculate monthly COP
-      const monthlyCOP = this.rollingCOPCalculator.getMonthlyCOP();
-      if (monthlyCOP && this.hasCapability('adlar_cop_monthly')) {
-        await this.setCapabilityValue('adlar_cop_monthly', monthlyCOP.averageCOP);
-        this.categoryLog('cop', '📅 Monthly COP updated:', monthlyCOP.averageCOP, `(${monthlyCOP.dataPoints} points, ${monthlyCOP.confidenceLevel} confidence)`);
-      }
-
-      this.rollingCOPCalculator.checkAndTriggerCOPChanges(dailyCOP?.averageCOP, monthlyCOP?.averageCOP);
-
-      // Update trend analysis
-      const trendAnalysis = this.rollingCOPCalculator.getTrendAnalysis(24);
-      if (trendAnalysis && this.hasCapability('adlar_cop_trend')) {
-        // Translate the trend description using the device's translation system
-        const translatedDescription = this.homey.__(`trend_descriptions.${trendAnalysis.trendKey}`);
-
-        // Debug logging to help troubleshoot internationalization
-        this.categoryLog('cop', '🔍 Trend Analysis Debug:');
-        this.categoryLog('cop', '  - trendKey:', trendAnalysis.trendKey);
-        this.categoryLog('cop', '  - translation result:', translatedDescription);
-        this.categoryLog('cop', '  - current locale:', this.homey.i18n.getLanguage());
-
-        await this.setCapabilityValue('adlar_cop_trend', translatedDescription);
-        this.categoryLog('cop', '📈 COP Trend updated:', translatedDescription, `(${trendAnalysis.strength.toFixed(3)} strength)`);
-      }
+      calculator.checkAndTriggerTrendChange(trend);
+      calculator.checkAndTriggerCOPChanges(daily?.averageCOP, monthly?.averageCOP);
     } catch (error) {
       this.error('Failed to update rolling COP capabilities:', error);
     }
@@ -982,159 +852,11 @@ class MyDevice extends Homey.Device {
   }
 
   /**
-   * Trigger daily COP efficiency flow cards
-   */
-  private async triggerDailyCOPFlowCards(dailyCOP: RollingCOPResult): Promise<void> {
-    // Check for threshold crossing triggers (simplified - would need to store previous values)
-    // This is a basic implementation - could be enhanced with threshold storage
-    if (this.hasCapability('adlar_cop_daily')) {
-      const tokens = {
-        current_daily_cop: dailyCOP.averageCOP,
-        threshold_cop: 3.0, // Example threshold - would be configurable
-        data_points: dailyCOP.dataPoints,
-        confidence_level: dailyCOP.confidenceLevel,
-      };
-
-      // Note: Actual threshold comparison would be done in flow card listener
-      this.categoryLog('cop', '📅 Daily COP flow tokens ready:', tokens);
-    }
-  }
-
-  /**
-   * Get current compressor runtime with enhanced tracking
-   */
-  private getCompressorRuntime(): number {
-    const currentState = this.getCapabilityValue('adlar_state_compressor_state');
-    const now = Date.now();
-
-    // Track state changes for better runtime calculation
-    if (this.compressorStateHistory.length === 0
-      || this.compressorStateHistory[this.compressorStateHistory.length - 1].running !== currentState) {
-      this.compressorStateHistory.push({ timestamp: now, running: currentState });
-
-      // Keep only last 48 hours of state history
-      const cutoff = now - (48 * 60 * 60 * 1000);
-      this.compressorStateHistory = this.compressorStateHistory.filter((entry) => entry.timestamp >= cutoff);
-    }
-
-    // Calculate actual runtime in the last period (30 minutes for COP calculation)
-    const periodStart = now - (30 * 60 * 1000); // 30 minutes ago
-    let runtimeMinutes = 0;
-
-    for (let i = this.compressorStateHistory.length - 1; i >= 0; i--) {
-      const entry = this.compressorStateHistory[i];
-      if (entry.timestamp < periodStart) break;
-
-      const nextEntry = this.compressorStateHistory[i + 1];
-      const periodEnd = nextEntry ? nextEntry.timestamp : now;
-      const duration = (periodEnd - Math.max(entry.timestamp, periodStart)) / (1000 * 60);
-
-      if (entry.running && duration > 0) {
-        runtimeMinutes += duration;
-      }
-    }
-
-    return Math.round(Math.max(0, Math.min(30, runtimeMinutes))); // Clamp between 0 and 30 minutes
-  }
-
-  /**
-   * Start idle period monitoring
-   */
-  private startIdleMonitoring(): void {
-    try {
-      // Check every 30 minutes if we should add idle data points
-      const interval = this.homey.setInterval(async () => {
-        try {
-          await this.handleIdlePeriodTracking();
-        } catch (error) {
-          this.error('Error during idle period tracking:', error);
-        }
-      }, 30 * 60 * 1000); // 30 minutes
-
-      if (interval) {
-        this.idleCheckInterval = interval;
-        this.log('Started idle period monitoring (30 minute intervals)');
-      } else {
-        this.idleCheckInterval = null;
-        this.error('Failed to start idle monitoring interval');
-      }
-    } catch (err) {
-      this.idleCheckInterval = null;
-      this.error('Error starting idle monitoring interval:', err);
-    }
-  }
-
-  /**
-   * Stop idle period monitoring
-   */
-  private stopIdleMonitoring(): void {
-    if (this.idleCheckInterval) {
-      this.homey.clearInterval(this.idleCheckInterval);
-      this.idleCheckInterval = null;
-      this.log('Stopped idle period monitoring');
-    }
-  }
-
-  /**
-   * Handle idle period tracking and add zero-COP data points when needed
-   */
-  private async handleIdlePeriodTracking(): Promise<void> {
-    if (this.stopping || !this.rollingCOPCalculator) return;
-
-    const now = Date.now();
-    const compressorState = this.getCapabilityValue('adlar_state_compressor_state');
-    const timeSinceLastCOP = this.lastCOPDataPointTime > 0 ? now - this.lastCOPDataPointTime : 0;
-
-    // If compressor is idle for > 1 hour AND no COP data added recently, add idle data point
-    if (!compressorState && timeSinceLastCOP > 60 * 60 * 1000) { // 1 hour
-      const idleDataPoint: COPDataPoint = {
-        timestamp: now,
-        cop: 0, // Zero COP during idle
-        method: 'idle_period',
-        confidence: 'high', // High confidence that COP is 0 when idle
-        compressorRuntime: 0,
-        electricalPower: this.getIdlePowerConsumption(),
-        isIdlePeriod: true, // Mark as idle period
-      };
-
-      this.rollingCOPCalculator.addDataPoint(idleDataPoint);
-      this.lastCOPDataPointTime = now; // Update tracking time
-      if (!await this.saveRollingCOPData() || this.stopping) return;
-      this.categoryLog('cop', '🕒 Added idle period data point (COP: 0) - compressor idle for > 1 hour');
-
-      // Update rolling COP capabilities to reflect the idle state
-      await this.updateRollingCOPCapabilities();
-    }
-  }
-
-  /**
-   * Get idle power consumption (standby power)
-   */
-  private getIdlePowerConsumption(): number {
-    // Get actual standby power or estimate (pumps, controls, etc.)
-    const powerValue = this.getCapabilityValue('measure_power');
-
-    // If we have a power reading and it's low (< 500W), use it
-    // Otherwise estimate typical standby consumption
-    if (powerValue && powerValue < 500) {
-      return powerValue;
-    }
-
-    // Estimate standby power: pumps (20W) + controls (10W) + electronics (20W)
-    return 50; // 50W estimated standby
-  }
-
-  /**
    * Initialize rolling COP calculator
    */
   private async initializeRollingCOP(): Promise<void> {
     try {
-      // Initialize with default config - could be made configurable
       this.rollingCOPCalculator = new RollingCOPCalculator({
-        timeWindow: 24 * 60, // 24 hours
-        minDataPoints: 12, // Minimum 12 points (6 hours worth)
-        weightingMethod: 'runtime_weighted',
-        trendSensitivity: 0.15, // 15% change for trend detection
         logger: (message: string, ...args: unknown[]) => this.log(message, ...args),
         device: {
           // Device reference for flow card triggers (v1.0.8)
@@ -1183,11 +905,10 @@ class MyDevice extends Homey.Device {
   }
 
   private saveRollingCOPData(): Promise<boolean> {
-    const data = this.rollingCOPCalculator?.exportData();
-    if (!data) return this.rollingCOPWrite;
+    if (!this.rollingCOPCalculator) return this.rollingCOPWrite;
 
-    // Serialize writes so an older snapshot cannot replace a newer measurement.
-    const snapshot = { dataPoints: [...data.dataPoints] };
+    // Serialize writes so an older snapshot cannot replace a newer one.
+    const snapshot = this.rollingCOPCalculator.exportData();
     this.rollingCOPWrite = this.rollingCOPWrite.then(async () => {
       try {
         await this.setStoreValue('rolling_cop_data', snapshot);
@@ -1366,7 +1087,6 @@ class MyDevice extends Homey.Device {
         const copEnabled = this.copSettings?.enableCOP !== false; // default enabled
         if (copEnabled) {
           this.startCOPCalculationInterval();
-          this.startIdleMonitoring(); // Start idle period monitoring
           // Update SCOP quality to collecting status once COP starts
           if (this.hasCapability('adlar_scop_quality')) {
             const collectingStatus = this.getSCOPStatusMessage('collecting');
@@ -1594,12 +1314,7 @@ class MyDevice extends Homey.Device {
 
     // Check if the rolling calculator exists and has data
     if (this.rollingCOPCalculator) {
-      const totalDataPoints = this.rollingCOPCalculator.exportData().dataPoints.length;
-      this.categoryLog('cop', `📊 Rolling COP calculator exists with ${totalDataPoints} data points`);
-
-      // Try to get daily COP manually
-      const dailyCOP = this.rollingCOPCalculator.getDailyCOP();
-      this.categoryLog('cop', `📅 Manual daily COP check: ${dailyCOP ? `${dailyCOP.averageCOP} (${dailyCOP.dataPoints} points)` : 'null/undefined'}`);
+      this.categoryLog('cop', '📅 Manual daily COP check:', this.rollingCOPCalculator.getDailyCOP());
     } else {
       this.categoryLog('cop', '❌ Rolling COP calculator not initialized');
     }
@@ -2001,6 +1716,9 @@ class MyDevice extends Homey.Device {
 
       const copResult = COPCalculator.calculateCOP(combinedData, copConfig);
       this.copDiagnostic = describeCOP(copResult, combinedData);
+      if (this.stopping) return;
+      // The capabilities keep their last values without a connection; those must not count
+      this.rollingCOPCalculator?.addSample(this.isDeviceConnected() ? toCOPSample(copResult, combinedData) : null);
 
       // Note: External device source enhancement removed in simplified approach
 
@@ -2024,8 +1742,6 @@ class MyDevice extends Homey.Device {
 
       // Update COP capability if valid
       if (copResult.cop > 0 && !copResult.isOutlier) {
-        // Homey can restart without calling onUninit. Save the point before publishing the COP.
-        if (!await this.addCOPMeasurementToRolling(copResult, combinedData) || this.stopping) return;
         const roundedCOP = Math.round(copResult.cop * 100) / 100;
         await this.setCapabilityValue('adlar_cop', roundedCOP);
 
@@ -2062,17 +1778,6 @@ class MyDevice extends Homey.Device {
 
         // Add measurement to SCOP calculator if available
         await this.addCOPMeasurementToSCOP(copResult, combinedData);
-
-        // Update rolling COP capabilities every five minutes.
-        const now = Date.now();
-        if (now - this.lastRollingCOPUpdate >= 5 * 60 * 1000) {
-          this.categoryLog('cop', '🔄 Updating rolling COP capabilities (5 minute interval reached)');
-          await this.updateRollingCOPCapabilities();
-          this.lastRollingCOPUpdate = now;
-        } else {
-          const timeUntilUpdate = Math.round((5 * 60 * 1000 - (now - this.lastRollingCOPUpdate)) / 1000);
-          this.categoryLog('cop', `⏳ Next rolling COP update in ${timeUntilUpdate} seconds`);
-        }
       } else if (copResult.isOutlier) {
         this.categoryLog('cop', `⚠️ COP outlier detected (${copResult.cop.toFixed(2)}): ${copResult.outlierReason}`);
         this.categoryLog('cop', 'Outlier data sources:', copResult.dataSources);
@@ -2109,6 +1814,15 @@ class MyDevice extends Homey.Device {
 
       // Trigger COP efficiency flow card if thresholds are met
       await this.checkCOPEfficiencyTriggers(copResult);
+
+      // Also during standstill, so that hours older than the period drop out of the averages
+      const now = Date.now();
+      if (!this.stopping && now - this.lastRollingCOPUpdate >= ROLLING_COP_UPDATE_MS) {
+        this.lastRollingCOPUpdate = now;
+        await this.updateRollingCOPCapabilities();
+        // Homey can restart without calling onUninit, so the totals are not only stored on shutdown
+        if (this.rollingCOPCalculator?.hasUnsavedData()) await this.saveRollingCOPData();
+      }
 
     } catch (error) {
       this.error('❌ Error calculating COP:', error);
@@ -4204,8 +3918,8 @@ class MyDevice extends Homey.Device {
       // Initialize rolling COP calculator
       await this.initializeRollingCOP();
 
-      // Force refresh trend capability to ensure proper translation
-      await this.forceRefreshTrendCapability();
+      // Show the restored averages right away, with the trend in the current language
+      await this.updateRollingCOPCapabilities();
 
       // EnergyTrackingService owns energy counters; this timer only resets connection statistics.
       this.scheduleDailyConnectionReset();
@@ -4652,10 +4366,8 @@ class MyDevice extends Homey.Device {
       // Restart COP calculation if enabled
       if (this.copSettings?.enableCOP && this.hasCapability('adlar_cop')) {
         this.stopCOPCalculationInterval();
-        this.stopIdleMonitoring();
         this.startCOPCalculationInterval();
-        this.startIdleMonitoring();
-        this.categoryLog('cop', 'COP calculation and idle monitoring restarted with new settings');
+        this.categoryLog('cop', 'COP calculation restarted with new settings');
 
         // Also restart SCOP updates if available
         if (this.hasCapability('adlar_scop') && this.scopCalculator) {
@@ -4665,9 +4377,8 @@ class MyDevice extends Homey.Device {
         }
       } else {
         this.stopCOPCalculationInterval();
-        this.stopIdleMonitoring();
         this.stopSCOPUpdateInterval();
-        this.categoryLog('cop', 'COP calculation, idle monitoring, and SCOP updates stopped');
+        this.categoryLog('cop', 'COP calculation and SCOP updates stopped');
       }
 
       return 'COP and SCOP settings updated and calculation systems restarted.';
@@ -5058,7 +4769,6 @@ class MyDevice extends Homey.Device {
   private async shutdown(): Promise<void> {
     this.stopping = true;
     this.stopCOPCalculationInterval();
-    this.stopIdleMonitoring();
     this.stopDefrost24hRefresh();
     this.stopSCOPUpdateInterval();
     if (this.copSaveTimeout) {
@@ -5090,6 +4800,7 @@ class MyDevice extends Homey.Device {
 
     await this.copSaveInProgress;
     await this.rollingCOPWrite;
+    if (this.rollingCOPCalculator?.hasUnsavedData()) this.pendingCOPData.add('rolling_cop_data');
     await this.savePendingCOPData();
 
     if (this.dashboardState) {

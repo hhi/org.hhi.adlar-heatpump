@@ -1,70 +1,97 @@
 /**
- * RollingCOPCalculator persistence: export/import through JSON (as the device store does)
- * must keep the device callbacks, so the COP trend flow card still fires after a restart.
+ * RollingCOPCalculator persistence: export/import through JSON, as the device store does.
  */
 
 'use strict';
 
 const { test } = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 
 const { RollingCOPCalculator } = require('../../.homeybuild/lib/shared/services/rolling-cop-calculator');
 
-function createDevice(triggered) {
-  return {
-    triggerFlowCard: async (cardId, tokens) => {
-      triggered.push({ cardId, tokens });
-    },
-    getCapabilityValue: () => 3.5,
-  };
+const START = Date.UTC(2026, 11, 20, 8);
+const SECOND = 1000;
+const HOUR = 3600 * SECOND;
+
+const viaStore = (calculator) => JSON.parse(JSON.stringify(calculator.exportData()));
+
+function run(calculator, clock, seconds, sample) {
+  for (let passed = 0; passed < seconds; passed += 30) {
+    calculator.addSample(sample);
+    clock.now += 30 * SECOND;
+  }
+  calculator.addSample(null);
 }
 
-function point(minutesAgo, cop) {
-  return {
-    timestamp: Date.now() - minutesAgo * 60 * 1000, cop, method: 'test', confidence: 'high',
-  };
+function mockClock(context) {
+  const clock = { now: START };
+  context.mock.method(Date, 'now', () => clock.now);
+  return clock;
 }
 
-async function fireTrendChange(calculator) {
-  // Private members are reachable in the compiled JavaScript
-  calculator.lastTrend = 'stable';
-  await calculator.checkAndTriggerTrendChange({ trend: 'improving', trendStrength: 0.4 });
-}
+test('the averages and the recording time survive a restart', (context) => {
+  const clock = mockClock(context);
+  const before = new RollingCOPCalculator();
+  run(before, clock, 3600, { thermalOutput: 4000, electricalPower: 1000 });
+  run(before, clock, 3600, { estimatedCOP: 3 });
+  clock.now += 4 * 24 * HOUR;
+  run(before, clock, 3600, { thermalOutput: 3000, electricalPower: 1000 });
 
-test('exportData stores only the data points', () => {
-  const calculator = new RollingCOPCalculator({ device: createDevice([]) });
-  calculator.addDataPoint(point(30, 3.2));
-  const exported = calculator.exportData();
-  assert.deepStrictEqual(Object.keys(exported), ['dataPoints']);
-  assert.strictEqual(exported.dataPoints.length, 1);
+  const after = new RollingCOPCalculator();
+  after.importData(viaStore(before));
+  assert.deepEqual(after.getDailyCOP(), before.getDailyCOP());
+  assert.deepEqual(after.getWeeklyCOP(), before.getWeeklyCOP());
+  assert.notEqual(after.getWeeklyCOP(), null);
+  assert.deepEqual(after.exportData(), before.exportData());
 });
 
-test('trend flow card fires after export/import through JSON', async () => {
-  const before = new RollingCOPCalculator({ device: createDevice([]) });
-  before.addDataPoint(point(60, 3.0));
-  before.addDataPoint(point(30, 3.4));
-  const stored = JSON.parse(JSON.stringify(before.exportData()));
-
-  const triggered = [];
-  const after = new RollingCOPCalculator({ device: createDevice(triggered) });
-  after.importData(stored);
-
-  assert.strictEqual(after.exportData().dataPoints.length, 2);
-  await fireTrendChange(after);
-  assert.strictEqual(triggered.length, 1);
-  assert.strictEqual(triggered[0].cardId, 'cop_trend_detected');
-  assert.strictEqual(triggered[0].tokens.current_daily_cop, 3.5);
+test('the time the app was stopped does not count', (context) => {
+  const clock = mockClock(context);
+  const before = new RollingCOPCalculator();
+  run(before, clock, 3600, { thermalOutput: 4000, electricalPower: 1000 });
+  before.addSample({ thermalOutput: 4000, electricalPower: 1000 });
+  const after = new RollingCOPCalculator();
+  after.importData(viaStore(before));
+  clock.now += 5 * HOUR;
+  after.addSample({ thermalOutput: 4000, electricalPower: 1000 });
+  assert.equal(after.getDailyCOP().runtimeHours, 1);
 });
 
-test('a config stored by an older version is ignored on import', async () => {
-  const triggered = [];
-  const calculator = new RollingCOPCalculator({ timeWindow: 24 * 60, device: createDevice(triggered) });
-  // Older versions stored the whole config; as JSON the device became {}
-  calculator.importData({ dataPoints: [point(30, 3.1)], config: { device: {}, timeWindow: 5 } });
+test('data of an older version or damaged data gives an empty start', (context) => {
+  mockClock(context);
+  const old = {
+    dataPoints: [{
+      timestamp: START, cop: 3.1, method: 'test', confidence: 'high',
+    }],
+    config: { device: {} },
+  };
+  for (const data of [undefined, null, {}, old, { version: 2 }, { version: 2, hours: [[1, 2], null, ['a', 1, 1, 1, 1, 1]] }]) {
+    const calculator = new RollingCOPCalculator();
+    calculator.importData(data);
+    assert.deepEqual(calculator.exportData(), { version: 2, recordingSince: null, hours: [] });
+  }
+});
 
-  assert.strictEqual(calculator.config.timeWindow, 24 * 60);
-  assert.strictEqual(typeof calculator.config.device.getCapabilityValue, 'function');
-  assert.strictEqual(calculator.exportData().dataPoints.length, 1);
-  await fireTrendChange(calculator);
-  assert.strictEqual(triggered.length, 1);
+test('30 full days stay within 40 kB and older hours are removed', (context) => {
+  const clock = mockClock(context);
+  const calculator = new RollingCOPCalculator();
+  for (let hour = 0; hour < 35 * 24; hour++) {
+    calculator.addSample({ thermalOutput: 12345.678, electricalPower: 2345.678 }, HOUR);
+    clock.now += HOUR;
+  }
+  const { hours } = calculator.exportData();
+  assert.ok(hours.length <= 720 && hours.length >= 719, String(hours.length));
+  assert.ok(JSON.stringify(calculator.exportData()).length < 40000);
+});
+
+test('only new totals ask for a write', (context) => {
+  const clock = mockClock(context);
+  const calculator = new RollingCOPCalculator();
+  assert.equal(calculator.hasUnsavedData(), false);
+  run(calculator, clock, 60, { thermalOutput: 4000, electricalPower: 1000 });
+  assert.equal(calculator.hasUnsavedData(), true);
+  calculator.exportData();
+  clock.now += HOUR;
+  calculator.addSample(null);
+  assert.equal(calculator.hasUnsavedData(), false);
 });

@@ -923,7 +923,7 @@ class ServiceCoordinator {
 - **CapabilityHealthService**: Validates sensor data quality before using in calculations
 - **EnergyTrackingService**: Supplies external power measurement data for Method 1 (Direct Thermal)
 - **SettingsManagerService**: Manages user preferences (method override, outlier detection settings)
-- **RollingCOPCalculator**: Subscribes to `cop-calculated` events for time-series analysis
+- **RollingCOPCalculator**: Receives every result for the daily, weekly and monthly COP (see [Average COP](../Dev%20support/Architectural%20overview/rolling-cop-architecture.md))
 - **SCOPCalculator**: Subscribes to `cop-calculated` events for seasonal efficiency tracking
 
 ### Calculation Lifecycle
