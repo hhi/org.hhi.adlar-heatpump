@@ -54,7 +54,6 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 | Store-key | Eigenaar | Semantiek | Auth. source | Capability-herstel | Status |
 |---|---|---|---|---|---|
 | `adaptive_control_enabled` | `AdaptiveControlService` | `engine-state` | `store` | Nee — intern veld `isEnabled` | ✅ Correct |
-| `adaptive_last_target` | `AdaptiveControlService` | `user-visible` | `store` | `adlar_simulated_target` — hersteld vroeg in `initialize()` | ✅ Correct |
 | `adaptive_last_adjustment_time` | `AdaptiveControlService` | `engine-state` | `store` | Nee — intern throttling | ✅ Correct |
 | `adaptive_accumulated_adjustment` | `AdaptiveControlService` | `engine-state` | `store` | Nee — intern PI state | ✅ Correct |
 | `adaptive_last_action` | `AdaptiveControlService` | `ttl-metadata` | `store` | Nee | ✅ Correct |

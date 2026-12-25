@@ -100,6 +100,12 @@ export interface AdaptiveControlStatus {
   };
 }
 
+/** Skipped-cycle reasons that the user can solve, with the text that says how. */
+const MISSING_INPUT_MESSAGES: Record<string, string> = {
+  no_indoor_temperature: 'adaptive_control.no_advice_no_indoor',
+  no_desired_indoor_temperature: 'adaptive_control.no_advice_no_target',
+};
+
 export class AdaptiveControlService {
   private device: Homey.Device;
   private logger: (message: string, ...args: unknown[]) => void;
@@ -158,6 +164,7 @@ export class AdaptiveControlService {
   private lastSkipReason: string | null = null; // v3.7.1 (R24): last reported reason for a skipped cycle
   private lastIndoorStaleness: IndoorStaleness | null = null; // ADR-067 D2: last reported state; null until read from the store
   private readonly STORE_KEY_INDOOR_STALENESS = 'adaptive_indoor_staleness'; // ADR-067 D2
+  private readonly STORE_KEY_MISSING_NOTIFIED = 'adaptive_missing_input_notified'; // the missing input the user was already told about
   private lastRecommendedTemp: number | undefined = undefined; // Change detection for temperature_adjustment_recommended
 
   // ADR-065: positional PI on top of the heating curve
@@ -191,7 +198,6 @@ export class AdaptiveControlService {
   private readonly STORE_KEY_FLAT_BASIS = 'adaptive_positional_flat_basis'; // ADR-065
   private readonly STORE_KEY_CONTROL_MODE = 'adaptive_control_mode_last'; // ADR-065: detects a mode switch across restarts
   private readonly STORE_KEY_CURVE_USER_SET = 'adaptive_curve_user_set'; // ADR-065: the user set the app curve himself
-  private readonly STORE_KEY_LAST_DPS4 = 'adaptive_last_dps4'; // v2.5.1: Store last known DPS 4 for capability sync
 
   /**
    * @param config.device - Owning Homey device
@@ -317,31 +323,8 @@ export class AdaptiveControlService {
     this.logger('AdaptiveControlService: Starting initialization');
 
     try {
-      // v2.5.1 CRITICAL FIX: Restore adlar_simulated_target EARLY, before ANY potentially-failing operations
-      // This ensures the capability is synchronized even if later initialization steps fail
-      // (e.g., building model init, price settings, updateEnergyPriceCapabilities)
-      if (this.device.hasCapability('adlar_simulated_target')) {
-        const storedDPS4 = await this.device.getStoreValue(this.STORE_KEY_LAST_DPS4);
-        if (typeof storedDPS4 === 'number') {
-          await this.device.setCapabilityValue('adlar_simulated_target', storedDPS4);
-          this.logger('AdaptiveControlService: Early restore - synced adlar_simulated_target with stored DPS 4', {
-            value: `${storedDPS4}°C`,
-          });
-        } else {
-          // No stored value yet - try current DPS 4 as fallback
-          const currentDPS4 = this.device.getCapabilityValue('target_temperature') as number | null;
-          if (currentDPS4 !== null) {
-            await this.device.setCapabilityValue('adlar_simulated_target', currentDPS4);
-            this.logger('AdaptiveControlService: Early restore - synced adlar_simulated_target with current DPS 4 (no stored value)', {
-              value: `${currentDPS4}°C`,
-            });
-          } else {
-            // Device not connected yet — leave capability at its last persisted value
-            // rather than writing null (null fails Advanced Flow token type validation)
-            this.logger('AdaptiveControlService: Early restore - DPS 4 unavailable, leaving adlar_simulated_target at last known value');
-          }
-        }
-      }
+      // Nothing calculated yet: show the current setpoint, never a stored one that may be outdated
+      await this._dropAdvice();
 
       // Restore enabled state from device store
       const savedEnabled = await this.device.getStoreValue(this.STORE_KEY_ENABLED);
@@ -470,7 +453,7 @@ export class AdaptiveControlService {
 
       // Start control loop if enabled
       if (this.isEnabled) {
-        await this.start();
+        await this.start(true);
       }
 
       this.logger('AdaptiveControlService: Initialization complete (all 4 components ready)');
@@ -485,39 +468,33 @@ export class AdaptiveControlService {
 
   /**
    * Start adaptive control (enable control loop)
+   *
+   * @param afterRestart - The user switched control on earlier. It then starts without the checks below: the cycles
+   *   wait for what is still missing and tell the user (_reportMissingInput).
    */
-  async start(): Promise<void> {
+  async start(afterRestart = false): Promise<void> {
     if (this.controlLoopInterval !== null) {
       this.logger('AdaptiveControlService: Already running, skipping start');
       return;
     }
 
-    // Validate external temperature is available
-    if (!this.externalTemperature.isConfigured()) {
-      throw new Error('Cannot start adaptive control: no external indoor temperature configured. Please send temperature via flow card first.');
+    if (!afterRestart) {
+      if (!this.externalTemperature.isConfigured()) {
+        await this._notifyUser('adaptive_control.not_started_no_indoor');
+        throw new Error('Cannot start adaptive control: no external indoor temperature configured. Please send temperature via flow card first.');
+      }
+      if (this.device.getCapabilityValue('target_temperature') === null) {
+        await this._notifyUser('adaptive_control.not_started_no_setpoint');
+        throw new Error('Cannot start adaptive control: target_temperature (DPS 4) is not available. Device may not be connected.');
+      }
+      await this.device.setStoreValue(this.STORE_KEY_MISSING_NOTIFIED, null);
     }
 
     this.isEnabled = true;
     await this.device.setStoreValue(this.STORE_KEY_ENABLED, true);
 
-    // Simulate mode is now implicit (always true, no setting) - v2.5.0
-    // v2.4.8 Fix: ALWAYS initialize simulated target to current DPS 4
-    const currentTargetTemp = this.device.getCapabilityValue('target_temperature') as number | null;
-
-    if (currentTargetTemp === null) {
-      throw new Error('Cannot start adaptive control: target_temperature (DPS 4) is not available. Device may not be connected.');
-    }
-
-    // Always start with current DPS 4 as baseline
-    this.simulatedTargetTemp = currentTargetTemp;
-    this.logger('AdaptiveControlService: Simulated target initialized to current DPS 4', {
-      value: `${currentTargetTemp}°C`,
-    });
-
-    // Update simulated target capability
-    if (this.device.hasCapability('adlar_simulated_target')) {
-      await this.device.setCapabilityValue('adlar_simulated_target', this.simulatedTargetTemp);
-    }
+    // No advice until the first control cycle
+    await this._dropAdvice();
 
     // Start control loop using Homey timer management
     this.controlLoopInterval = this.device.homey.setInterval(
@@ -567,7 +544,7 @@ export class AdaptiveControlService {
     }
 
     // Clear simulated target and recommendation state (will be reinitialized on next start)
-    this.simulatedTargetTemp = null;
+    await this._dropAdvice();
     this.lastRecommendedTemp = undefined;
 
     // ADR-024/ADR-047: Reset coast state — prevents stale state from prior session carrying over
@@ -964,7 +941,7 @@ export class AdaptiveControlService {
       const indoorTemp = this.externalTemperature.getIndoorTemperature();
       if (indoorTemp === null) {
         this.logger('AdaptiveControlService: No external temperature available, skipping cycle');
-        await this.reportSkippedCycle('no_indoor_temperature');
+        await this._skipCycle('no_indoor_temperature');
         return;
       }
 
@@ -972,7 +949,7 @@ export class AdaptiveControlService {
       const currentSetpoint = this.getEffectiveTargetTemp();
       if (currentSetpoint === null) {
         this.logger('AdaptiveControlService: No warmtepomp setpoint available, skipping cycle');
-        await this.reportSkippedCycle('no_heat_pump_setpoint');
+        await this._skipCycle('no_heat_pump_setpoint');
         return;
       }
 
@@ -980,8 +957,11 @@ export class AdaptiveControlService {
       const desiredIndoorTemp = this.device.getCapabilityValue('target_temperature.indoor') as number | null;
       if (desiredIndoorTemp === null) {
         this.logger('AdaptiveControlService: No desired indoor temperature set, skipping cycle');
-        await this.reportSkippedCycle('no_desired_indoor_temperature');
+        await this._skipCycle('no_desired_indoor_temperature');
         return;
+      }
+      if (await this.device.getStoreValue(this.STORE_KEY_MISSING_NOTIFIED)) {
+        await this.device.setStoreValue(this.STORE_KEY_MISSING_NOTIFIED, null);
       }
 
       // ADR-065: control mode (classic / positional) and emitter preset
@@ -1437,6 +1417,7 @@ export class AdaptiveControlService {
       this.logger('AdaptiveControlService: Control cycle error', {
         error: (error as Error).message,
       });
+      await this._dropAdvice();
     }
   }
 
@@ -2162,6 +2143,62 @@ export class AdaptiveControlService {
   }
 
   /**
+   * Without a calculated advice, adlar_simulated_target follows the current setpoint ("no change"),
+   * so it never keeps an outdated value. Not empty: a null tag gives an error in Advanced Flow.
+   * Called from device.ts when a setpoint has been read; does nothing while there is an advice.
+   */
+  public async showSetpointWithoutAdvice(): Promise<void> {
+    if (this.simulatedTargetTemp !== null || !this.device.hasCapability('adlar_simulated_target')) return;
+    const setpoint = this.device.getCapabilityValue('target_temperature');
+    if (typeof setpoint !== 'number' || setpoint === this.device.getCapabilityValue('adlar_simulated_target')) return;
+    try {
+      await this.device.setCapabilityValue('adlar_simulated_target', setpoint);
+    } catch (error) {
+      this.logger('AdaptiveControlService: Failed to show the setpoint without an advice', {
+        error: (error as Error).message,
+      });
+    }
+  }
+
+  /** The previous advice no longer applies and there is no new one. */
+  private async _dropAdvice(): Promise<void> {
+    this.simulatedTargetTemp = null;
+    await this.showSetpointWithoutAdvice();
+  }
+
+  /** A Homey notification with a localized text. */
+  private async _notifyUser(messageKey: string): Promise<void> {
+    try {
+      await this.device.homey.notifications.createNotification({
+        excerpt: `${this.device.getName()}: ${this.device.homey.__(messageKey)}`,
+      });
+    } catch (error) {
+      this.logger('AdaptiveControlService: Failed to send notification', {
+        messageKey,
+        error: (error as Error).message,
+      });
+    }
+  }
+
+  /** Tell the user once which input is missing; again only after it has been there or control was switched on again. */
+  private async _reportMissingInput(reason: string): Promise<void> {
+    const messageKey = MISSING_INPUT_MESSAGES[reason];
+    if (!messageKey) return;
+    // After a restart the sensor may still have to send its first value: wait one cycle
+    if (reason === 'no_indoor_temperature' && this.lastSkipReason !== reason) return;
+    if (await this.device.getStoreValue(this.STORE_KEY_MISSING_NOTIFIED) === reason) return;
+    await this.device.setStoreValue(this.STORE_KEY_MISSING_NOTIFIED, reason);
+    await this._notifyUser(messageKey);
+  }
+
+  /** A control cycle without a calculation: the previous advice no longer applies. */
+  private async _skipCycle(reason: string): Promise<void> {
+    await this._dropAdvice();
+    await this._reportMissingInput(reason);
+    await this.reportSkippedCycle(reason);
+  }
+
+  /**
    * v3.7.1 (R24): make a skipped control cycle visible in adaptive_control_diagnostics.
    * Written once per new reason; the next full cycle replaces it with the normal diagnostics.
    */
@@ -2198,16 +2235,7 @@ export class AdaptiveControlService {
     if (staleness === 'stale') messageKey = 'adaptive_control.indoor_unchanged_stale';
     else if (staleness === 'warn' && previous === 'fresh') messageKey = 'adaptive_control.indoor_unchanged_warn';
     else if (staleness === 'fresh' && previous === 'stale') messageKey = 'adaptive_control.indoor_changed_again';
-    if (messageKey === null) return;
-    try {
-      await this.device.homey.notifications.createNotification({
-        excerpt: `${this.device.getName()}: ${this.device.homey.__(messageKey)}`,
-      });
-    } catch (error) {
-      this.logger('AdaptiveControlService: Failed to send indoor temperature notification', {
-        error: (error as Error).message,
-      });
-    }
+    if (messageKey !== null) await this._notifyUser(messageKey);
   }
 
   /**
@@ -2216,8 +2244,11 @@ export class AdaptiveControlService {
    * the setpoint alone. Ends by itself with the first reading that differs.
    */
   private async _indoorUnchangedFallback(basis: CurveBasis | null, currentSetpoint: number): Promise<void> {
+    if (basis === null) {
+      await this._skipCycle(SKIP_REASON_INDOOR_UNCHANGED);
+      return;
+    }
     await this.reportSkippedCycle(SKIP_REASON_INDOOR_UNCHANGED);
-    if (basis === null) return;
 
     this.positionalPI.reset();
     await this.device.setStoreValue(this.STORE_KEY_POSITIONAL_INTEGRAL, 0);
@@ -2483,23 +2514,6 @@ export class AdaptiveControlService {
    */
   public async saveEnergyOptimizerState(): Promise<void> {
     await this.device.setStoreValue('energy_optimizer_state', this.energyOptimizer.getState());
-  }
-
-  /**
-   * Store DPS 4 (target_temperature) value for capability synchronization
-   * Called from device.ts when target_temperature capability changes
-   * @param value - Current DPS 4 value
-   * @version 2.4.9 - Fix: Store DPS 4 to ensure adlar_simulated_target sync on restart
-   */
-  public async storeDPS4Value(value: number): Promise<void> {
-    try {
-      await this.device.setStoreValue(this.STORE_KEY_LAST_DPS4, value);
-      this.logger('AdaptiveControlService: Stored DPS 4 value', { value: `${value}°C` });
-    } catch (error) {
-      this.logger('AdaptiveControlService: Failed to store DPS 4 value', {
-        error: (error as Error).message,
-      });
-    }
   }
 
   /**

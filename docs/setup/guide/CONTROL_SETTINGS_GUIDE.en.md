@@ -23,6 +23,8 @@ listed under [Differences per driver](#differences-per-driver).
 
 - Every 5 minutes the app calculates **advice** for the water temperature. You
   see it in **Simulated Target Temperature** (`adlar_simulated_target`).
+  Without advice, for example while adaptive control is off, it shows the
+  current setpoint.
 - The advice does not change anything on the heat pump. Only a flow that
   carries out the advice turns it into control.
 - The heat pump only keeps a setpoint sent from outside if its own heating curve
@@ -37,12 +39,16 @@ listed under [Differences per driver](#differences-per-driver).
 
 - A flow that sends the indoor temperature every few minutes with the card
   **Send indoor temperature to heat pump**. Without an indoor temperature the
-  control does not start.
+  control does not start: the switch goes off again and a notification says why.
+  A value of exactly 0 °C is refused, because it is almost always a missing
+  reading.
 - Turn on **Adaptive control on**. While it is off, no advice is calculated
   and the other settings do not count.
 - The room target is **Desired Indoor Temperature** on the device. Set it there
   or with the card **Set desired indoor temperature** (15–25 °C). Without a
-  room target, every cycle is skipped.
+  room target there is no advice.
+- If the indoor temperature or the room target is missing while the control is on,
+  you get one notification about it.
 
 ### 2. Advice only, or real control?
 

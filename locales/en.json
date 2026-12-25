@@ -107,14 +107,19 @@
   "adaptive_control": {
     "indoor_unchanged_warn": "The indoor temperature has been the same value for 12 hours. Check the sensor and the flow that sends it.",
     "indoor_unchanged_stale": "The indoor temperature has not changed for 24 hours. The adaptive control no longer corrects on it and the building model has stopped learning, until a different value arrives.",
-    "indoor_changed_again": "The indoor temperature is changing again. The adaptive control and the building model use it again."
+    "indoor_changed_again": "The indoor temperature is changing again. The adaptive control and the building model use it again.",
+    "not_started_no_indoor": "Adaptive control is off again: no indoor temperature has been received yet. Send it first with 'Send indoor temperature to heat pump' and then switch control on.",
+    "not_started_no_setpoint": "Adaptive control is off again: the setpoint of the heat pump has not been read yet. Check the connection and try again.",
+    "no_advice_no_indoor": "There is no advice for the water temperature: no indoor temperature is coming in. Check the sensor and the flow or automation with 'Send indoor temperature to heat pump'.",
+    "no_advice_no_target": "There is no advice for the water temperature: 'Desired Indoor Temperature' has not been set. Set it to 15 to 25 °C."
   },
   "errors": {
     "zone_onoff_disabled": "On/off via zone control register 2101 is experimental. Enable 'On/off via zone control (experimental)' in the device settings to use it.",
     "silent_level2_r290_only": "Silent mode level 2 is only available on R290 heat pumps.",
     "adaptive_setpoint_range": "The maximum water temperature must be at least __gap__°C above the minimum water temperature.",
     "diy_curve_not_read": "The DIY heating curve (L28/L29) has not been read yet. Try again in a minute.",
-    "diy_curve_unusable": "The DIY heating curve (L28/L29) cannot be used: the slope L28 is not negative, or the values fall outside the app curve (20–65 °C at −15 °C, 15–50 °C at +15 °C)."
+    "diy_curve_unusable": "The DIY heating curve (L28/L29) cannot be used: the slope L28 is not negative, or the values fall outside the app curve (20–65 °C at −15 °C, 15–50 °C at +15 °C).",
+    "indoor_temperature_zero": "Indoor temperature 0 °C refused: this is almost always a missing reading. Check the sensor and the flow or automation that sends the value."
   },
   "widget": {
     "live_operation": {

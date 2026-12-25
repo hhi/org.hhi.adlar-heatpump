@@ -178,7 +178,7 @@ for (const [name, Service] of [['Tuya', TuyaService], ['Aurora II', ModbusServic
     await service.executeControlCycle();
     assert.deepStrictEqual(diagnostics.map((d) => d.cycleSkipped), ['indoor_temperature_unchanged'], 'reason written once');
     assert.strictEqual(triggers.length, 0, 'no recommendation');
-    assert.strictEqual(capabilities.adlar_simulated_target, null, 'advice untouched');
+    assert.strictEqual(capabilities.adlar_simulated_target, 35, 'no advice: the current setpoint');
   });
 
   test(`${name}: positional with an unchanged indoor temperature follows the bare curve`, async () => {

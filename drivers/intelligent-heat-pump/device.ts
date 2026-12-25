@@ -2472,19 +2472,6 @@ class MyDevice extends Homey.Device {
               this.lastBackwaterState = currentState;
             }
 
-            // Target temperature (target_temperature) - DPS 4
-            // v2.5.1 Fix: Store DPS 4 value for adlar_simulated_target synchronization on app restart
-            if (dpsId === 4 && capability === 'target_temperature') {
-              const temperatureValue = typeof transformedValue === 'number' ? transformedValue : null;
-              if (temperatureValue !== null) {
-                // Fire-and-forget: store value for capability sync during next initialization
-                this.serviceCoordinator?.getAdaptiveControl()?.storeDPS4Value(temperatureValue)
-                  .catch((err) => {
-                    this.error('Failed to store DPS 4 value:', err);
-                  });
-              }
-            }
-
             // Enum mode change detection (v1.1.0) - heating mode, work mode, water mode
             // Triggers when these enum values change
 
@@ -2952,6 +2939,7 @@ class MyDevice extends Homey.Device {
             } else {
               this.debugLog(`✅ Successfully batched ${results.length} capability updates`);
             }
+            return this.serviceCoordinator?.getAdaptiveControl()?.showSetpointWithoutAdvice();
           })
           .catch((error) => {
             // This should never happen with allSettled, but defensive catch for safety
@@ -4517,6 +4505,9 @@ class MyDevice extends Homey.Device {
     // Process indoor temperature capabilities (3.16.1)
     await this.processCapabilityGroup(INDOOR_MEASUREMENT_CAPABILITIES, keepIndoorMeasurement(indoorState), 'indoor temperature');
     await this.processCapabilityGroup(INDOOR_TARGET_CAPABILITIES, keepIndoorTarget(indoorState), 'desired indoor temperature');
+
+    // An adlar_simulated_target that was just added is still empty
+    await this.serviceCoordinator?.getAdaptiveControl()?.showSetpointWithoutAdvice();
   }
 
   /**

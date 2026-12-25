@@ -24,7 +24,8 @@ Treiber](#unterschiede-je-treiber).
 
 - Die App berechnet alle 5 Minuten eine **Empfehlung** für die
   Wassertemperatur. Sie sehen sie in **Simulierte Zieltemperatur**
-  (`adlar_simulated_target`).
+  (`adlar_simulated_target`). Ohne Empfehlung, zum Beispiel bei
+  ausgeschalteter adaptiver Regelung, steht dort der aktuelle Sollwert.
 - Die Empfehlung ändert nichts an der Wärmepumpe. Erst ein Flow, der die
   Empfehlung ausführt, macht daraus eine Regelung.
 - Die Wärmepumpe hält einen von außen gesetzten Sollwert nur, wenn ihre eigene
@@ -39,12 +40,16 @@ Treiber](#unterschiede-je-treiber).
 
 - Ein Flow, der alle paar Minuten die Raumtemperatur mit der Karte
   **Raumtemperatur an Wärmepumpe senden** schickt. Ohne Raumtemperatur startet
-  die Regelung nicht.
+  die Regelung nicht: Der Schalter geht wieder aus und eine Benachrichtigung
+  nennt den Grund. Ein Wert von genau 0 °C wird abgelehnt, denn das ist fast
+  immer ein fehlender Messwert.
 - Schalten Sie **Adaptive Regelung ein** ein. Ist sie aus, wird keine
   Empfehlung berechnet und die übrigen Einstellungen zählen nicht.
 - Das Raumziel ist **Gewünschte Innentemperatur** am Gerät. Sie stellen es dort
   ein oder mit der Karte **Gewünschte Innentemperatur einstellen** (15–25 °C).
-  Ohne Raumziel wird jeder Zyklus übersprungen.
+  Ohne Raumziel gibt es keine Empfehlung.
+- Fehlt die Raumtemperatur oder das Raumziel, während die Regelung eingeschaltet
+  ist, erhalten Sie dazu eine Benachrichtigung.
 
 ### 2. Nur Empfehlung oder wirklich regeln?
 

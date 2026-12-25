@@ -23,6 +23,8 @@ driver](#verschillen-per-driver).
 
 - De app berekent elke 5 minuten een **advies** voor de watertemperatuur. U
   ziet het in **Gesimuleerde Doeltemperatuur** (`adlar_simulated_target`).
+  Is er geen advies, bijvoorbeeld omdat de adaptieve regeling uitstaat, dan
+  staat daar het huidige setpoint.
 - Het advies verandert niets aan de warmtepomp. Pas een flow die het advies
   uitvoert, maakt het een regeling.
 - De warmtepomp houdt een setpoint van buitenaf alleen vast als zijn eigen
@@ -37,12 +39,16 @@ driver](#verschillen-per-driver).
 
 - Een flow die elke paar minuten de binnentemperatuur stuurt met de kaart
   **Stuur binnentemperatuur naar warmtepomp**. Zonder binnentemperatuur start de
-  regeling niet.
+  regeling niet: de schakelaar gaat weer uit en een melding zegt waarom. Een
+  waarde van precies 0 °C wordt geweigerd, want dat is vrijwel altijd een
+  ontbrekende meting.
 - Schakel **Adaptieve regeling aan** in. Staat die uit, dan wordt er geen
   advies berekend en tellen de overige instellingen niet.
 - Het kamerdoel is **Binnentemperatuur gewenst** op het apparaat. U stelt het
   daar in of met de kaart **Gewenste binnentemperatuur instellen** (15–25 °C).
-  Zonder kamerdoel slaat de regeling elke cyclus over.
+  Zonder kamerdoel is er geen advies.
+- Ontbreekt de binnentemperatuur of het kamerdoel terwijl de regeling aanstaat,
+  dan krijgt u daar één melding van.
 
 ### 2. Alleen advies of echt regelen?
 
