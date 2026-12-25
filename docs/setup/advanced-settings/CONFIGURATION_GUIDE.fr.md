@@ -570,6 +570,13 @@ Optimisation automatique basée sur les prix de l'énergie day-ahead (contrat dy
 - **Fonction** : Utilise les prix bas, évite les prix élevés
 - **Source de données** : API EnergyZero (gratuit, pas de compte nécessaire)
 
+### Prix fournis
+- **Période** : Par heure (par défaut) ou par quart d'heure ; l'app calcule la moyenne par heure
+- **Type** : Prix de marché brut (par défaut) ou all-in (TVA, frais fournisseur et taxe énergie compris)
+- **All-in** : L'app déduit d'abord les suppléments ci-dessous afin qu'ils ne soient pas comptés deux fois
+- **Premier prix** : Correspond au début de l'heure en cours ; omettez les heures passées
+- **Notification** : Apparaît si le nombre de prix ne correspond pas à la période choisie ; les prix sont tout de même utilisés
+
 ### Mode de Calcul des Prix
 - **Par défaut** : Prix tout compris (coûts complets)
 - **Options** :

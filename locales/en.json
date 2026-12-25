@@ -304,7 +304,9 @@
     "no_unit": "No unit"
   },
   "flow_notices": {
-    "savings_above_deprecated": "The condition 'Insight savings are above threshold' no longer works: it is always false, and inverted ('aren't above') always true. Remove it from your flows."
+    "savings_above_deprecated": "The condition 'Insight savings are above threshold' no longer works: it is always false, and inverted ('aren't above') always true. Remove it from your flows.",
+    "price_count_per_hour": "__count__ energy prices received, while 'Per hour' is chosen. Are these prices per quarter of an hour? Then choose 'Per quarter of an hour' under 'Supplied prices: period' in the settings.",
+    "price_count_per_quarter": "__count__ energy prices received, while 'Per quarter of an hour' is chosen; that is not a whole number of hours. Are these hourly prices? Then choose 'Per hour' under 'Supplied prices: period' in the settings. Otherwise, let the list start at the beginning of the current hour."
   },
   "live_monitoring": {
     "not_available": "Not available: port __port__ is already in use. Choose another port above.",

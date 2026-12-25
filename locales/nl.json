@@ -304,7 +304,9 @@
     "no_unit": "Geen eenheid"
   },
   "flow_notices": {
-    "savings_above_deprecated": "De conditie 'Inzicht besparing boven drempel' werkt niet meer: ze is altijd onwaar, en omgekeerd ('is niet boven') altijd waar. Verwijder haar uit uw flows."
+    "savings_above_deprecated": "De conditie 'Inzicht besparing boven drempel' werkt niet meer: ze is altijd onwaar, en omgekeerd ('is niet boven') altijd waar. Verwijder haar uit uw flows.",
+    "price_count_per_hour": "__count__ energieprijzen ontvangen, terwijl 'Per uur' is gekozen. Zijn het kwartierprijzen? Kies dan 'Per kwartier' bij 'Aangeleverde prijzen: tijdvak' in de instellingen.",
+    "price_count_per_quarter": "__count__ energieprijzen ontvangen, terwijl 'Per kwartier' is gekozen; dat is geen heel aantal uren. Zijn het uurprijzen? Kies dan 'Per uur' bij 'Aangeleverde prijzen: tijdvak' in de instellingen. Laat de lijst anders beginnen bij het begin van het huidige uur."
   },
   "live_monitoring": {
     "not_available": "Niet beschikbaar: poort __port__ is al in gebruik. Kies hierboven een andere poort.",

@@ -130,6 +130,7 @@ test('resolveHomeyTimezone: prefers Homey clock, falls back to process timezone'
 function createFlowCardDevice(optimizer, timeZone) {
   const capabilities = {};
   return {
+    getSetting: () => null,
     capabilities,
     homey: { clock: { getTimezone: () => timeZone } },
     hasCapability: (id) => id === 'energy_prices_data',

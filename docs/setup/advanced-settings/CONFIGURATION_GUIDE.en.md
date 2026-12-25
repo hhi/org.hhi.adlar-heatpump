@@ -554,6 +554,13 @@ Automatic optimization based on day-ahead energy prices (dynamic contract requir
 - **Function**: Utilize low prices, avoid high prices
 - **Data source**: EnergyZero API (free, no account needed)
 
+### Supplied Prices
+- **Period**: Per hour (default) or per quarter of an hour; the app averages quarters per hour
+- **Type**: Bare market price (default) or all-in (including VAT, supplier fee and energy tax)
+- **All-in**: The app first takes off the surcharges below, so they are not counted twice
+- **First price**: Belongs to the start of the current hour; leave out past hours
+- **Notification**: Appears when the number of prices does not match the chosen period; the prices are still used
+
 ### Price Calculation Mode
 - **Default**: All-in price (complete costs)
 - **Options**:

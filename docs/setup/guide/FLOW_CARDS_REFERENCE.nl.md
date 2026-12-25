@@ -1875,9 +1875,8 @@ Modbus
 Stuurt uurlijkse energieprijzen (€/kWh) van externe bron om prijsgebaseerde
 optimalisatie mogelijk te maken. Accepteert twee formaten: Array [0.11,0.10,...]
 waarbij index=uur offset (0=huidig uur), of Object {"0":0.11,"1":0.10,...} met
-uur-keys. Geef één prijs per uur door; middel kwartierprijzen eerst per uur.
-Gebruik kale marktprijzen, of zet BTW, inkoopvergoeding en energiebelasting in
-de apparaatinstellingen op 0.
+uur-keys. Stuurt u prijzen per kwartier of all-in prijzen? Kies dat dan in de
+apparaatinstellingen, bij 'Aangeleverde prijzen'.
 
 - Energieprijzen (JSON): tekst
 

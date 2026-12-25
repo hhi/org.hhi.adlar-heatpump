@@ -189,7 +189,9 @@
     }
   },
   "flow_notices": {
-    "savings_above_deprecated": "La condition 'Les économies d'aperçu sont au-dessus du seuil' ne fonctionne plus : elle est toujours fausse, et inversée ('ne sont pas au-dessus') toujours vraie. Supprimez-la de vos flows."
+    "savings_above_deprecated": "La condition 'Les économies d'aperçu sont au-dessus du seuil' ne fonctionne plus : elle est toujours fausse, et inversée ('ne sont pas au-dessus') toujours vraie. Supprimez-la de vos flows.",
+    "price_count_per_hour": "__count__ prix de l'énergie reçus, alors que 'Par heure' est choisi. S'agit-il de prix par quart d'heure ? Choisissez alors 'Par quart d'heure' sous 'Prix fournis : période' dans les réglages.",
+    "price_count_per_quarter": "__count__ prix de l'énergie reçus, alors que 'Par quart d'heure' est choisi ; ce n'est pas un nombre entier d'heures. S'agit-il de prix par heure ? Choisissez alors 'Par heure' sous 'Prix fournis : période' dans les réglages. Sinon, faites commencer la liste au début de l'heure en cours."
   },
   "live_monitoring": {
     "not_available": "Indisponible : le port __port__ est déjà utilisé. Choisissez un autre port ci-dessus.",

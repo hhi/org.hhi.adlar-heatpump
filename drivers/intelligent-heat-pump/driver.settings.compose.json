@@ -1731,6 +1731,80 @@
         "value": false
       },
       {
+        "id": "price_input_interval",
+        "type": "dropdown",
+        "label": {
+          "en": "Supplied prices: period",
+          "nl": "Aangeleverde prijzen: tijdvak",
+          "de": "Übermittelte Preise: Zeitraum",
+          "fr": "Prix fournis : période"
+        },
+        "hint": {
+          "en": "Period of each price you send with the flow card 'Send energy prices to heat pump'. Per quarter: the app averages the prices per hour. The first price belongs to the start of the current hour; if your list starts at midnight, leave out the past hours. A change applies from the next prices you send. Default: Per hour.",
+          "nl": "Tijdvak van elke prijs die u stuurt met de flowkaart 'Stuur energieprijzen naar warmtepomp'. Per kwartier: de app middelt de prijzen per uur. De eerste prijs hoort bij het begin van het huidige uur; begint uw lijst om middernacht, laat dan de voorbije uren weg. Een wijziging geldt vanaf de volgende prijzen die u stuurt. Standaard: Per uur.",
+          "de": "Zeitraum jedes Preises, den Sie mit der Flow-Karte 'Energiepreise an Wärmepumpe senden' senden. Pro Viertelstunde: Die App mittelt die Preise pro Stunde. Der erste Preis gehört zum Beginn der aktuellen Stunde; beginnt Ihre Liste um Mitternacht, lassen Sie die vergangenen Stunden weg. Eine Änderung gilt ab den nächsten Preisen, die Sie senden. Standard: Pro Stunde.",
+          "fr": "Période de chaque prix envoyé avec la carte flow 'Envoyer les prix de l'énergie à la pompe à chaleur'. Par quart d'heure : l'app calcule la moyenne par heure. Le premier prix correspond au début de l'heure en cours ; si votre liste commence à minuit, omettez les heures passées. Une modification s'applique à partir des prochains prix envoyés. Par défaut : Par heure."
+        },
+        "value": "hour",
+        "values": [
+          {
+            "id": "hour",
+            "label": {
+              "en": "Per hour",
+              "nl": "Per uur",
+              "de": "Pro Stunde",
+              "fr": "Par heure"
+            }
+          },
+          {
+            "id": "quarter",
+            "label": {
+              "en": "Per quarter of an hour",
+              "nl": "Per kwartier",
+              "de": "Pro Viertelstunde",
+              "fr": "Par quart d'heure"
+            }
+          }
+        ]
+      },
+      {
+        "id": "price_input_type",
+        "type": "dropdown",
+        "label": {
+          "en": "Supplied prices: type",
+          "nl": "Aangeleverde prijzen: soort",
+          "de": "Übermittelte Preise: Art",
+          "fr": "Prix fournis : type"
+        },
+        "hint": {
+          "en": "Bare market price: without VAT, supplier fee and energy tax. All-in: with all three; the app first takes off the amounts filled in below, so they are not counted twice. A change applies from the next prices you send. Default: Bare market price.",
+          "nl": "Kale marktprijs: zonder BTW, inkoopvergoeding en energiebelasting. All-in: met alle drie; de app haalt er eerst de bedragen af die hieronder zijn ingevuld, zodat ze niet dubbel tellen. Een wijziging geldt vanaf de volgende prijzen die u stuurt. Standaard: Kale marktprijs.",
+          "de": "Reiner Marktpreis: ohne MwSt, Lieferantengebühr und Energiesteuer. All-in: mit allen dreien; die App zieht zuerst die unten eingetragenen Beträge ab, damit sie nicht doppelt zählen. Eine Änderung gilt ab den nächsten Preisen, die Sie senden. Standard: Reiner Marktpreis.",
+          "fr": "Prix de marché brut : sans TVA, frais fournisseur ni taxe énergie. All-in : avec les trois ; l'app déduit d'abord les montants indiqués ci-dessous afin qu'ils ne soient pas comptés deux fois. Une modification s'applique à partir des prochains prix envoyés. Par défaut : Prix de marché brut."
+        },
+        "value": "market",
+        "values": [
+          {
+            "id": "market",
+            "label": {
+              "en": "Bare market price",
+              "nl": "Kale marktprijs",
+              "de": "Reiner Marktpreis",
+              "fr": "Prix de marché brut"
+            }
+          },
+          {
+            "id": "all_in",
+            "label": {
+              "en": "All-in (incl. VAT, supplier fee and energy tax)",
+              "nl": "All-in (incl. BTW, inkoopvergoeding en energiebelasting)",
+              "de": "All-in (inkl. MwSt, Lieferantengebühr und Energiesteuer)",
+              "fr": "All-in (TVA, frais fournisseur et taxe énergie compris)"
+            }
+          }
+        ]
+      },
+      {
         "id": "price_calculation_mode",
         "type": "dropdown",
         "label": {
@@ -1740,10 +1814,10 @@
           "fr": "Mode de calcul du prix"
         },
         "hint": {
-          "en": "The prices you send count as bare market prices. The app adds to them: Market: VAT. Market+: VAT and supplier fee. All-in: VAT, supplier fee and energy tax. Do you already send all-in prices? Then set VAT, supplier fee and energy tax to 0, otherwise they are counted twice.",
-          "nl": "De prijzen die u doorgeeft, gelden als kale marktprijzen. De app telt daar zelf bij op: Marktprijs: BTW. Marktprijs+: BTW en inkoopvergoeding. All-in: BTW, inkoopvergoeding en energiebelasting. Geeft u al all-in prijzen door? Zet dan BTW, inkoopvergoeding en energiebelasting op 0, anders tellen ze dubbel.",
-          "de": "Die übermittelten Preise gelten als reine Marktpreise. Die App rechnet hinzu: Markt: MwSt. Markt+: MwSt und Lieferantengebühr. All-in: MwSt, Lieferantengebühr und Energiesteuer. Übermitteln Sie bereits All-in-Preise? Setzen Sie dann MwSt, Lieferantengebühr und Energiesteuer auf 0, sonst zählen sie doppelt.",
-          "fr": "Les prix que vous envoyez sont considérés comme des prix de marché bruts. L'application y ajoute : Marché : TVA. Marché+ : TVA et frais fournisseur. All-in : TVA, frais fournisseur et taxe énergie. Vous envoyez déjà des prix all-in ? Mettez alors la TVA, les frais fournisseur et la taxe énergie à 0, sinon ils sont comptés deux fois."
+          "en": "The price the app shows and calculates costs with. It adds to the bare market price: Market: VAT. Market+: VAT and supplier fee. All-in: VAT, supplier fee and energy tax. Do you send all-in prices? Then choose that under 'Supplied prices: type'.",
+          "nl": "De prijs die de app toont en waarmee de app de kosten berekent. Bij de kale marktprijs komt: Marktprijs: BTW. Marktprijs+: BTW en inkoopvergoeding. All-in: BTW, inkoopvergoeding en energiebelasting. Stuurt u all-in prijzen? Kies dat dan bij 'Aangeleverde prijzen: soort'.",
+          "de": "Der Preis, den die App anzeigt und mit dem sie die Kosten berechnet. Zum reinen Marktpreis kommt hinzu: Markt: MwSt. Markt+: MwSt und Lieferantengebühr. All-in: MwSt, Lieferantengebühr und Energiesteuer. Senden Sie All-in-Preise? Wählen Sie das dann unter 'Übermittelte Preise: Art'.",
+          "fr": "Le prix que l'app affiche et avec lequel elle calcule les coûts. Au prix de marché brut s'ajoute : Marché : TVA. Marché+ : TVA et frais fournisseur. All-in : TVA, frais fournisseur et taxe énergie. Vous envoyez des prix all-in ? Choisissez-le alors sous 'Prix fournis : type'."
         },
         "value": "all_in",
         "values": [
@@ -1786,10 +1860,10 @@
           "fr": "Frais fournisseur (€/kWh TTC)"
         },
         "hint": {
-          "en": "Supplier/trading fee per kWh, including VAT. Check your energy contract for this value. Set to 0 if you send all-in prices.",
-          "nl": "Leveranciersopslag per kWh, inclusief BTW. Controleer uw energiecontract voor deze waarde. De standaardwaarde is die van Frank Energie. Zet op 0 als u all-in prijzen doorgeeft.",
-          "de": "Lieferantengebühr pro kWh, inklusive MwSt. Überprüfen Sie Ihren Energievertrag auf diesen Wert. Auf 0 setzen, wenn Sie All-in-Preise übermitteln.",
-          "fr": "Frais de fournisseur/négoce par kWh, TTC. Vérifiez votre contrat d'énergie pour cette valeur. Mettez à 0 si vous envoyez des prix all-in."
+          "en": "Supplier/trading fee per kWh, including VAT. Check your energy contract for this value. Also needed if you send all-in prices.",
+          "nl": "Leveranciersopslag per kWh, inclusief BTW. Controleer uw energiecontract voor deze waarde. De standaardwaarde is die van Frank Energie. Ook nodig als u all-in prijzen stuurt.",
+          "de": "Lieferantengebühr pro kWh, inklusive MwSt. Überprüfen Sie Ihren Energievertrag auf diesen Wert. Auch nötig, wenn Sie All-in-Preise senden.",
+          "fr": "Frais de fournisseur/négoce par kWh, TTC. Vérifiez votre contrat d'énergie pour cette valeur. Nécessaire aussi si vous envoyez des prix all-in."
         },
         "value": 0.0182,
         "min": 0,
@@ -1806,10 +1880,10 @@
           "fr": "Taxe énergie (€/kWh TTC)"
         },
         "hint": {
-          "en": "Energy tax per kWh, including VAT. Netherlands 2024: ~€0.11085. Check your invoice for current rate. Set to 0 if you send all-in prices.",
-          "nl": "Energiebelasting per kWh, inclusief BTW. Nederland 2024: ~€0.11085. Controleer uw factuur voor actueel tarief. Zet op 0 als u all-in prijzen doorgeeft.",
-          "de": "Energiesteuer pro kWh, inklusive MwSt. Niederlande 2024: ~€0.11085. Überprüfen Sie Ihre Rechnung für aktuelle Rate. Auf 0 setzen, wenn Sie All-in-Preise übermitteln.",
-          "fr": "Taxe sur l'énergie par kWh, TTC. Pays-Bas 2024: ~€0.11085. Vérifiez votre facture pour le taux actuel. Mettez à 0 si vous envoyez des prix all-in."
+          "en": "Energy tax per kWh, including VAT. Netherlands 2024: ~€0.11085. Check your invoice for current rate. Also needed if you send all-in prices.",
+          "nl": "Energiebelasting per kWh, inclusief BTW. Nederland 2024: ~€0.11085. Controleer uw factuur voor actueel tarief. Ook nodig als u all-in prijzen stuurt.",
+          "de": "Energiesteuer pro kWh, inklusive MwSt. Niederlande 2024: ~€0.11085. Überprüfen Sie Ihre Rechnung für aktuelle Rate. Auch nötig, wenn Sie All-in-Preise senden.",
+          "fr": "Taxe sur l'énergie par kWh, TTC. Pays-Bas 2024: ~€0.11085. Vérifiez votre facture pour le taux actuel. Nécessaire aussi si vous envoyez des prix all-in."
         },
         "value": 0.11085,
         "min": 0,
@@ -1826,10 +1900,10 @@
           "fr": "Pourcentage TVA (%)"
         },
         "hint": {
-          "en": "VAT percentage applied to market price. Netherlands: 21% (standard), 9% (reduced rate for some situations). Set to 0 if you send all-in prices.",
-          "nl": "BTW-percentage toegepast op marktprijs. Nederland: 21% (standaard), 9% (verlaagd tarief voor sommige situaties). Zet op 0 als u all-in prijzen doorgeeft.",
-          "de": "MwSt-Prozentsatz auf Marktpreis. Niederlande: 21% (Standard), 9% (ermäßigter Satz für einige Situationen). Auf 0 setzen, wenn Sie All-in-Preise übermitteln.",
-          "fr": "Pourcentage de TVA appliqué au prix du marché. Pays-Bas: 21% (standard), 9% (taux réduit pour certaines situations). Mettez à 0 si vous envoyez des prix all-in."
+          "en": "VAT percentage applied to market price. Netherlands: 21% (standard), 9% (reduced rate for some situations). Also needed if you send all-in prices.",
+          "nl": "BTW-percentage toegepast op marktprijs. Nederland: 21% (standaard), 9% (verlaagd tarief voor sommige situaties). Ook nodig als u all-in prijzen stuurt.",
+          "de": "MwSt-Prozentsatz auf Marktpreis. Niederlande: 21% (Standard), 9% (ermäßigter Satz für einige Situationen). Auch nötig, wenn Sie All-in-Preise senden.",
+          "fr": "Pourcentage de TVA appliqué au prix du marché. Pays-Bas: 21% (standard), 9% (taux réduit pour certaines situations). Nécessaire aussi si vous envoyez des prix all-in."
         },
         "value": 21,
         "min": 0,
