@@ -175,19 +175,30 @@ test('Aurora II plots the native DIY curve and workpoint on the same temperature
   assert.equal(p.text('sc-rls-pct'), '—%');
 });
 
-test('the fan is shown in RPM: converted from Hz on Aurora II, unchanged on Aurora III', async () => {
+test('the fan shows the measured unit first: Hz with RPM on Aurora I/II, only RPM on Aurora III', async () => {
   const two = await page({ sensors: { fanSpeed: { value: 34, unit: 'Hz' } } }, 'aurora2');
-  assert.equal(two.text('sc-kpi-fan'), 'Fan: 510 RPM');
-  assert.equal(two.text('sc-z1-fan'), '510 RPM (34 Hz)');
-  assert.match(two.text('sc-leg-sub2'), /Fan: 510 RPM/);
+  assert.equal(two.text('sc-kpi-fan'), '34 Hz (510 RPM)');
+  assert.equal(two.text('sc-z1-fan'), '34 Hz (510 RPM)');
+  assert.match(two.text('sc-leg-sub2'), /Fan: 34 Hz \(510 RPM\)/);
   await two.refresh({ sensors: { fanSpeed: { value: 0, unit: 'Hz' } } });
-  assert.equal(two.text('sc-z1-fan'), '0 RPM (0 Hz)');
+  assert.equal(two.text('sc-z1-fan'), '0 Hz');
   await two.refresh({ sensors: {} });
-  assert.equal(two.text('sc-z1-fan'), '— RPM');
+  assert.equal(two.text('sc-z1-fan'), '— Hz');
+
+  const tuya = await page(null, 'tuya');
+  tuya.tuya({}, [{ id: 'measure_frequency.fan_motor_frequency', value: 34 }]);
+  assert.equal(tuya.text('sc-kpi-fan'), '34 Hz (510 RPM)');
+  assert.equal(tuya.text('sc-z1-fan'), '34 Hz (510 RPM)');
+  assert.match(tuya.text('sc-leg-sub2'), /Fan \(DPS 40\): 34 Hz \(510 RPM\)/);
+  tuya.tuya({}, []);
+  assert.equal(tuya.text('sc-z1-fan'), '— Hz');
 
   const three = await page({ sensors: { fanSpeed: { value: 620, unit: 'RPM' } } }, 'aurora3');
-  assert.equal(three.text('sc-kpi-fan'), 'Fan: 620 RPM');
+  assert.equal(three.text('sc-kpi-fan'), '620 RPM');
   assert.equal(three.text('sc-z1-fan'), '620 RPM');
+  assert.match(three.text('sc-leg-sub2'), /Fan \(3-72\): 620 RPM/);
+  await three.refresh({ sensors: {} });
+  assert.equal(three.text('sc-z1-fan'), '— RPM');
 });
 
 test('Tuya draws a configured curve and clears it when its parameters disappear', async () => {
