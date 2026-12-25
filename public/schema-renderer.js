@@ -123,7 +123,7 @@
     '  <rect x="284" y="260" width="5" height="92" rx="2.5" fill="var(--c-sky-sec)" stroke="none"/>',
     '  <text x="302" y="280" fill="var(--c-text-label)" font-family="sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.6">BUITEN (T1) &amp; FAN (0x0041)</text>',
     '  <text id="sc-kpi-t1" x="302" y="314" fill="var(--c-text-main)" font-family="sans-serif" font-size="28" font-weight="800">7,4 <tspan font-size="14" fill="var(--c-text-label)" font-weight="600">°C</tspan></text>',
-    '  <text x="404" y="304" fill="var(--c-text-main)" font-family="sans-serif" font-size="11.5" font-weight="600" id="sc-kpi-fan">Fan: 540 RPM</text>',
+    '  <text x="404" y="304" fill="var(--c-text-main)" font-family="sans-serif" font-size="11.5" font-weight="600" id="sc-kpi-fan">36 Hz (540 RPM)</text>',
     '  <text x="404" y="320" fill="var(--c-text-label)" font-family="sans-serif" font-size="11" id="sc-kpi-t2">Coil T2: 3,8 °C</text>',
     '  <polyline points="302,338 336,341 370,339 405,334 440,331 475,333 512,335" fill="none" stroke="var(--c-sky-sec)" stroke-width="1.8"/>',
     '',
@@ -265,7 +265,7 @@
     '  <line x1="200" y1="642" x2="200" y2="694" stroke="var(--c-sky-sec)" stroke-width="2"/>',
     '  <line x1="212" y1="642" x2="212" y2="694" stroke="var(--c-sky-sec)" stroke-width="2"/>',
     '',
-    '  <text x="155" y="722" fill="var(--c-text-strong)" font-family="sans-serif" font-size="14" font-weight="800" text-anchor="middle" id="sc-z1-fan">540 RPM (36 Hz)</text>',
+    '  <text x="155" y="722" fill="var(--c-text-strong)" font-family="sans-serif" font-size="14" font-weight="800" text-anchor="middle" id="sc-z1-fan">36 Hz (540 RPM)</text>',
     '  <text id="sc-z1-t1" x="155" y="740" fill="var(--c-text-main)" font-family="sans-serif" font-size="11" text-anchor="middle">Buitenlucht T1: <tspan fill="var(--c-sky)" font-weight="700">7,4 °C</tspan></text>',
     '  <text id="sc-z1-t2" x="155" y="757" fill="var(--c-text-main)" font-family="sans-serif" font-size="11" text-anchor="middle">Outer Coil T2: <tspan font-weight="700">3,8 °C</tspan></text>',
     '  <text id="sc-z1-t3" x="155" y="773" fill="var(--c-text-muted)" font-family="sans-serif" font-size="11" text-anchor="middle">Inner Coil T3: <tspan font-weight="700">4,2 °C</tspan></text>',
@@ -505,7 +505,7 @@
     '',
     '  <line x1="64" y1="1468" x2="632" y2="1468" stroke="var(--c-badge-slate)" stroke-width="1"/>',
     '  <text id="sc-leg-sub1" x="64" y="1490" fill="var(--c-text-label)" font-family="sans-serif" font-size="11">Persgas T5: <tspan fill="var(--c-text-main)" font-weight="600">68,4 °C</tspan> · Zuiggas T4: <tspan fill="var(--c-text-main)" font-weight="600">5,1 °C</tspan> · Economizer T8/T9: <tspan fill="var(--c-text-main)" font-weight="600">19,5 / 14,2 °C</tspan> · Condensor: <tspan fill="var(--c-text-main)" font-weight="600">34,8 °C</tspan></text>',
-    '  <text id="sc-leg-sub2" x="64" y="1510" fill="var(--c-text-label)" font-family="sans-serif" font-size="11">EEV (0x0042): <tspan fill="var(--c-sky)" font-weight="600">240 P</tspan> · EVI (0x0043): <tspan fill="var(--c-purple-light)" font-weight="600">80 P</tspan> · Fan (0x0041): <tspan fill="var(--c-text-main)" font-weight="600">540 RPM</tspan> · Waterpomp (0x0057): <tspan fill="var(--c-teal)" font-weight="600">65 % PWM</tspan></text>',
+    '  <text id="sc-leg-sub2" x="64" y="1510" fill="var(--c-text-label)" font-family="sans-serif" font-size="11">EEV (0x0042): <tspan fill="var(--c-sky)" font-weight="600">240 P</tspan> · EVI (0x0043): <tspan fill="var(--c-purple-light)" font-weight="600">80 P</tspan> · Fan (0x0041): <tspan fill="var(--c-text-main)" font-weight="600">36 Hz (540 RPM)</tspan> · Waterpomp (0x0057): <tspan fill="var(--c-teal)" font-weight="600">65 % PWM</tspan></text>',
     '',
     '',
     '  <!-- Kolom 2 (Midden, x=684..1068): Stooklijn Visualisatie & Werkpunt (heating_curve_line.html stijl) -->',
@@ -612,7 +612,6 @@
     ['>ΔT: 5,0 K</text>', '>ΔT: 5,0 K (22–21)</text>'],
     ['WATER AANVOER (T7) / RETOUR (T6)', 'AANVOER (DPS 22) / RETOUR (DPS 21)'],
     ['BUITEN (T1) &amp; FAN (0x0041)', 'BUITEN (DPS 26) &amp; FAN (DPS 40)'],
-    ['>Fan: 540 RPM</text>', '>Fan: 36 Hz (DPS 40)</text>'],
     ['>Coil T2: 3,8 °C</text>', '>Coiler: 3,8 °C (DPS 23)</text>'],
     ['2. Elektrisch (0x005C)', '2. Elektrisch (DPS 104)'],
     ['231 V · 6,2 A · Totaal 1.184 kWh', '231 V (DPS 103) · Dag: 14,2 kWh (DPS 18)'],
@@ -626,7 +625,6 @@
     ['>Doel: 48 Hz · 5,8 A</text>', '>6,2 A (DPS 102)</text>'],
     ['>IPM: 44,2 °C (0x0047)</text>', '>Status: Actief (DPS 27)</text>'],
     ['>DRUKVERZADIGING</text>', '>DPS 35 / DPS 36</text>'],
-    ['>540 RPM (36 Hz)</text>', '>Fan: 36 Hz (DPS 40)</text>'],
     ['Buitenlucht T1:', 'Buiten (DPS 26):'],
     ['Outer Coil T2:', 'Coiler (DPS 23):'],
     ['Inner Coil T3: <tspan font-weight="700">4,2 °C', 'Incoiler (DPS 37): <tspan font-weight="700">34,8 °C'],
@@ -851,11 +849,10 @@
     return sensor.value * (sensor.unit === 'L/min' ? 1 : 1000 / 60);
   }
 
-  // Aurora I/II reports the fan in Hz (0x0041), Aurora III in RPM. RPM = Hz × 15 (parameter P66).
-  function modbusFan(sensor) {
-    const value = sensor?.value ?? null;
-    const isHz = value !== null && sensor.unit === 'Hz';
-    return { rpm: isHz ? value * 15 : value, hz: isHz ? value : null };
+  // Aurora I/II reports the fan in Hz (0x0041, DPS 40), Aurora III in RPM (3-72). RPM = Hz × 15 (parameter P66).
+  function fanText(vm) {
+    if (vm.driver === 'aurora3') return `${fmt(vm.fanRpm, 0)} RPM`;
+    return `${fmt(vm.fanHz, 0)} Hz${vm.fanHz > 0 ? ` (${fmt(vm.fanHz * 15, 0)} RPM)` : ''}`;
   }
 
   function normalizeModbus(driver, snap, capList) {
@@ -884,7 +881,7 @@
     const compTargetHz = s.compTargetFreq?.value ?? (isA3 ? null : compHz);
     const compAmps = s.compPhaseI?.value ?? s.acCurrent?.value ?? snap?.power?.inputCurrentA ?? null;
     const ipmTemp = isA3 ? null : (s.ipmTemp?.value ?? null);
-    const { rpm: fanRpm, hz: fanHz } = modbusFan(s.fanSpeed);
+    const fan = s.fanSpeed?.value ?? null;
     const eevStep = s.eevStep?.value ?? null;
     const eviStep = s.eviStep?.value ?? null;
     const pumpPwm = s.pumpPwm?.value ?? null;
@@ -947,8 +944,8 @@
       compTargetHz,
       compAmps,
       ipmTemp,
-      fanRpm,
-      fanHz,
+      fanHz: isA3 ? null : fan,
+      fanRpm: isA3 ? fan : null,
       eevStep,
       eviStep,
       pumpPwm,
@@ -1017,7 +1014,7 @@
     const dhwTemp = temps.dhwC ?? caps['measure_temperature.around_temp_f'] ?? null;
 
     const compHz = proc.compressorHz ?? caps['measure_frequency.compressor_strength'] ?? null;
-    const fanRpm = caps['measure_frequency.fan_motor_frequency'] ?? null;
+    const fanHz = caps['measure_frequency.fan_motor_frequency'] ?? null;
     const eevStep = caps.adlar_measure_pulse_steps_temp_current ?? null;
     const eviStep = caps.adlar_measure_pulse_steps_effluent_temp ?? null;
     const flowLpm = proc.flowLpm ?? caps.measure_water ?? null;
@@ -1070,7 +1067,7 @@
       compTargetHz: compHz,
       compAmps: caps['measure_current.cur_current'] ?? null,
       ipmTemp: null,
-      fanRpm,
+      fanHz,
       eevStep,
       eviStep,
       pumpPwm: null,
@@ -1203,7 +1200,7 @@
     setText('sc-kpi-t7t6', `${fmt(vm.t7, 1)}° / ${fmt(vm.t6, 1)}°`);
 
     setText('sc-kpi-t1', `${fmt(vm.t1, 1)} °C`);
-    setText('sc-kpi-fan', isTuya ? `Fan: ${fmt(vm.fanRpm, 0)} Hz (DPS 40)` : `Fan: ${fmt(vm.fanRpm, 0)} RPM`);
+    setText('sc-kpi-fan', fanText(vm));
     setText('sc-kpi-t2', isTuya ? `Coiler: ${fmt(vm.t2, 1)} °C (DPS 23)` : `Coil T2: ${fmt(vm.t2, 1)} °C`);
 
     setText('sc-kpi-room', `${fmt(vm.roomTemp, 1)} °C`);
@@ -1233,7 +1230,7 @@
     setText('sc-z1-comp-sub', isTuya ? `${fmt(vm.compAmps, 1)} A (DPS 102)` : `Doel: ${fmt(vm.compTargetHz, 0)} Hz · ${fmt(vm.compAmps, 1)} A`);
     setText('sc-z1-ipm', isTuya ? `Status: ${vm.running ? 'Actief' : 'Uit'} (DPS 27)` : `IPM: ${fmt(vm.ipmTemp, 1)} °C`);
     setText('sc-z1-sat', `HD: ${fmt(vm.hdSat, 1)}° · LD: ${fmt(vm.ldSat, 1)}°`);
-    setText('sc-z1-fan', isTuya ? `Fan: ${fmt(vm.fanRpm, 0)} Hz (DPS 40)` : `${fmt(vm.fanRpm, 0)} RPM${Number.isFinite(vm.fanHz) ? ` (${fmt(vm.fanHz, 0)} Hz)` : ''}`);
+    setText('sc-z1-fan', fanText(vm));
     setText('sc-z1-t1', isTuya ? `Buiten (DPS 26): ${fmt(vm.t1, 1)} °C` : `Buitenlucht T1: ${fmt(vm.t1, 1)} °C`);
     setText('sc-z1-t2', isTuya ? `Coiler (DPS 23): ${fmt(vm.t2, 1)} °C` : `Outer Coil T2: ${fmt(vm.t2, 1)} °C`);
     setText('sc-z1-t3', isTuya ? `Incoiler (DPS 37): ${fmt(vm.t3, 1)} °C` : `Inner Coil T3: ${fmt(vm.t3, 1)} °C`);
@@ -1295,8 +1292,8 @@
     setText(
       'sc-leg-sub2',
       isTuya
-        ? `EEV (DPS 16): ${fmt(vm.eevStep, 0)} P · EVI (DPS 25): ${fmt(vm.eviStep, 0)} P · Fan (DPS 40): ${fmt(vm.fanRpm, 0)} Hz · Debiet (DPS 39): ${fmt(vm.flowLpm, 1)} L/min`
-        : `EEV: ${fmt(vm.eevStep, 0)} P · EVI: ${fmt(vm.eviStep, 0)} P · Fan: ${fmt(vm.fanRpm, 0)} RPM · Waterpomp: ${vm.pumpPwm !== null ? `${fmt(vm.pumpPwm, 0)} % PWM` : `${fmt(vm.flowLpm, 1)} L/m`}`,
+        ? `EEV (DPS 16): ${fmt(vm.eevStep, 0)} P · EVI (DPS 25): ${fmt(vm.eviStep, 0)} P · Fan (DPS 40): ${fanText(vm)} · Debiet (DPS 39): ${fmt(vm.flowLpm, 1)} L/min`
+        : `EEV: ${fmt(vm.eevStep, 0)} P · EVI: ${fmt(vm.eviStep, 0)} P · Fan: ${fanText(vm)} · Waterpomp: ${vm.pumpPwm !== null ? `${fmt(vm.pumpPwm, 0)} % PWM` : `${fmt(vm.flowLpm, 1)} L/m`}`,
     );
     if (vm.driver === 'aurora3') {
       // Clear illustrative paths and stale series before drawing actual history.
@@ -1399,7 +1396,7 @@
     setText('sc-leg-dhw', `SWW (3-46): ${fmt(vm.dhwTemp, 1)} °C`);
     setText('sc-leg-t1', `Buiten T4 (3-50): ${fmt(vm.t1, 1)} °C`);
     setText('sc-leg-sub1', `Persgas TP (3-52): ${fmt(vm.t5, 1)} °C · Zuiggas TH (3-53): ${fmt(vm.t4, 1)} °C · HD / LD: ${fmt(vm.highPressure, 0)} / ${fmt(vm.lowPressure, 0)} kPa`);
-    setText('sc-leg-sub2', `EEV (3-70): ${fmt(vm.eevStep, 0)} P · Fan (3-72): ${fmt(vm.fanRpm, 0)} RPM · Buffer TW (3-45): ${fmt(vm.bufferTemp, 1)} °C · Pomp (3-80): ${onOff(vm.mainPumpState)}`);
+    setText('sc-leg-sub2', `EEV (3-70): ${fmt(vm.eevStep, 0)} P · Fan (3-72): ${fanText(vm)} · Buffer TW (3-45): ${fmt(vm.bufferTemp, 1)} °C · Pomp (3-80): ${onOff(vm.mainPumpState)}`);
     setText('sc-hc-wp-label', `Buiten T4: ${fmt(vm.t1, 1)} °C`);
     setText('sc-hc-curve-val', `${fmt(vm.curveHeatingSetpoint, 1)} °C`);
     setText('sc-hc-diy-val', `${fmt(vm.heatSetpoint, 1)} °C`);
