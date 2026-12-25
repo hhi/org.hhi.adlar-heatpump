@@ -629,9 +629,11 @@ class Aurora3ModbusDevice extends Homey.Device {
       syncAll || (source !== undefined && groups.includes(source))
     );
 
+    const updates: Promise<void>[] = [];
     const set = (cap: string, val: unknown) => {
       if (this.hasCapability(cap)) {
-        this.setCapabilityValue(cap, val).catch((e: Error) => this.logger.debug(`setCapabilityValue(${cap}) failed:`, e.message));
+        updates.push(this.setCapabilityValue(cap, val)
+          .catch((e: Error) => this.logger.debug(`setCapabilityValue(${cap}) failed:`, e.message)));
       }
     };
     const flowLitersPerMinute = (flow: { value?: number; unit?: string } | undefined): number | undefined => {
@@ -660,6 +662,9 @@ class Aurora3ModbusDevice extends Homey.Device {
       set('target_temperature.dhw', snap.control.dhwSetpointC);
       set('target_temperature.floor', snap.control.floorSetpointC);
       set('adlar_mode_aurora3', String(snap.control.mode));
+      Promise.all(updates)
+        .then(() => this.coordinator?.getAdaptiveControl().showSetpointWithoutAdvice())
+        .catch((e: Error) => this.logger.debug('Showing the setpoint without an advice failed:', e.message));
       set('adlar_dhw_enabled', snap.control.dhwEnabled);
       set('adlar_silent_mode', String(snap.control.silentMode));
       set('adlar_backup_heater_forced', snap.control.backupHeaterForced);
@@ -795,7 +800,6 @@ class Aurora3ModbusDevice extends Homey.Device {
       external_solar_radiation: 'solar radiation (no restore yet)',
       rolling_cop_data: 'RollingCOPCalculator state',
       scop_data: 'SCOPCalculator state',
-      adaptive_last_target: 'AdaptiveControlService target',
       adaptive_control_enabled: 'AdaptiveControlService enabled flag',
       building_model_state: 'BuildingModelLearner state',
       building_insights_state: 'BuildingInsightsService state',
@@ -892,8 +896,6 @@ class Aurora3ModbusDevice extends Homey.Device {
       }
       if (!this.coordinator) return;
       await this.coordinator.setTemperature('heating', value);
-      // Persist target for adaptive control simulated-target sync on restart
-      this.coordinator.getAdaptiveControl().storeTargetValue(value).catch(() => {});
     });
 
     this.registerCapabilityListener('target_temperature.indoor', async (value: number) => {

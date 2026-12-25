@@ -107,14 +107,19 @@
   "adaptive_control": {
     "indoor_unchanged_warn": "De binnentemperatuur heeft al 12 uur dezelfde waarde. Controleer de sensor en de flow die de waarde stuurt.",
     "indoor_unchanged_stale": "De binnentemperatuur is 24 uur niet veranderd. De adaptieve regeling stuurt er niet meer op bij en het gebouwmodel leert niet meer, tot er een andere waarde binnenkomt.",
-    "indoor_changed_again": "De binnentemperatuur verandert weer. De adaptieve regeling en het gebouwmodel gebruiken de waarde weer."
+    "indoor_changed_again": "De binnentemperatuur verandert weer. De adaptieve regeling en het gebouwmodel gebruiken de waarde weer.",
+    "not_started_no_indoor": "De adaptieve regeling staat weer uit: er is nog geen binnentemperatuur ontvangen. Stuur die eerst met 'Stuur binnentemperatuur naar warmtepomp' en zet de regeling daarna aan.",
+    "not_started_no_setpoint": "De adaptieve regeling staat weer uit: het setpoint van de warmtepomp is nog niet uitgelezen. Controleer de verbinding en probeer het opnieuw.",
+    "no_advice_no_indoor": "Er is geen advies voor de watertemperatuur: er komt geen binnentemperatuur binnen. Controleer de sensor en de flow of automatisering met 'Stuur binnentemperatuur naar warmtepomp'.",
+    "no_advice_no_target": "Er is geen advies voor de watertemperatuur: 'Binnentemperatuur gewenst' is niet ingevuld. Stel die in op 15 tot 25 °C."
   },
   "errors": {
     "zone_onoff_disabled": "Aan/uit via zoneregister 2101 is experimenteel. Schakel 'Aan/uit via zonebesturing (experimenteel)' in bij de apparaatinstellingen om dit te gebruiken.",
     "silent_level2_r290_only": "Stille modus niveau 2 is alleen beschikbaar op R290-warmtepompen.",
     "adaptive_setpoint_range": "De maximale watertemperatuur moet minstens __gap__°C boven de minimale watertemperatuur liggen.",
     "diy_curve_not_read": "De DIY-stooklijn (L28/L29) is nog niet uitgelezen. Probeer het over een minuut opnieuw.",
-    "diy_curve_unusable": "De DIY-stooklijn (L28/L29) is niet te gebruiken: de helling L28 is niet negatief, of de waarden vallen buiten de app-stooklijn (20–65 °C bij −15 °C, 15–50 °C bij +15 °C)."
+    "diy_curve_unusable": "De DIY-stooklijn (L28/L29) is niet te gebruiken: de helling L28 is niet negatief, of de waarden vallen buiten de app-stooklijn (20–65 °C bij −15 °C, 15–50 °C bij +15 °C).",
+    "indoor_temperature_zero": "Binnentemperatuur 0 °C geweigerd: dat is vrijwel altijd een ontbrekende meetwaarde. Controleer de sensor en de flow of automatisering die de waarde stuurt."
   },
   "widget": {
     "live_operation": {

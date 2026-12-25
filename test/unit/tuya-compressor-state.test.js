@@ -34,6 +34,7 @@ function makeDevice({ values = {}, capabilities = [FREQUENCY, STATE] } = {}) {
   });
   device.serviceCoordinator = {
     getCapabilityHealth: () => ({ updateCapabilityHealth: (id, value) => health.push([id, value]) }),
+    getAdaptiveControl: () => null,
   };
   const receive = async (dps) => {
     device.updateCapabilitiesFromDps(dps);

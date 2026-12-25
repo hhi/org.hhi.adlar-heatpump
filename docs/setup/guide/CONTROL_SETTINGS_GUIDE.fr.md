@@ -24,7 +24,8 @@ pilote](#différences-par-pilote).
 
 - Toutes les 5 minutes, l'app calcule une **recommandation** pour la
   température de l'eau. Vous la voyez dans **Température Cible Simulée**
-  (`adlar_simulated_target`).
+  (`adlar_simulated_target`). Sans recommandation, par exemple quand le
+  contrôle adaptatif est désactivé, elle affiche la consigne actuelle.
 - La recommandation ne change rien sur la pompe à chaleur. Seul un flow qui
   l'applique en fait une régulation.
 - La pompe à chaleur ne garde une consigne envoyée de l'extérieur que si sa
@@ -40,12 +41,16 @@ pilote](#différences-par-pilote).
 
 - Un flow qui envoie la température intérieure toutes les quelques minutes avec
   la carte **Envoyer la température intérieure à la pompe à chaleur**. Sans
-  température intérieure, la régulation ne démarre pas.
+  température intérieure, la régulation ne démarre pas : l'interrupteur se
+  désactive et une notification en donne la raison. Une valeur d'exactement 0 °C
+  est refusée, car il s'agit presque toujours d'une mesure manquante.
 - Activez **Contrôle adaptatif activé**. Tant qu'il est désactivé, aucune
   recommandation n'est calculée et les autres réglages ne comptent pas.
 - La cible de la pièce est **Température Intérieure Souhaitée** sur l'appareil.
   Réglez-la là ou avec la carte **Régler la température intérieure souhaitée**
-  (15–25 °C). Sans cible, chaque cycle est ignoré.
+  (15–25 °C). Sans cible, il n'y a pas de recommandation.
+- Si la température intérieure ou la cible manque alors que la régulation est
+  activée, vous recevez une notification à ce sujet.
 
 ### 2. Recommandation seule ou vraie régulation ?
 

@@ -107,14 +107,19 @@
   "adaptive_control": {
     "indoor_unchanged_warn": "La température intérieure a la même valeur depuis 12 heures. Vérifiez le capteur et le flow qui envoie la valeur.",
     "indoor_unchanged_stale": "La température intérieure n'a pas changé depuis 24 heures. La régulation adaptative ne corrige plus sur cette valeur et le modèle du bâtiment n'apprend plus, jusqu'à l'arrivée d'une autre valeur.",
-    "indoor_changed_again": "La température intérieure change à nouveau. La régulation adaptative et le modèle du bâtiment utilisent de nouveau la valeur."
+    "indoor_changed_again": "La température intérieure change à nouveau. La régulation adaptative et le modèle du bâtiment utilisent de nouveau la valeur.",
+    "not_started_no_indoor": "La régulation adaptative est de nouveau désactivée : aucune température intérieure n'a encore été reçue. Envoyez-la d'abord avec « Envoyer la température intérieure à la pompe à chaleur », puis activez la régulation.",
+    "not_started_no_setpoint": "La régulation adaptative est de nouveau désactivée : la consigne de la pompe à chaleur n'a pas encore été lue. Vérifiez la connexion et réessayez.",
+    "no_advice_no_indoor": "Aucune recommandation pour la température de l'eau : aucune température intérieure n'est reçue. Vérifiez le capteur et le flow ou l'automatisation avec « Envoyer la température intérieure à la pompe à chaleur ».",
+    "no_advice_no_target": "Aucune recommandation pour la température de l'eau : « Température Intérieure Souhaitée » n'est pas renseignée. Réglez-la entre 15 et 25 °C."
   },
   "errors": {
     "zone_onoff_disabled": "La marche/arrêt via le registre de zone 2101 est expérimentale. Activez 'Marche/arrêt via la commande de zone (expérimental)' dans les paramètres de l'appareil pour l'utiliser.",
     "silent_level2_r290_only": "Le mode silencieux niveau 2 n'est disponible que sur les pompes à chaleur R290.",
     "adaptive_setpoint_range": "La température d'eau maximale doit être d'au moins __gap__°C supérieure à la température d'eau minimale.",
     "diy_curve_not_read": "La courbe de chauffe DIY (L28/L29) n'a pas encore été lue. Réessayez dans une minute.",
-    "diy_curve_unusable": "La courbe de chauffe DIY (L28/L29) n'est pas utilisable : la pente L28 n'est pas négative, ou les valeurs sont hors de la courbe de l'app (20–65 °C à −15 °C, 15–50 °C à +15 °C)."
+    "diy_curve_unusable": "La courbe de chauffe DIY (L28/L29) n'est pas utilisable : la pente L28 n'est pas négative, ou les valeurs sont hors de la courbe de l'app (20–65 °C à −15 °C, 15–50 °C à +15 °C).",
+    "indoor_temperature_zero": "Température intérieure de 0 °C refusée : il s'agit presque toujours d'une mesure manquante. Vérifiez le capteur et le flow ou l'automatisation qui envoie la valeur."
   },
   "widget": {
     "live_operation": {

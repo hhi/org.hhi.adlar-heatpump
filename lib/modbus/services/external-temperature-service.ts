@@ -116,6 +116,12 @@ export class ExternalTemperatureService {
         return null;
       }
 
+      // 0 stored by an earlier version: a missing reading, not a freezing room
+      if (temperature === 0) {
+        this.logger('ExternalTemperatureService: Indoor temperature 0°C ignored (missing reading)');
+        return null;
+      }
+
       // Sanity check: temperature should be within reasonable range
       if (temperature < -10 || temperature > 50) {
         this.logger('ExternalTemperatureService: Temperature out of valid range', {
@@ -149,6 +155,11 @@ export class ExternalTemperatureService {
       // Validate temperature
       if (typeof temperature !== 'number' || Number.isNaN(temperature)) {
         throw new Error(`Invalid temperature value: ${temperature}`);
+      }
+
+      // A failed conversion or a missing sensor gives 0; the advice would be up to 8 °C too high
+      if (temperature === 0) {
+        throw new Error(this.device.homey.__('errors.indoor_temperature_zero'));
       }
 
       if (temperature < -10 || temperature > 50) {
