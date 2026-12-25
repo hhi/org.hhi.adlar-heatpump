@@ -561,6 +561,13 @@ Automatische Optimierung basierend auf Day-Ahead-Energiepreisen (dynamischer Ver
 - **Funktion**: Nutzt niedrige Preise, vermeidet hohe Preise
 - **Datenquelle**: EnergyZero API (kostenlos, kein Konto erforderlich)
 
+### Übermittelte Preise
+- **Zeitraum**: Pro Stunde (Standard) oder pro Viertelstunde; Viertelstunden mittelt die App pro Stunde
+- **Art**: Reiner Marktpreis (Standard) oder All-in (inklusive MwSt, Lieferantengebühr und Energiesteuer)
+- **All-in**: Die App zieht zuerst die Zuschläge unten ab, damit sie nicht doppelt zählen
+- **Erster Preis**: Gehört zum Beginn der aktuellen Stunde; lassen Sie vergangene Stunden weg
+- **Meldung**: Erscheint, wenn die Anzahl der Preise nicht zum gewählten Zeitraum passt; die Preise werden trotzdem verwendet
+
 ### Preisberechnungsmodus
 - **Standard**: All-in-Preis (komplette Kosten)
 - **Optionen**:

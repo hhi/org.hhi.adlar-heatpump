@@ -462,7 +462,6 @@ export class ServiceCoordinator {
   private _handleModbusData(snapshot: DataSnapshot): void {
     this._heatingLimits = snapshot.control.heatingLimits;
     this._curveHeatingSetpoint = snapshot.control.curveHeatingSetpointC;
-    if (snapshot.sourcePollGroup === 'slow') this._curvePolled = true;
     if (snapshot.status.defrosting) this._integralPause = 'defrost';
     else this._integralPause = snapshot.status.dhwActive ? 'dhw' : null;
     if (snapshot.sourcePollGroup === 'medium') {
@@ -700,6 +699,13 @@ export class ServiceCoordinator {
 
     this._consecutiveNonFastRequiredFailures = 0;
     this.logger(`ServiceCoordinator: Poll group succeeded: ${groupName} — non-fast teller gereset`);
+
+    // ADR-065 O17: the slow group (climate curve outputs 3-66..3-69) gives no snapshot of its own,
+    // so the read is noted here and Reg 67 is taken from the register cache.
+    if (groupName === 'slow') {
+      this._curvePolled = true;
+      this._curveHeatingSetpoint = this.getCurrentSnapshot()?.control.curveHeatingSetpointC ?? null;
+    }
 
     if (this._connectionQuality === 'degraded'
         && this._consecutiveFastPollFailures === 0

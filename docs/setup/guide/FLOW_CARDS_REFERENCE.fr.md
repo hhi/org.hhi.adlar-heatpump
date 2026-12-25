@@ -1913,7 +1913,8 @@ Modbus
 Envoie les prix horaires de l'énergie (€/kWh) depuis une source externe pour
 l'optimisation basée sur les prix. Accepte deux formats: Array [0.11,0.10,...]
 où index=décalage horaire (0=heure actuelle), ou Objet {"0":0.11,"1":0.10,...}
-avec clés horaires.
+avec clés horaires. Vous envoyez des prix par quart d'heure ou des prix all-in ?
+Choisissez-le alors dans les réglages de l'appareil, sous 'Prix fournis'.
 
 - Prix de l'énergie (JSON): texte
 

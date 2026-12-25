@@ -5,6 +5,9 @@
 import Homey from 'homey';
 import type { RollingCOPCalculator } from '../../shared/services/rolling-cop-calculator';
 import { TuyaErrorCategorizer } from '../../shared/error-types';
+import { reportUnexpectedPriceCount } from '../../shared/adaptive/external-price-count-notice';
+import { resolvePriceInput, toHourlyMarketPrices } from '../../shared/adaptive/external-price-input';
+import { EnergyPriceOptimizer } from '../../modbus/adaptive/energy-price-optimizer';
 import { estimatePreHeatDuration } from '../../shared/utils/preheat-calculator';
 import { clampIndoorTarget } from '../../shared/utils/indoor-target';
 import type { BuildingInsightsService, InsightCategory } from './building-insights-service';
@@ -1539,6 +1542,9 @@ export class FlowCardManagerService {
    * - Array (primary):  [0.0829, 0.083, ...] where index = hour offset from current hour
    * - Object (legacy):  {"0": 0.2747, "1": 0.2510, ...} with hour offsets as keys
    *
+   * v3.17.0: the device settings price_input_interval and price_input_type tell whether the prices are
+   * per hour or per quarter, and bare or all-in.
+   *
    * @param args.prices_json - JSON string with prices in either format
    */
   // eslint-disable-next-line camelcase
@@ -1587,8 +1593,19 @@ export class FlowCardManagerService {
         throw new Error('Price optimizer not available. Enable adaptive control and price optimization in settings.');
       }
 
+      // v3.17.0: prices per quarter or all-in prices become bare market prices per hour
+      const { interval, type } = resolvePriceInput((key) => this.device.getSetting(key));
+      pricesObject = toHourlyMarketPrices(pricesObject, {
+        interval,
+        type,
+        surcharges: energyOptimizer.getFinancialComponents(),
+        range: EnergyPriceOptimizer.EXTERNAL_PRICE_RANGE,
+      });
+      this.logger(`FlowCardManagerService: Energy prices received per ${interval} as ${type} prices`);
+
       // Update price optimizer with external prices
       energyOptimizer.setExternalPrices(pricesObject);
+      await reportUnexpectedPriceCount(this.device, pricesJsonRaw, interval, this.logger);
 
       const priceCount = Object.keys(pricesObject).length;
       this.logger(`FlowCardManagerService: External energy prices updated: ${priceCount} hours received`);

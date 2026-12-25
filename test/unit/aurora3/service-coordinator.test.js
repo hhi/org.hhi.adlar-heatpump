@@ -297,3 +297,41 @@ test('ADR-065 O17: heat pump curve is pending until the slow poll group has been
   coordinator._curveHeatingSetpoint = null;
   assert.strictEqual(coordinator._resolveHeatPumpCurve(), null);
 });
+
+test('ADR-065 O17: the slow poll group marks the heat pump curve as read, although it gives no snapshot', () => {
+  const { Adlar3ModbusService } = require('../../../.homeybuild/lib/aurora3/protocol/adlar3-modbus-service');
+  const service = new Adlar3ModbusService({ transport: { host: '127.0.0.1' } });
+  service.getRegisterCache().set(67, 385); // Reg 67: climate curve output 38.5 °C
+
+  const coordinator = Object.create(ServiceCoordinator.prototype);
+  coordinator.logger = () => {};
+  coordinator._curvePolled = false;
+  coordinator._curveHeatingSetpoint = null;
+  coordinator._connectionQuality = 'online';
+  coordinator._consecutiveNonFastRequiredFailures = 0;
+  coordinator.modbusConnection = { getSnapshot: () => service.getSnapshot() };
+  const sources = [];
+  service.on('data', (snapshot) => sources.push(snapshot.sourcePollGroup));
+  service.on('poll-group-succeeded', (groupName) => coordinator._onPollGroupSucceeded(groupName));
+
+  service.tcp.emit('poll-complete', 'fast');
+  service.tcp.emit('poll-complete', 'medium');
+  assert.strictEqual(coordinator._resolveHeatPumpCurve(), 'pending', 'not read before the slow group');
+
+  service.tcp.emit('poll-complete', 'slow');
+  assert.deepStrictEqual(sources, ['fast', 'medium'], 'the slow group gives no snapshot of its own');
+  assert.strictEqual(coordinator._resolveHeatPumpCurve(), 38.5, 'Reg 67 after the slow group');
+});
+
+test('ADR-065 O17: without Reg 67 the slow poll group falls back to the app curve (null), not pending', () => {
+  const coordinator = Object.create(ServiceCoordinator.prototype);
+  coordinator.logger = () => {};
+  coordinator._curvePolled = false;
+  coordinator._curveHeatingSetpoint = null;
+  coordinator._connectionQuality = 'online';
+  coordinator._consecutiveNonFastRequiredFailures = 0;
+  coordinator.modbusConnection = { getSnapshot: () => ({ control: { curveHeatingSetpointC: null } }) };
+
+  coordinator._onPollGroupSucceeded('slow');
+  assert.strictEqual(coordinator._resolveHeatPumpCurve(), null);
+});

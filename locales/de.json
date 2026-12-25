@@ -189,7 +189,9 @@
     }
   },
   "flow_notices": {
-    "savings_above_deprecated": "Die Bedingung 'Erkenntniseinsparungen sind über Schwellenwert' funktioniert nicht mehr: Sie ist immer falsch und umgekehrt ('sind nicht über') immer wahr. Entfernen Sie sie aus Ihren Flows."
+    "savings_above_deprecated": "Die Bedingung 'Erkenntniseinsparungen sind über Schwellenwert' funktioniert nicht mehr: Sie ist immer falsch und umgekehrt ('sind nicht über') immer wahr. Entfernen Sie sie aus Ihren Flows.",
+    "price_count_per_hour": "__count__ Energiepreise empfangen, obwohl 'Pro Stunde' gewählt ist. Sind es Viertelstundenpreise? Wählen Sie dann 'Pro Viertelstunde' unter 'Übermittelte Preise: Zeitraum' in den Einstellungen.",
+    "price_count_per_quarter": "__count__ Energiepreise empfangen, obwohl 'Pro Viertelstunde' gewählt ist; das ist keine ganze Anzahl von Stunden. Sind es Stundenpreise? Wählen Sie dann 'Pro Stunde' unter 'Übermittelte Preise: Zeitraum' in den Einstellungen. Lassen Sie die Liste sonst am Beginn der aktuellen Stunde beginnen."
   },
   "live_monitoring": {
     "not_available": "Nicht verfügbar: Port __port__ ist bereits belegt. Wählen Sie oben einen anderen Port.",

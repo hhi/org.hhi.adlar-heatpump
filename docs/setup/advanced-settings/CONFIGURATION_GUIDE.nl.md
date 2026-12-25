@@ -557,6 +557,13 @@ Automatische optimalisatie op basis van day-ahead energieprijzen (dynamisch cont
 - **Functie**: Benut lage prijzen, vermijd hoge prijzen
 - **Data bron**: EnergyZero API (gratis, geen account nodig)
 
+### Aangeleverde prijzen
+- **Tijdvak**: Per uur (standaard) of per kwartier; kwartieren middelt de app per uur
+- **Soort**: Kale marktprijs (standaard) of all-in (inclusief BTW, inkoopvergoeding en energiebelasting)
+- **All-in**: De app haalt eerst de toeslagen hieronder eraf, zodat ze niet dubbel tellen
+- **Eerste prijs**: Hoort bij het begin van het huidige uur; laat voorbije uren weg
+- **Melding**: Verschijnt als het aantal prijzen niet bij het gekozen tijdvak past; de prijzen worden wel gebruikt
+
 ### Prijsberekening Modus
 - **Standaard**: All-in prijs (complete kosten)
 - **Opties**:
