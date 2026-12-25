@@ -1840,7 +1840,9 @@ Modbus
 
 Sends hourly energy prices (€/kWh) from external source to enable price-based
 optimization. Accepts two formats: Array [0.11,0.10,...] where index=hour offset
-(0=current hour), or Object {"0":0.11,"1":0.10,...} with hour keys.
+(0=current hour), or Object {"0":0.11,"1":0.10,...} with hour keys. Send one
+price per hour; average quarter-hourly prices per hour first. Use bare market
+prices, or set VAT, supplier fee and energy tax to 0 in the device settings.
 
 - Energy prices (JSON): text
 

@@ -1915,7 +1915,10 @@ Modbus
 Sendet stündliche Energiepreise (€/kWh) von externer Quelle zur preisbasierten
 Optimierung. Akzeptiert zwei Formate: Array [0.11,0.10,...] wobei
 Index=Stundenoffset (0=aktuelle Stunde), oder Objekt {"0":0.11,"1":0.10,...} mit
-Stundenschlüsseln.
+Stundenschlüsseln. Übermitteln Sie einen Preis pro Stunde; mitteln Sie
+Viertelstundenpreise zuerst pro Stunde. Verwenden Sie reine Marktpreise, oder
+setzen Sie MwSt, Lieferantengebühr und Energiesteuer in den Geräteeinstellungen
+auf 0.
 
 - Energiepreise (JSON): Text
 
