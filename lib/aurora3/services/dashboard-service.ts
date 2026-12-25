@@ -131,7 +131,7 @@ export interface DashboardServiceOptions {
 }
 
 /** Scripts of the pages, in public/. */
-const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js']);
+const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js', '/response-stats.js']);
 
 /** Routes that write to the heat pump: these require the access code of the device. */
 const WRITE_ROUTES = new Set(['/api/write', '/api/control', '/api/expert/write']);
