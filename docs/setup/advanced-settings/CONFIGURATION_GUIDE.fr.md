@@ -530,14 +530,16 @@ Algorithme d'apprentissage automatique qui apprend les propriétés thermiques d
   ```
 
   Avec un ballon entre les deux, la chaleur met plus de temps à arriver dans la
-  pièce. L'app compte d'abord 1 minute de plus par litre, puis apprend elle-même
-  le temps réel.
+  pièce. L'app compte d'abord 1 minute de plus par litre. Si « Activer
+  l'apprentissage du modèle de bâtiment » est activé, elle apprend ensuite
+  elle-même le temps réel.
 - **Exemple** : Radiateurs et un ballon de 120 litres que l'eau chaude traverse
   d'abord : 30 + 120 = 150 min. Si l'eau va d'abord vers les radiateurs, on
   reste à 30 min
-- **Apprentissage** : Après environ 3 jours de chauffage, le modèle choisit le
-  retard qui explique le mieux les mesures (0–360 min). Voir « ML Retard
-  d'Émission » ; le titre indique si la valeur est apprise ou la valeur initiale
+- **Apprentissage** : Si « Activer l'apprentissage du modèle de bâtiment » est
+  activé, après environ 3 jours de chauffage, le modèle choisit le retard qui
+  explique le mieux les mesures (0–360 min). Voir « ML Retard d'Émission » ; le
+  titre indique si la valeur est apprise ou la valeur initiale
 - **Modification** : Prend effet immédiatement ; une valeur apprise est
   abandonnée et déterminée à nouveau dans les 6 heures. Si le retard change de
   60 minutes ou plus, le modèle du bâtiment repart du type de bâtiment choisi (en

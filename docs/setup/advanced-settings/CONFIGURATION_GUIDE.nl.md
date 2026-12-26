@@ -518,14 +518,15 @@ Machine learning algoritme dat de thermische eigenschappen van je woning leert.
   ```
 
   Met een vat ertussen duurt het langer voordat de warmte in de kamer is. De app
-  rekent eerst met 1 minuut extra per liter en leert de werkelijke tijd daarna
-  zelf.
+  rekent eerst met 1 minuut extra per liter. Staat 'Gebouwmodel leren
+  inschakelen' aan, dan leert de app de werkelijke tijd daarna zelf.
 - **Voorbeeld**: Radiatoren en een vat van 120 liter waar het warme water eerst
   doorheen gaat: 30 + 120 = 150 min. Gaat het water eerst naar de radiatoren,
   dan blijft het 30 min
-- **Leren**: Na ongeveer 3 dagen met verwarming kiest het model zelf de
-  vertraging die de metingen het best verklaart (0–360 min). Zie "ML
-  Afgiftevertraging"; de titel zegt of de waarde geleerd is of de startwaarde
+- **Leren**: Staat 'Gebouwmodel leren inschakelen' aan, dan kiest het model na
+  ongeveer 3 dagen met verwarming zelf de vertraging die de metingen het best
+  verklaart (0–360 min). Zie "ML Afgiftevertraging"; de titel zegt of de waarde
+  geleerd is of de startwaarde
 - **Wijzigen**: Werkt direct; een geleerde waarde vervalt en wordt binnen 6 uur
   opnieuw bepaald. Verandert de vertraging 60 minuten of meer, dan begint het
   gebouwmodel opnieuw vanaf het gekozen gebouwtype (met de helft van de samples)

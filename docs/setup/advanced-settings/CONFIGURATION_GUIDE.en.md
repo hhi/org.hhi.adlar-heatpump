@@ -514,14 +514,15 @@ Machine learning algorithm that learns the thermal properties of your home.
   ```
 
   With a tank in between, it takes longer for the heat to reach the room. The
-  app starts with 1 extra minute per litre and then learns the actual time
-  itself.
+  app starts with 1 extra minute per litre. If 'Enable building model learning'
+  is on, it then learns the actual time itself.
 - **Example**: Radiators and a 120 litre tank that the warm water goes through
   first: 30 + 120 = 150 min. If the water goes to the radiators first, it stays
   30 min
-- **Learning**: After about 3 days of heating the model chooses the delay that
-  explains the measurements best (0–360 min). See "ML Emitter Delay"; the title
-  says whether the value is learned or the start value
+- **Learning**: If 'Enable building model learning' is on, after about 3 days of
+  heating the model chooses the delay that explains the measurements best (0–360
+  min). See "ML Emitter Delay"; the title says whether the value is learned or
+  the start value
 - **Changing**: Takes effect immediately; a learned value is dropped and
   determined again within 6 hours. If the delay changes by 60 minutes or more,
   the building model starts again from the selected building type (keeping half

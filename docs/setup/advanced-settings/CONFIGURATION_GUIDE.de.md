@@ -520,15 +520,16 @@ Machine-Learning-Algorithmus, der die thermischen Eigenschaften Ihres Hauses ler
   ```
 
   Mit einem Speicher dazwischen dauert es länger, bis die Wärme im Raum ist. Die
-  App rechnet zunächst mit 1 Minute zusätzlich pro Liter und lernt die
-  tatsächliche Zeit danach selbst.
+  App rechnet zunächst mit 1 Minute zusätzlich pro Liter. Ist
+  „Gebäudemodell-Lernen aktivieren“ eingeschaltet, lernt sie die tatsächliche
+  Zeit danach selbst.
 - **Beispiel**: Heizkörper und ein Speicher mit 120 Litern, durch den das warme
   Wasser zuerst fließt: 30 + 120 = 150 min. Fließt das Wasser zuerst zu den
   Heizkörpern, bleibt es bei 30 min
-- **Lernen**: Nach etwa 3 Tagen mit Heizbetrieb wählt das Modell selbst die
-  Verzögerung, die die Messungen am besten erklärt (0–360 min). Siehe
-  "ML Wärmeabgabe-Verzögerung"; der Titel zeigt, ob der Wert gelernt oder der
-  Startwert ist
+- **Lernen**: Ist „Gebäudemodell-Lernen aktivieren“ eingeschaltet, wählt das
+  Modell nach etwa 3 Tagen mit Heizbetrieb selbst die Verzögerung, die die
+  Messungen am besten erklärt (0–360 min). Siehe "ML Wärmeabgabe-Verzögerung";
+  der Titel zeigt, ob der Wert gelernt oder der Startwert ist
 - **Ändern**: Wirkt sofort; ein gelernter Wert entfällt und wird innerhalb von
   6 Stunden neu bestimmt. Ändert sich die Verzögerung um 60 Minuten oder mehr,
   beginnt das Gebäudemodell neu beim gewählten Gebäudetyp (mit der Hälfte der
