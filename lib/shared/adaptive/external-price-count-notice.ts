@@ -5,7 +5,7 @@ import type { NoticeTarget } from '../deprecated-card-notice';
 import type { PriceInputInterval } from './external-price-input';
 
 /**
- * v3.17.0: tells the user when the number of energy prices does not match the setting price_input_interval.
+ * v3.18.0: tells the user when the number of energy prices does not match the setting price_input_interval.
  * The prices are used as they are: the number is a strong hint, not proof (at 16:00, 32 prices are the hours
  * until the end of tomorrow or the quarters until the end of today).
  */

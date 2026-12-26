@@ -239,7 +239,7 @@ export class RollingCOPCalculator {
     };
   }
 
-  /** Restore stored totals. The separate COP values of versions before 3.17.0 hold no usable totals. */
+  /** Restore stored totals. The separate COP values of versions before 3.18.0 hold no usable totals. */
   public importData(data: unknown): void {
     const stored = data as Partial<RollingCOPData> | null | undefined;
     if (stored?.version !== 2 || !Array.isArray(stored.hours)) return;

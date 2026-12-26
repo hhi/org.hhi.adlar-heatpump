@@ -3,7 +3,7 @@
 **Status:** Geïmplementeerd; niet getest op een echte Homey
 **Datum:** 2026-12-23
 **Beslissers:** -
-**Versie:** 3.17.0
+**Versie:** 3.18.0
 **Gerelateerd:** [rolling-cop-architecture.md](../Dev%20support/Architectural%20overview/rolling-cop-architecture.md)
 
 **Raakt:** alle drie drivers (Tuya, Aurora I/II via Modbus, Aurora III).

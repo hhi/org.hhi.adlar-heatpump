@@ -64,7 +64,7 @@ The store key is `rolling_cop_data`:
 
 An hour holds: hours since 1970 (UTC), heat (Wh), electricity (Wh), measured seconds, estimated seconds, and estimated
 COP times seconds. There are at most 720 hours, which is below 40 kB. The data is written every 5 minutes when something
-was added, and on shutdown. Data of versions before 3.17.0 (`dataPoints`) is ignored.
+was added, and on shutdown. Data of versions before 3.18.0 (`dataPoints`) is ignored.
 
 ## Flow cards
 

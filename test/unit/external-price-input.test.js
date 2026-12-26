@@ -1,5 +1,5 @@
 /**
- * v3.17.0: prices per quarter and all-in prices (settings price_input_interval and price_input_type).
+ * v3.18.0: prices per quarter and all-in prices (settings price_input_interval and price_input_type).
  * The conversion itself, and the flow card of all three drivers with the real optimizer.
  */
 
