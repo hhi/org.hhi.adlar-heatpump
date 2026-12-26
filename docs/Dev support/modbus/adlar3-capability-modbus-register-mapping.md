@@ -147,6 +147,7 @@ Deze registers worden gelezen en zijn zichtbaar in de dashboards, maar hebben ge
 | Prijsoptimalisatie | `adlar_energy_price_*`, `adlar_price_forecast_*`, `adlar_cheapest_block_start`, `adlar_price_savings_potential`, `energy_prices_data` | energy price optimizer |
 | Adaptieve regeling en gebouwmodel | `adlar_simulated_target`, `adaptive_control_diagnostics`, `cop_optimizer_diagnostics`, `adlar_building_*`, `building_*` | adaptive/building services |
 | Defrost-statistiek | `adlar_defrost_count_24h`, `adlar_defrost_minutes_24h`, `defrost_active_power` | defrost learner / flow-card service |
+| Compressortellers | `adlar_compressor_starts_total`, `adlar_compressor_hours_total` | `CompressorTracker` (volgt uit de compressorfrequentie, `3-79`) |
 | Verbinding/status | `adlar_connection_status`, `adlar_connection_active`, `adlar_daily_disconnect_count` | service coordinator |
 
 ## Aandachtspunten

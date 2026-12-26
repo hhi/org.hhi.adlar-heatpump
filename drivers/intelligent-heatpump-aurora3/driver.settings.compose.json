@@ -283,6 +283,58 @@
     ]
   },
   {
+    "id": "compressor_counters",
+    "type": "group",
+    "label": {
+      "en": "Compressor counters: starting values",
+      "nl": "Compressortellers: startwaarden",
+      "de": "Kompressorzähler: Startwerte",
+      "fr": "Compteurs du compresseur : valeurs de départ"
+    },
+    "children": [
+      {
+        "id": "compressor_starts_before",
+        "type": "number",
+        "label": {
+          "en": "Compressor starts before the app",
+          "nl": "Compressorstarts vóór de app",
+          "de": "Kompressorstarts vor der App",
+          "fr": "Démarrages du compresseur avant l'application"
+        },
+        "hint": {
+          "en": "The app counts from the moment this sensor appeared. Enter how many starts the heat pump had made before that; they are added to Compressor starts (total). If you know today's total, enter that total minus what the app has counted itself. You can correct it at any time. Insights shows the added amount as a one-time jump.",
+          "nl": "De app telt vanaf het moment dat deze sensor erbij kwam. Vul in hoeveel starts de warmtepomp daarvoor al had gemaakt; die komen bij Compressorstarts (totaal). Weet je het totaal van nu, vul dan dat totaal in min wat de app zelf al heeft geteld. Je kunt het altijd nog corrigeren. In Insights zie je de verhoging als een eenmalige sprong.",
+          "de": "Die App zählt ab dem Moment, in dem dieser Sensor hinzukam. Geben Sie ein, wie viele Starts die Wärmepumpe davor schon hatte; sie werden zu Kompressorstarts (gesamt) addiert. Wenn Sie die heutige Gesamtzahl kennen, geben Sie diese abzüglich der eigenen Zählung der App ein. Sie können es jederzeit korrigieren. Insights zeigt die Erhöhung als einmaligen Sprung.",
+          "fr": "L'application compte à partir du moment où ce capteur a été ajouté. Indiquez combien de démarrages la pompe à chaleur avait déjà effectués ; ils sont ajoutés à Démarrages du compresseur (total). Si vous connaissez le total actuel, indiquez ce total moins ce que l'application a compté elle-même. Vous pouvez le corriger à tout moment. Insights montre l'augmentation comme un saut unique."
+        },
+        "value": 0,
+        "min": 0,
+        "max": 1000000,
+        "step": 1
+      },
+      {
+        "id": "compressor_hours_before",
+        "type": "number",
+        "label": {
+          "en": "Compressor running hours before the app",
+          "nl": "Draaiuren compressor vóór de app",
+          "de": "Kompressor-Betriebsstunden vor der App",
+          "fr": "Heures de marche du compresseur avant l'application"
+        },
+        "hint": {
+          "en": "Added to Compressor running hours (total). In hours, with at most one decimal.",
+          "nl": "Komt bij Draaiuren compressor (totaal). In uren, met hooguit één decimaal.",
+          "de": "Wird zu Kompressor-Betriebsstunden (gesamt) addiert. In Stunden, mit höchstens einer Dezimalstelle.",
+          "fr": "Ajouté à Heures de marche du compresseur (total). En heures, avec une décimale au maximum."
+        },
+        "value": 0,
+        "min": 0,
+        "max": 1000000,
+        "step": 0.1
+      }
+    ]
+  },
+  {
     "id": "features",
     "type": "group",
     "label": {

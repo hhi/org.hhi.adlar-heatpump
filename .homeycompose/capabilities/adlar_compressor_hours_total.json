@@ -1,0 +1,29 @@
+{
+    "id": "adlar_compressor_hours_total",
+    "type": "number",
+    "title": {
+        "en": "Compressor running hours (total)",
+        "nl": "Draaiuren compressor (totaal)",
+        "de": "Kompressor-Betriebsstunden (gesamt)",
+        "fr": "Heures de marche du compresseur (total)"
+    },
+    "units": {
+        "en": "h",
+        "nl": "h",
+        "de": "h",
+        "fr": "h"
+    },
+    "getable": true,
+    "setable": false,
+    "uiComponent": "sensor",
+    "insights": true,
+    "insightsTitle": {
+        "en": "Compressor running hours (total)",
+        "nl": "Draaiuren compressor (totaal)",
+        "de": "Kompressor-Betriebsstunden (gesamt)",
+        "fr": "Heures de marche du compresseur (total)"
+    },
+    "icon": "/assets/compressor-hours.svg",
+    "decimals": 1,
+    "min": 0
+}

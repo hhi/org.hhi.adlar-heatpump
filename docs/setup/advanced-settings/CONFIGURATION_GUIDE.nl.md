@@ -178,6 +178,17 @@ Deze instellingen bepalen welke functies zichtbaar zijn in de Homey app interfac
   2. **Prioriteit 2**: Interne sensoren (indien beschikbaar)
 - **Homey Energy Dashboard**: Apparaat verschijnt automatisch met accurate data
 
+### Compressortellers: startwaarden (v3.18.0+)
+
+De warmtepomp geeft zelf niet door hoe vaak de compressor startte en hoelang hij draaide. De app telt daarom mee vanaf het moment dat de sensoren **Compressorstarts (totaal)** en **Draaiuren compressor (totaal)** erbij kwamen. Beide sensoren staan ook in Insights.
+
+- **Compressorstarts vóór de app** en **Draaiuren compressor vóór de app**: vul in wat de warmtepomp daarvoor al had gedaan
+- **Standaard**: 0
+- **Weet je het totaal van nu?** Vul dat totaal in min wat de app zelf al heeft geteld
+- **Corrigeren**: kan altijd; de eigen telling van de app verandert niet
+- **Insights**: de verhoging is te zien als een eenmalige sprong
+- **Geen verbinding**: tijd zonder metingen telt niet mee als draaitijd, dus de app kan iets lager uitkomen dan de warmtepomp zelf
+
 ---
 
 ## 4. Flow Kaart Afhandeling

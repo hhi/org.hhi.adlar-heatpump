@@ -48,6 +48,8 @@
     "measure_voltage.bv",
     "measure_voltage.cv",
     "adlar_state_compressor_state",
+    "adlar_compressor_starts_total",
+    "adlar_compressor_hours_total",
     "adlar_state_defrost_state",
     "defrost_active_power",
     "adlar_defrost_count_24h",

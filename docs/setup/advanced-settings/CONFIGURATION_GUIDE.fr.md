@@ -178,6 +178,17 @@ Ces paramètres déterminent quelles fonctionnalités sont visibles dans l'inter
   2. **Priorité 2** : Capteurs internes (si disponibles)
 - **Tableau de Bord Énergie Homey** : L'appareil apparaît automatiquement avec des données précises
 
+### Compteurs du compresseur : valeurs de départ (v3.18.0+)
+
+La pompe à chaleur n'indique pas combien de fois le compresseur a démarré ni combien de temps il a fonctionné. L'application compte donc à partir du moment où les capteurs **Démarrages du compresseur (total)** et **Heures de marche du compresseur (total)** ont été ajoutés. Les deux capteurs figurent aussi dans Insights.
+
+- **Démarrages du compresseur avant l'application** et **Heures de marche du compresseur avant l'application** : indiquez ce que la pompe à chaleur avait déjà effectué
+- **Par défaut** : 0
+- **Vous connaissez le total actuel ?** Indiquez ce total moins ce que l'application a compté elle-même
+- **Corriger** : possible à tout moment ; le comptage propre à l'application ne change pas
+- **Insights** : l'augmentation apparaît comme un saut unique
+- **Pas de connexion** : le temps sans mesures ne compte pas comme temps de marche ; l'application peut donc afficher un peu moins que la pompe à chaleur elle-même
+
 ---
 
 ## 4. Gestion des Cartes de Flux

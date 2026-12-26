@@ -178,6 +178,17 @@ These settings determine which features are visible in the Homey app interface. 
   2. **Priority 2**: Internal sensors (if available)
 - **Homey Energy Dashboard**: Device appears automatically with accurate data
 
+### Compressor counters: starting values (v3.18.0+)
+
+The heat pump does not report how often the compressor started or how long it ran. The app therefore counts from the moment the sensors **Compressor starts (total)** and **Compressor running hours (total)** appeared. Both sensors are also in Insights.
+
+- **Compressor starts before the app** and **Compressor running hours before the app**: enter what the heat pump had done before that
+- **Default**: 0
+- **Do you know today's total?** Enter that total minus what the app has counted itself
+- **Correcting**: possible at any time; the app's own count does not change
+- **Insights**: the added amount shows as a one-time jump
+- **No connection**: time without measurements does not count as running time, so the app can end up slightly lower than the heat pump itself
+
 ---
 
 ## 4. Flow Card Handling
