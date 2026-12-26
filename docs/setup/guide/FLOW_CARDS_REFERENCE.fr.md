@@ -834,8 +834,7 @@ Tokens: Délai (heures), COP attendu, COP actuel, Conseil
 **Exemple:** recevez le conseil basé sur la température extérieure prévue :
 attendre parce qu'il fera plus chaud et donc plus efficace plus tard, ou
 chauffer maintenant. La carte se déclenche quand le conseil change. Nécessite
-les prévisions météo dans les réglages. Le texte du conseil est actuellement
-toujours en néerlandais.
+les prévisions météo dans les réglages.
 
 ```text
 QUAND Conseil de chauffage prévisionnel disponible
@@ -2054,7 +2053,8 @@ contrôle adaptatif de la température
 intérieure. Envoyez-la à chaque changement d'un capteur de pièce, de préférence
 avec le token du capteur. Si la valeur reste identique pendant 12 heures,
 l'application le signale ; après 24 heures, le contrôle ne corrige plus dessus.
-Si vous saisissez une valeur vous-même, utilisez un point (21.5).
+Si vous saisissez une valeur vous-même, vous pouvez utiliser une virgule ou un
+point.
 
 ```text
 QUAND La température a changé (capteur du salon)

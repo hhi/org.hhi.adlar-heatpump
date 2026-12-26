@@ -8,6 +8,7 @@ import { TuyaErrorCategorizer } from '../../shared/error-types';
 import { reportUnexpectedPriceCount } from '../../shared/adaptive/external-price-count-notice';
 import { resolvePriceInput, toHourlyMarketPrices } from '../../shared/adaptive/external-price-input';
 import { EnergyPriceOptimizer } from '../adaptive/energy-price-optimizer';
+import { parseFlowNumber } from '../../shared/utils/flow-number';
 import { estimatePreHeatDuration, type PreHeatConditions } from '../../shared/utils/preheat-calculator';
 import { CapabilityCategories } from '../types/shared-interfaces';
 import { PerformanceReportService } from './performance-report-service';
@@ -1098,7 +1099,7 @@ export class FlowCardManagerService {
           if (typeof temperatureValueRaw === 'number') {
             temperatureValue = temperatureValueRaw;
           } else if (typeof temperatureValueRaw === 'string') {
-            temperatureValue = parseFloat(temperatureValueRaw);
+            temperatureValue = parseFlowNumber(temperatureValueRaw);
           } else {
             throw new Error('Temperature value must be a number or numeric string');
           }

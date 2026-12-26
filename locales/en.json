@@ -303,6 +303,11 @@
     "view_unit": "Unit",
     "no_unit": "No unit"
   },
+  "forecast_advice": {
+    "wait": "Wait __hours__h, __percent__% more efficient at __temperature__°C",
+    "heat_now": "Heat now, __percent__% less efficient in __hours__h",
+    "no_benefit": "No benefit from the forecast"
+  },
   "flow_notices": {
     "savings_above_deprecated": "The condition 'Insight savings are above threshold' no longer works: it is always false, and inverted ('aren't above') always true. Remove it from your flows.",
     "price_count_per_hour": "__count__ energy prices received, while 'Per hour' is chosen. Are these prices per quarter of an hour? Then choose 'Per quarter of an hour' under 'Supplied prices: period' in the settings.",

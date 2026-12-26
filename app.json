@@ -4442,19 +4442,19 @@
         "title": {
           "en": "Inlet temperature changed",
           "nl": "Waterintredetemperatuur gewijzigd",
-          "de": "Vorlauftemperatur geändert",
+          "de": "Rücklauftemperatur geändert",
           "fr": "Température d'entrée changée"
         },
         "titleFormatted": {
           "en": "Inlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Waterintredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température d'entrée changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water inlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer waterintredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température d'entrée d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -4521,7 +4521,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4533,19 +4533,19 @@
         "title": {
           "en": "Inlet temperature changed",
           "nl": "Waterintredetemperatuur gewijzigd",
-          "de": "Vorlauftemperatur geändert",
+          "de": "Rücklauftemperatur geändert",
           "fr": "Température d'entrée changée"
         },
         "titleFormatted": {
           "en": "Inlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Waterintredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température d'entrée changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water inlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer waterintredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température d'entrée d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "highlight": true,
@@ -4613,7 +4613,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4625,19 +4625,19 @@
         "title": {
           "en": "Inlet temperature changed",
           "nl": "Waterintredetemperatuur gewijzigd",
-          "de": "Vorlauftemperatur geändert",
+          "de": "Rücklauftemperatur geändert",
           "fr": "Température d'entrée changée"
         },
         "titleFormatted": {
           "en": "Inlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Waterintredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température d'entrée changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water inlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer waterintredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température d'entrée d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -4704,7 +4704,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4717,13 +4717,13 @@
         "title": {
           "en": "Inlet temperature has changed",
           "nl": "Waterintredetemperatuur is veranderd",
-          "de": "Vorlauftemperatur hat sich geändert",
+          "de": "Rücklauftemperatur hat sich geändert",
           "fr": "La température d'entrée a changé"
         },
         "hint": {
           "en": "Triggers when water inlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de waterintredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température d'entrée d'eau change d'au moins 0,5°C"
         },
         "highlight": true,
@@ -4741,7 +4741,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4752,7 +4752,7 @@
             "title": {
               "en": "Previous inlet temperature",
               "nl": "Vorige waterintredetemperatuur",
-              "de": "Vorherige Vorlauftemperatur",
+              "de": "Vorherige Rücklauftemperatur",
               "fr": "Température d'entrée précédente"
             },
             "example": 44.8
@@ -4775,13 +4775,13 @@
         "title": {
           "en": "Inlet temperature is changed",
           "nl": "Waterintredetemperatuur is veranderd",
-          "de": "Vorlauftemperatur hat sich geändert",
+          "de": "Rücklauftemperatur hat sich geändert",
           "fr": "La température d'entrée a changé"
         },
         "hint": {
           "en": "Triggers when water inlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de waterintredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température d'entrée d'eau change d'au moins 0,5°C"
         },
         "args": [
@@ -4798,7 +4798,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4809,7 +4809,7 @@
             "title": {
               "en": "Previous inlet temperature",
               "nl": "Vorige waterintredetemperatuur",
-              "de": "Vorherige Vorlauftemperatur",
+              "de": "Vorherige Rücklauftemperatur",
               "fr": "Température d'entrée précédente"
             },
             "example": 44.8
@@ -5227,19 +5227,19 @@
         "title": {
           "en": "Outlet temperature changed",
           "nl": "Wateruittredetemperatuur gewijzigd",
-          "de": "Rücklauftemperatur geändert",
+          "de": "Vorlauftemperatur geändert",
           "fr": "Température de sortie changée"
         },
         "titleFormatted": {
           "en": "Outlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Wateruittredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température de sortie changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water outlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer wateruittredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température de sortie d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -5306,7 +5306,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5318,19 +5318,19 @@
         "title": {
           "en": "Outlet temperature changed",
           "nl": "Wateruittredetemperatuur gewijzigd",
-          "de": "Rücklauftemperatur geändert",
+          "de": "Vorlauftemperatur geändert",
           "fr": "Température de sortie changée"
         },
         "titleFormatted": {
           "en": "Outlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Wateruittredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température de sortie changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water outlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer wateruittredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température de sortie d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "highlight": true,
@@ -5398,7 +5398,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5410,19 +5410,19 @@
         "title": {
           "en": "Outlet temperature changed",
           "nl": "Wateruittredetemperatuur gewijzigd",
-          "de": "Rücklauftemperatur geändert",
+          "de": "Vorlauftemperatur geändert",
           "fr": "Température de sortie changée"
         },
         "titleFormatted": {
           "en": "Outlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Wateruittredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température de sortie changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water outlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer wateruittredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température de sortie d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -5489,7 +5489,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5502,13 +5502,13 @@
         "title": {
           "en": "Outlet temperature has changed",
           "nl": "Wateruittredetemperatuur is veranderd",
-          "de": "Rücklauftemperatur hat sich geändert",
+          "de": "Vorlauftemperatur hat sich geändert",
           "fr": "La température de sortie a changé"
         },
         "hint": {
           "en": "Triggers when water outlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de wateruittredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température de sortie d'eau change d'au moins 0,5°C"
         },
         "highlight": true,
@@ -5526,7 +5526,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5537,7 +5537,7 @@
             "title": {
               "en": "Previous outlet temperature",
               "nl": "Vorige wateruittredetemperatuur",
-              "de": "Vorherige Rücklauftemperatur",
+              "de": "Vorherige Vorlauftemperatur",
               "fr": "Température de sortie précédente"
             },
             "example": 24.8
@@ -5560,13 +5560,13 @@
         "title": {
           "en": "Outlet temperature is changed",
           "nl": "Wateruittredetemperatuur is veranderd",
-          "de": "Rücklauftemperatur hat sich geändert",
+          "de": "Vorlauftemperatur hat sich geändert",
           "fr": "La température de sortie a changé"
         },
         "hint": {
           "en": "Triggers when water outlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de wateruittredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température de sortie d'eau change d'au moins 0,5°C"
         },
         "args": [
@@ -5583,7 +5583,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5594,7 +5594,7 @@
             "title": {
               "en": "Previous outlet temperature",
               "nl": "Vorige wateruittredetemperatuur",
-              "de": "Vorherige Rücklauftemperatur",
+              "de": "Vorherige Vorlauftemperatur",
               "fr": "Température de sortie précédente"
             },
             "example": 24.8

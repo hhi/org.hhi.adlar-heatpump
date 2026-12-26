@@ -8,6 +8,7 @@ import { TuyaErrorCategorizer } from '../../shared/error-types';
 import { reportUnexpectedPriceCount } from '../../shared/adaptive/external-price-count-notice';
 import { resolvePriceInput, toHourlyMarketPrices } from '../../shared/adaptive/external-price-input';
 import { EnergyPriceOptimizer } from '../../modbus/adaptive/energy-price-optimizer';
+import { parseFlowNumber } from '../../shared/utils/flow-number';
 import { estimatePreHeatDuration } from '../../shared/utils/preheat-calculator';
 import { clampIndoorTarget } from '../../shared/utils/indoor-target';
 import type { BuildingInsightsService, InsightCategory } from './building-insights-service';
@@ -1189,7 +1190,7 @@ export class FlowCardManagerService {
       const calculateCurveListener = calculateCurveCard.registerRunListener(async (args) => {
         this.logger('FlowCardManagerService: Calculate curve value action triggered', { args });
 
-        const inputValue = parseFloat(String(args.input_value));
+        const inputValue = parseFlowNumber(String(args.input_value));
         if (Number.isNaN(inputValue) || !Number.isFinite(inputValue)) {
           throw new Error(`Invalid input value: '${args.input_value}'. Must be a number.`);
         }
@@ -1326,7 +1327,7 @@ export class FlowCardManagerService {
           if (typeof temperatureValueRaw === 'number') {
             temperatureValue = temperatureValueRaw;
           } else if (typeof temperatureValueRaw === 'string') {
-            temperatureValue = parseFloat(temperatureValueRaw);
+            temperatureValue = parseFlowNumber(temperatureValueRaw);
           } else {
             throw new Error('Temperature value must be a number or numeric string');
           }
