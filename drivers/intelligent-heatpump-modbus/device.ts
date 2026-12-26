@@ -241,6 +241,7 @@ class AdlarModbusDevice extends Homey.Device {
     await this._ensureAccessCode();
     await this._ensureCapabilities();
     await this._migrateFanUnit();
+    await this._migrateBufferSensorTitle();
     await this._applyPowerCapabilities(settings.enable_power_measurements ?? true);
 
     await this._logRestoreDiagnostics();
@@ -485,12 +486,24 @@ class AdlarModbusDevice extends Homey.Device {
     }
   }
 
-  /**
-   * Migration: the fan value (0x0041) is in Hz, not RPM. Homey keeps the capability options from
-   * pairing, so existing devices get the title and unit from the driver manifest once.
-   */
+  /** Migration: the fan value (0x0041) is in Hz, not RPM. */
   private async _migrateFanUnit(): Promise<void> {
-    const capability = 'adlar_fan_speed';
+    await this._adoptManifestOptions('adlar_fan_speed', 'units');
+  }
+
+  /**
+   * Migration v3.18.1: register 0x0074 (T10) also reports a value when no sensor is mounted in a
+   * buffer tank, so the name no longer says that it is the temperature of the tank.
+   */
+  private async _migrateBufferSensorTitle(): Promise<void> {
+    await this._adoptManifestOptions('measure_temperature.buffer_tank', 'title');
+  }
+
+  /**
+   * Homey keeps the capability options from pairing. When `key` differs from the driver manifest, an
+   * existing device gets the options from the manifest; its other options stay.
+   */
+  private async _adoptManifestOptions(capability: string, key: 'title' | 'units'): Promise<void> {
     if (!this.hasCapability(capability)) return;
     const options = this.driver.manifest?.capabilitiesOptions?.[capability] as Record<string, unknown> | undefined;
     if (!options) return;
@@ -501,13 +514,13 @@ class AdlarModbusDevice extends Homey.Device {
     } catch {
       // No options stored yet
     }
-    if (JSON.stringify(current.units) === JSON.stringify(options.units)) return;
+    if (JSON.stringify(current[key]) === JSON.stringify(options[key])) return;
 
     try {
       await this.setCapabilityOptions(capability, { ...current, ...options });
-      this.logger.info('Migration: fan value is now shown in Hz');
+      this.logger.info(`Migration: updated the ${key} of ${capability}`);
     } catch (error) {
-      this.logger.warn('Migration: failed to set the fan unit to Hz:', error);
+      this.logger.warn(`Migration: failed to update the ${key} of ${capability}:`, error);
     }
   }
 

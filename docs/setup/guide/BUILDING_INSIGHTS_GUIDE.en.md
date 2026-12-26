@@ -262,11 +262,11 @@ insight then names the time for 2 °C at the current weather, for example
 **Example Recommendation:**
 > "Change building profile to 'heavy' in device settings for faster learning and better initial parameters"
 
-**Note (v3.7.0+):** with a buffer tank or floor heating, first set
-**Emitter System** and **Buffer Tank** (under **Building Model Learning**) and
-wait a few days with heating. Without that emitter delay, the thermal mass (C)
-and the time constant (τ) appear too large, and this insight wrongly points to
-a heavier profile. See
+**Note (v3.7.0+):** with floor heating, or a buffer tank that the warm water
+goes through first, first set **Emitter System** and **Buffer Tank** (under
+**Building Model Learning**) and wait a few days with heating. Without that
+emitter delay, the thermal mass (C) and the time constant (τ) appear too large,
+and this insight wrongly points to a heavier profile. See
 [Emitter System and Buffer Tank](../advanced-settings/CONFIGURATION_GUIDE.en.md#emitter-system-and-buffer-tank-v370).
 
 **Profile Characteristics:**

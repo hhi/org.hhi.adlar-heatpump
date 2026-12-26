@@ -70,7 +70,7 @@ Important nuance:
 | `measure_temperature.ipm` | `IPM temperatuur` | extra internal sensor |
 | `measure_temperature.plate_hx` | `Plaatwarmtewisselaar temperatuur` | extra internal sensor |
 | `measure_temperature.dhw_return` | `Warmwater retourtemperatuur` | extra hydronic sensor |
-| `measure_temperature.buffer_tank` | `Buffervat temperatuur` | extra hydronic sensor |
+| `measure_temperature.buffer_tank` | `Buffersensor (T10)` | extra hydronic sensor |
 | `measure_temperature.total_outlet` | `Totaal uitlaattemperatuur water` | extra hydronic sensor |
 | `measure_temperature.zone1_mix` | `Zone 1 mengtemperatuur` | extra zone sensor |
 | `measure_temperature.zone2` | `Zone 2 temperatuur` | extra zone sensor |

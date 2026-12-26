@@ -71,6 +71,11 @@ ADR-064 §3.2 zag in de simulatie al dat een afgiftevertraging van 3 uur C naar
 de grens drijft. De waarde voor de testinstallatie in ADR-064 O6 ("15–60 min")
 hield geen rekening met het buffervat.
 
+**Aanvulling (3.18.1):** deze berekening gaat ervan uit dat het warme water eerst
+door het buffervat gaat en daarna pas naar de radiatoren. Of dat op de
+testinstallatie zo is, is destijds niet nagegaan. Komt het water eerst bij de
+radiatoren, dan houdt het vat de warmte niet tegen en telt het niet mee.
+
 ### 1.3 Beschikbare metingen
 
 - De buffersensor van de Aurora II (T10, register 0x0074) zit op de
@@ -118,6 +123,9 @@ gedrag van de kamer blijken.
 - Een modus zonder verwarmingscircuit (alleen tapwater, koeling) of een ontbrekende
   waarde laat het eerder gevonden afgiftesysteem staan. Anders zou een tijdelijke
   tapwatermodus de geleerde vertraging laten vervallen.
+- De liters tellen alleen als het warme water eerst door het buffervat gaat. In
+  andere gevallen, of als de plaats onbekend is, blijft de instelling 0. De
+  uitleg bij de instelling zegt dat sinds 3.18.1.
 - De regel van 1 min/L hoort bij een afgifte van ~0,07 kW/°C. Hij is grof: de
   afgifte per graad verschilt per huis ongeveer een factor 4. Het leren (D3)
   corrigeert dat.

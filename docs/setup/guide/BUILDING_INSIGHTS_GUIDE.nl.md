@@ -262,11 +262,11 @@ afgelopen week. Het inzicht noemt dan de tijd voor 2 °C bij het weer van nu, bi
 **Voorbeeld Aanbeveling:**
 > "Wijzig gebouwprofiel naar 'zwaar' in apparaatinstellingen voor sneller leren en betere initiële parameters"
 
-**Let op (v3.7.0+):** heb je een buffervat of vloerverwarming, vul dan eerst
-**Afgiftesysteem** en **Buffervat** in (onder **Gebouwmodel Leren**) en wacht
-een paar dagen met verwarming. Zonder die afgiftevertraging lijken de
-thermische massa (C) en de tijdsconstante (τ) te groot, en wijst deze melding
-ten onrechte op een zwaarder profiel. Zie
+**Let op (v3.7.0+):** heb je vloerverwarming, of een buffervat waar het warme
+water eerst doorheen gaat, vul dan eerst **Afgiftesysteem** en **Buffervat** in
+(onder **Gebouwmodel Leren**) en wacht een paar dagen met verwarming. Zonder die
+afgiftevertraging lijken de thermische massa (C) en de tijdsconstante (τ) te
+groot, en wijst deze melding ten onrechte op een zwaarder profiel. Zie
 [Afgiftesysteem en buffervat](../advanced-settings/CONFIGURATION_GUIDE.nl.md#afgiftesysteem-en-buffervat-v370).
 
 **Profiel Kenmerken:**

@@ -502,12 +502,27 @@ Machine learning algorithm that learns the thermal properties of your home.
   heating. Radiators start at 30 min, floor heating at 180 min. Automatic takes
   the control mode (Positional – Radiators/Floor heating), otherwise the heat
   pump mode when it tells floor from radiators; otherwise 60 min
-- **Buffer tank**: Volume in litres (0–2000, default 0). Each litre adds 1
-  minute
-- **Example**: Radiators with a 120 litre buffer tank: 30 + 120 = 150 min
-- **Learning**: After about 3 days of heating the model chooses the delay that
-  explains the measurements best (0–360 min). See "ML Emitter Delay"; the title
-  says whether the value is learned or the start value
+- **Buffer tank**: Volume in litres (0–2000, default 0). Enter the volume in
+  litres only if the warm water from the heat pump goes through the buffer tank
+  first, and only then to the radiators or underfloor heating. With zone control
+  this is often the case. Leave it at 0 if the water goes to the radiators or
+  underfloor heating first, if you have no buffer tank, or if you do not know.
+
+  ```text
+  Enter the litres:  heat pump → buffer tank → radiators or floor → back
+  Leave it at 0:     heat pump → radiators or floor → buffer tank → back
+  ```
+
+  With a tank in between, it takes longer for the heat to reach the room. The
+  app starts with 1 extra minute per litre. If 'Enable building model learning'
+  is on, it then learns the actual time itself.
+- **Example**: Radiators and a 120 litre tank that the warm water goes through
+  first: 30 + 120 = 150 min. If the water goes to the radiators first, it stays
+  30 min
+- **Learning**: If 'Enable building model learning' is on, after about 3 days of
+  heating the model chooses the delay that explains the measurements best (0–360
+  min). See "ML Emitter Delay"; the title says whether the value is learned or
+  the start value
 - **Changing**: Takes effect immediately; a learned value is dropped and
   determined again within 6 hours. If the delay changes by 60 minutes or more,
   the building model starts again from the selected building type (keeping half

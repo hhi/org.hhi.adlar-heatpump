@@ -507,14 +507,29 @@ Machine-Learning-Algorithmus, der die thermischen Eigenschaften Ihres Hauses ler
   Automatisch nimmt den Regelmodus (Positionell – Heizkörper/Fußbodenheizung),
   sonst den Modus der Wärmepumpe, wenn dieser Fußboden und Heizkörper
   unterscheidet; sonst 60 min
-- **Pufferspeicher**: Inhalt in Litern (0–2000, Standard 0). Jeder Liter addiert
-  1 Minute
-- **Beispiel**: Heizkörper mit einem Pufferspeicher von 120 Litern: 30 + 120 =
-  150 min
-- **Lernen**: Nach etwa 3 Tagen mit Heizbetrieb wählt das Modell selbst die
-  Verzögerung, die die Messungen am besten erklärt (0–360 min). Siehe
-  "ML Wärmeabgabe-Verzögerung"; der Titel zeigt, ob der Wert gelernt oder der
-  Startwert ist
+- **Pufferspeicher**: Inhalt in Litern (0–2000, Standard 0). Tragen Sie den
+  Inhalt in Litern nur ein, wenn das warme Wasser von der Wärmepumpe zuerst
+  durch den Pufferspeicher fließt und erst danach zu den Heizkörpern oder zur
+  Fußbodenheizung. Bei einer Zonenregelung ist das oft so. Lassen Sie 0 stehen,
+  wenn das Wasser zuerst zu den Heizkörpern oder zur Fußbodenheizung fließt,
+  wenn Sie keinen Pufferspeicher haben oder wenn Sie es nicht wissen.
+
+  ```text
+  Liter eintragen:   Wärmepumpe → Pufferspeicher → Heizkörper oder Fußboden → zurück
+  0 stehen lassen:   Wärmepumpe → Heizkörper oder Fußboden → Pufferspeicher → zurück
+  ```
+
+  Mit einem Speicher dazwischen dauert es länger, bis die Wärme im Raum ist. Die
+  App rechnet zunächst mit 1 Minute zusätzlich pro Liter. Ist
+  „Gebäudemodell-Lernen aktivieren“ eingeschaltet, lernt sie die tatsächliche
+  Zeit danach selbst.
+- **Beispiel**: Heizkörper und ein Speicher mit 120 Litern, durch den das warme
+  Wasser zuerst fließt: 30 + 120 = 150 min. Fließt das Wasser zuerst zu den
+  Heizkörpern, bleibt es bei 30 min
+- **Lernen**: Ist „Gebäudemodell-Lernen aktivieren“ eingeschaltet, wählt das
+  Modell nach etwa 3 Tagen mit Heizbetrieb selbst die Verzögerung, die die
+  Messungen am besten erklärt (0–360 min). Siehe "ML Wärmeabgabe-Verzögerung";
+  der Titel zeigt, ob der Wert gelernt oder der Startwert ist
 - **Ändern**: Wirkt sofort; ein gelernter Wert entfällt und wird innerhalb von
   6 Stunden neu bestimmt. Ändert sich die Verzögerung um 60 Minuten oder mehr,
   beginnt das Gebäudemodell neu beim gewählten Gebäudetyp (mit der Hälfte der

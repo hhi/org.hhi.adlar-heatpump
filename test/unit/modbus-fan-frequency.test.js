@@ -90,3 +90,17 @@ test('an existing device gets the Hz label once and keeps its other options', as
 test('a refused option write does not stop the device', async () => {
   await fakeDevice({}, { fail: true }).device._migrateFanUnit();
 });
+
+test('an existing device gets the new name of the buffer sensor once', async () => {
+  const capability = 'measure_temperature.buffer_tank';
+  for (const initial of [undefined, {}, { title: { nl: 'Buffervat temperatuur' }, custom: 1 }]) {
+    const fake = fakeDevice(initial);
+    await fake.device._migrateBufferSensorTitle();
+    await fake.device._migrateBufferSensorTitle();
+    assert.deepEqual(fake.writes, [capability]);
+    assert.deepEqual(fake.options().title, manifest.capabilitiesOptions[capability].title);
+    assert.equal(fake.options().title.nl, 'Buffersensor (T10)');
+    assert.equal(fake.options().custom, initial?.custom);
+  }
+  await fakeDevice({}, { fail: true }).device._migrateBufferSensorTitle();
+});
