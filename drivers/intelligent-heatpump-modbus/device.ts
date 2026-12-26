@@ -492,7 +492,7 @@ class AdlarModbusDevice extends Homey.Device {
   }
 
   /**
-   * Migration v3.18.1: register 0x0074 (T10) also reports a value when no sensor is mounted in a
+   * Migration v3.18.0: register 0x0074 (T10) also reports a value when no sensor is mounted in a
    * buffer tank, so the name no longer says that it is the temperature of the tank.
    */
   private async _migrateBufferSensorTitle(): Promise<void> {
