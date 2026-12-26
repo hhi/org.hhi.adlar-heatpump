@@ -396,10 +396,10 @@
     },
     "measure_temperature.buffer_tank": {
       "title": {
-        "en": "Buffer tank temperature",
-        "nl": "Buffervat temperatuur",
-        "de": "Pufferspeichertemperatur",
-        "fr": "Température du ballon tampon"
+        "en": "Buffer sensor (T10)",
+        "nl": "Buffersensor (T10)",
+        "de": "Puffersensor (T10)",
+        "fr": "Sonde tampon (T10)"
       }
     },
     "measure_temperature.total_outlet": {

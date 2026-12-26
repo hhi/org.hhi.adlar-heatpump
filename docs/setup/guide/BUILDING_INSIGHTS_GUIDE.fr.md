@@ -263,12 +263,12 @@ temps pour 2 °C avec la météo actuelle, par exemple
 **Exemple de recommandation :**
 > « Changez le profil de bâtiment vers 'lourd' dans les paramètres de l'appareil pour un apprentissage plus rapide et de meilleurs paramètres initiaux »
 
-**Remarque (v3.7.0+) :** avec un ballon tampon ou un plancher chauffant,
-réglez d'abord **Système d'Émission** et **Ballon Tampon** (sous
-**Apprentissage du Modèle de Bâtiment**) et attendez quelques jours de
-chauffage. Sans ce retard d'émission, la masse thermique (C) et la constante
-de temps (τ) paraissent trop grandes, et ce message suggère à tort un profil
-plus lourd. Voir
+**Remarque (v3.7.0+) :** avec un plancher chauffant, ou un ballon tampon que
+l'eau chaude traverse d'abord, réglez d'abord **Système d'Émission** et **Ballon
+Tampon** (sous **Apprentissage du Modèle de Bâtiment**) et attendez quelques
+jours de chauffage. Sans ce retard d'émission, la masse thermique (C) et la
+constante de temps (τ) paraissent trop grandes, et ce message suggère à tort un
+profil plus lourd. Voir
 [Système d'Émission et Ballon Tampon](../advanced-settings/CONFIGURATION_GUIDE.fr.md#système-démission-et-ballon-tampon-v370).
 
 **Caractéristiques des profils :**

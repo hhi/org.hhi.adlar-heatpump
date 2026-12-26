@@ -517,10 +517,24 @@ Algorithme d'apprentissage automatique qui apprend les propriétés thermiques d
   à 180 min. Automatique prend le mode de régulation (Positionnel –
   Radiateurs/Plancher chauffant), sinon le mode de la pompe à chaleur s'il
   distingue plancher et radiateurs ; sinon 60 min
-- **Ballon tampon** : Volume en litres (0–2000, par défaut 0). Chaque litre
-  ajoute 1 minute
-- **Exemple** : Radiateurs avec un ballon tampon de 120 litres : 30 + 120 = 150
-  min
+- **Ballon tampon** : Volume en litres (0–2000, par défaut 0). Saisissez le
+  volume en litres uniquement si l'eau chaude de la pompe à chaleur passe
+  d'abord par le ballon tampon, et seulement ensuite par les radiateurs ou le
+  plancher chauffant. C'est souvent le cas avec une régulation par zones.
+  Laissez 0 si l'eau va d'abord vers les radiateurs ou le plancher chauffant, si
+  vous n'avez pas de ballon tampon ou si vous ne le savez pas.
+
+  ```text
+  Saisir les litres :  pompe à chaleur → ballon tampon → radiateurs ou plancher → retour
+  Laisser 0 :          pompe à chaleur → radiateurs ou plancher → ballon tampon → retour
+  ```
+
+  Avec un ballon entre les deux, la chaleur met plus de temps à arriver dans la
+  pièce. L'app compte d'abord 1 minute de plus par litre, puis apprend elle-même
+  le temps réel.
+- **Exemple** : Radiateurs et un ballon de 120 litres que l'eau chaude traverse
+  d'abord : 30 + 120 = 150 min. Si l'eau va d'abord vers les radiateurs, on
+  reste à 30 min
 - **Apprentissage** : Après environ 3 jours de chauffage, le modèle choisit le
   retard qui explique le mieux les mesures (0–360 min). Voir « ML Retard
   d'Émission » ; le titre indique si la valeur est apprise ou la valeur initiale
