@@ -28,6 +28,8 @@
     "adlar_compressor_on",
     "adlar_mode_aurora3",
     "adlar_state_compressor_state",
+    "adlar_compressor_starts_total",
+    "adlar_compressor_hours_total",
     "adlar_state_defrost_state",
     "adlar_antifreeze",
     "adlar_sterilization",

@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "org.hhi.adlar-heatpump",
-  "version": "3.17.0",
+  "version": "3.18.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -4442,19 +4442,19 @@
         "title": {
           "en": "Inlet temperature changed",
           "nl": "Waterintredetemperatuur gewijzigd",
-          "de": "Vorlauftemperatur geändert",
+          "de": "Rücklauftemperatur geändert",
           "fr": "Température d'entrée changée"
         },
         "titleFormatted": {
           "en": "Inlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Waterintredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température d'entrée changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water inlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer waterintredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température d'entrée d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -4521,7 +4521,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4533,19 +4533,19 @@
         "title": {
           "en": "Inlet temperature changed",
           "nl": "Waterintredetemperatuur gewijzigd",
-          "de": "Vorlauftemperatur geändert",
+          "de": "Rücklauftemperatur geändert",
           "fr": "Température d'entrée changée"
         },
         "titleFormatted": {
           "en": "Inlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Waterintredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température d'entrée changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water inlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer waterintredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température d'entrée d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "highlight": true,
@@ -4613,7 +4613,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4625,19 +4625,19 @@
         "title": {
           "en": "Inlet temperature changed",
           "nl": "Waterintredetemperatuur gewijzigd",
-          "de": "Vorlauftemperatur geändert",
+          "de": "Rücklauftemperatur geändert",
           "fr": "Température d'entrée changée"
         },
         "titleFormatted": {
           "en": "Inlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Waterintredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température d'entrée changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water inlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer waterintredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température d'entrée d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -4704,7 +4704,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4717,13 +4717,13 @@
         "title": {
           "en": "Inlet temperature has changed",
           "nl": "Waterintredetemperatuur is veranderd",
-          "de": "Vorlauftemperatur hat sich geändert",
+          "de": "Rücklauftemperatur hat sich geändert",
           "fr": "La température d'entrée a changé"
         },
         "hint": {
           "en": "Triggers when water inlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de waterintredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température d'entrée d'eau change d'au moins 0,5°C"
         },
         "highlight": true,
@@ -4741,7 +4741,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4752,7 +4752,7 @@
             "title": {
               "en": "Previous inlet temperature",
               "nl": "Vorige waterintredetemperatuur",
-              "de": "Vorherige Vorlauftemperatur",
+              "de": "Vorherige Rücklauftemperatur",
               "fr": "Température d'entrée précédente"
             },
             "example": 44.8
@@ -4775,13 +4775,13 @@
         "title": {
           "en": "Inlet temperature is changed",
           "nl": "Waterintredetemperatuur is veranderd",
-          "de": "Vorlauftemperatur hat sich geändert",
+          "de": "Rücklauftemperatur hat sich geändert",
           "fr": "La température d'entrée a changé"
         },
         "hint": {
           "en": "Triggers when water inlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de waterintredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température d'entrée d'eau change d'au moins 0,5°C"
         },
         "args": [
@@ -4798,7 +4798,7 @@
             "title": {
               "en": "Current inlet temperature",
               "nl": "Huidige waterintredetemperatuur",
-              "de": "Aktuelle Vorlauftemperatur",
+              "de": "Aktuelle Rücklauftemperatur",
               "fr": "Température d'entrée actuelle"
             },
             "example": 45.5
@@ -4809,7 +4809,7 @@
             "title": {
               "en": "Previous inlet temperature",
               "nl": "Vorige waterintredetemperatuur",
-              "de": "Vorherige Vorlauftemperatur",
+              "de": "Vorherige Rücklauftemperatur",
               "fr": "Température d'entrée précédente"
             },
             "example": 44.8
@@ -5227,19 +5227,19 @@
         "title": {
           "en": "Outlet temperature changed",
           "nl": "Wateruittredetemperatuur gewijzigd",
-          "de": "Rücklauftemperatur geändert",
+          "de": "Vorlauftemperatur geändert",
           "fr": "Température de sortie changée"
         },
         "titleFormatted": {
           "en": "Outlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Wateruittredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température de sortie changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water outlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer wateruittredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température de sortie d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -5306,7 +5306,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5318,19 +5318,19 @@
         "title": {
           "en": "Outlet temperature changed",
           "nl": "Wateruittredetemperatuur gewijzigd",
-          "de": "Rücklauftemperatur geändert",
+          "de": "Vorlauftemperatur geändert",
           "fr": "Température de sortie changée"
         },
         "titleFormatted": {
           "en": "Outlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Wateruittredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température de sortie changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water outlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer wateruittredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température de sortie d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "highlight": true,
@@ -5398,7 +5398,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5410,19 +5410,19 @@
         "title": {
           "en": "Outlet temperature changed",
           "nl": "Wateruittredetemperatuur gewijzigd",
-          "de": "Rücklauftemperatur geändert",
+          "de": "Vorlauftemperatur geändert",
           "fr": "Température de sortie changée"
         },
         "titleFormatted": {
           "en": "Outlet temperature changed [[condition]] [[temperature]]°C",
           "nl": "Wateruittredetemperatuur gewijzigd [[condition]] [[temperature]]°C",
-          "de": "Rücklauftemperatur geändert [[condition]] [[temperature]]°C",
+          "de": "Vorlauftemperatur geändert [[condition]] [[temperature]]°C",
           "fr": "Température de sortie changée [[condition]] [[temperature]]°C"
         },
         "hint": {
           "en": "Triggers when water outlet temperature goes above or below a specified level",
           "nl": "Wordt geactiveerd wanneer wateruittredetemperatuur boven of onder een bepaald niveau gaat",
-          "de": "Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
+          "de": "Wird ausgelöst, wenn die Vorlauftemperatur einen angegebenen Schwellenwert über- oder unterschreitet",
           "fr": "Se déclenche lorsque la température de sortie d'eau dépasse ou descend en dessous d'un niveau spécifié"
         },
         "args": [
@@ -5489,7 +5489,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5502,13 +5502,13 @@
         "title": {
           "en": "Outlet temperature has changed",
           "nl": "Wateruittredetemperatuur is veranderd",
-          "de": "Rücklauftemperatur hat sich geändert",
+          "de": "Vorlauftemperatur hat sich geändert",
           "fr": "La température de sortie a changé"
         },
         "hint": {
           "en": "Triggers when water outlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de wateruittredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température de sortie d'eau change d'au moins 0,5°C"
         },
         "highlight": true,
@@ -5526,7 +5526,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5537,7 +5537,7 @@
             "title": {
               "en": "Previous outlet temperature",
               "nl": "Vorige wateruittredetemperatuur",
-              "de": "Vorherige Rücklauftemperatur",
+              "de": "Vorherige Vorlauftemperatur",
               "fr": "Température de sortie précédente"
             },
             "example": 24.8
@@ -5560,13 +5560,13 @@
         "title": {
           "en": "Outlet temperature is changed",
           "nl": "Wateruittredetemperatuur is veranderd",
-          "de": "Rücklauftemperatur hat sich geändert",
+          "de": "Vorlauftemperatur hat sich geändert",
           "fr": "La température de sortie a changé"
         },
         "hint": {
           "en": "Triggers when water outlet temperature changes by at least 0.5°C",
           "nl": "Wordt geactiveerd wanneer de wateruittredetemperatuur minimaal 0,5°C wijzigt",
-          "de": "Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert",
+          "de": "Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert",
           "fr": "Se déclenche lorsque la température de sortie d'eau change d'au moins 0,5°C"
         },
         "args": [
@@ -5583,7 +5583,7 @@
             "title": {
               "en": "Current outlet temperature",
               "nl": "Huidige wateruittredetemperatuur",
-              "de": "Aktuelle Rücklauftemperatur",
+              "de": "Aktuelle Vorlauftemperatur",
               "fr": "Température de sortie actuelle"
             },
             "example": 25.5
@@ -5594,7 +5594,7 @@
             "title": {
               "en": "Previous outlet temperature",
               "nl": "Vorige wateruittredetemperatuur",
-              "de": "Vorherige Rücklauftemperatur",
+              "de": "Vorherige Vorlauftemperatur",
               "fr": "Température de sortie précédente"
             },
             "example": 24.8
@@ -17678,6 +17678,8 @@
         "measure_voltage.bv",
         "measure_voltage.cv",
         "adlar_state_compressor_state",
+        "adlar_compressor_starts_total",
+        "adlar_compressor_hours_total",
         "adlar_state_defrost_state",
         "defrost_active_power",
         "adlar_defrost_count_24h",
@@ -18802,6 +18804,58 @@
               "min": 4,
               "max": 15,
               "step": 0.5
+            }
+          ]
+        },
+        {
+          "id": "compressor_counters",
+          "type": "group",
+          "label": {
+            "en": "Compressor counters: starting values",
+            "nl": "Compressortellers: startwaarden",
+            "de": "Kompressorzähler: Startwerte",
+            "fr": "Compteurs du compresseur : valeurs de départ"
+          },
+          "children": [
+            {
+              "id": "compressor_starts_before",
+              "type": "number",
+              "label": {
+                "en": "Compressor starts before the app",
+                "nl": "Compressorstarts vóór de app",
+                "de": "Kompressorstarts vor der App",
+                "fr": "Démarrages du compresseur avant l'application"
+              },
+              "hint": {
+                "en": "The app counts from the moment this sensor appeared. Enter how many starts the heat pump had made before that; they are added to Compressor starts (total). If you know today's total, enter that total minus what the app has counted itself. You can correct it at any time. Insights shows the added amount as a one-time jump.",
+                "nl": "De app telt vanaf het moment dat deze sensor erbij kwam. Vul in hoeveel starts de warmtepomp daarvoor al had gemaakt; die komen bij Compressorstarts (totaal). Weet je het totaal van nu, vul dan dat totaal in min wat de app zelf al heeft geteld. Je kunt het altijd nog corrigeren. In Insights zie je de verhoging als een eenmalige sprong.",
+                "de": "Die App zählt ab dem Moment, in dem dieser Sensor hinzukam. Geben Sie ein, wie viele Starts die Wärmepumpe davor schon hatte; sie werden zu Kompressorstarts (gesamt) addiert. Wenn Sie die heutige Gesamtzahl kennen, geben Sie diese abzüglich der eigenen Zählung der App ein. Sie können es jederzeit korrigieren. Insights zeigt die Erhöhung als einmaligen Sprung.",
+                "fr": "L'application compte à partir du moment où ce capteur a été ajouté. Indiquez combien de démarrages la pompe à chaleur avait déjà effectués ; ils sont ajoutés à Démarrages du compresseur (total). Si vous connaissez le total actuel, indiquez ce total moins ce que l'application a compté elle-même. Vous pouvez le corriger à tout moment. Insights montre l'augmentation comme un saut unique."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 1000000,
+              "step": 1
+            },
+            {
+              "id": "compressor_hours_before",
+              "type": "number",
+              "label": {
+                "en": "Compressor running hours before the app",
+                "nl": "Draaiuren compressor vóór de app",
+                "de": "Kompressor-Betriebsstunden vor der App",
+                "fr": "Heures de marche du compresseur avant l'application"
+              },
+              "hint": {
+                "en": "Added to Compressor running hours (total). In hours, with at most one decimal.",
+                "nl": "Komt bij Draaiuren compressor (totaal). In uren, met hooguit één decimaal.",
+                "de": "Wird zu Kompressor-Betriebsstunden (gesamt) addiert. In Stunden, mit höchstens einer Dezimalstelle.",
+                "fr": "Ajouté à Heures de marche du compresseur (total). En heures, avec une décimale au maximum."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 1000000,
+              "step": 0.1
             }
           ]
         },
@@ -21349,6 +21403,8 @@
         "adlar_compressor_on",
         "adlar_mode_aurora3",
         "adlar_state_compressor_state",
+        "adlar_compressor_starts_total",
+        "adlar_compressor_hours_total",
         "adlar_state_defrost_state",
         "adlar_antifreeze",
         "adlar_sterilization",
@@ -21991,6 +22047,58 @@
                 "fr": "Activer le calcul automatique du COP (efficacité) en utilisant les sources de données disponibles."
               },
               "value": true
+            }
+          ]
+        },
+        {
+          "id": "compressor_counters",
+          "type": "group",
+          "label": {
+            "en": "Compressor counters: starting values",
+            "nl": "Compressortellers: startwaarden",
+            "de": "Kompressorzähler: Startwerte",
+            "fr": "Compteurs du compresseur : valeurs de départ"
+          },
+          "children": [
+            {
+              "id": "compressor_starts_before",
+              "type": "number",
+              "label": {
+                "en": "Compressor starts before the app",
+                "nl": "Compressorstarts vóór de app",
+                "de": "Kompressorstarts vor der App",
+                "fr": "Démarrages du compresseur avant l'application"
+              },
+              "hint": {
+                "en": "The app counts from the moment this sensor appeared. Enter how many starts the heat pump had made before that; they are added to Compressor starts (total). If you know today's total, enter that total minus what the app has counted itself. You can correct it at any time. Insights shows the added amount as a one-time jump.",
+                "nl": "De app telt vanaf het moment dat deze sensor erbij kwam. Vul in hoeveel starts de warmtepomp daarvoor al had gemaakt; die komen bij Compressorstarts (totaal). Weet je het totaal van nu, vul dan dat totaal in min wat de app zelf al heeft geteld. Je kunt het altijd nog corrigeren. In Insights zie je de verhoging als een eenmalige sprong.",
+                "de": "Die App zählt ab dem Moment, in dem dieser Sensor hinzukam. Geben Sie ein, wie viele Starts die Wärmepumpe davor schon hatte; sie werden zu Kompressorstarts (gesamt) addiert. Wenn Sie die heutige Gesamtzahl kennen, geben Sie diese abzüglich der eigenen Zählung der App ein. Sie können es jederzeit korrigieren. Insights zeigt die Erhöhung als einmaligen Sprung.",
+                "fr": "L'application compte à partir du moment où ce capteur a été ajouté. Indiquez combien de démarrages la pompe à chaleur avait déjà effectués ; ils sont ajoutés à Démarrages du compresseur (total). Si vous connaissez le total actuel, indiquez ce total moins ce que l'application a compté elle-même. Vous pouvez le corriger à tout moment. Insights montre l'augmentation comme un saut unique."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 1000000,
+              "step": 1
+            },
+            {
+              "id": "compressor_hours_before",
+              "type": "number",
+              "label": {
+                "en": "Compressor running hours before the app",
+                "nl": "Draaiuren compressor vóór de app",
+                "de": "Kompressor-Betriebsstunden vor der App",
+                "fr": "Heures de marche du compresseur avant l'application"
+              },
+              "hint": {
+                "en": "Added to Compressor running hours (total). In hours, with at most one decimal.",
+                "nl": "Komt bij Draaiuren compressor (totaal). In uren, met hooguit één decimaal.",
+                "de": "Wird zu Kompressor-Betriebsstunden (gesamt) addiert. In Stunden, mit höchstens einer Dezimalstelle.",
+                "fr": "Ajouté à Heures de marche du compresseur (total). En heures, avec une décimale au maximum."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 1000000,
+              "step": 0.1
             }
           ]
         },
@@ -23760,6 +23868,8 @@
         "adlar_running",
         "adlar_mode",
         "adlar_state_compressor_state",
+        "adlar_compressor_starts_total",
+        "adlar_compressor_hours_total",
         "adlar_state_defrost_state",
         "adlar_state_backwater_modbus",
         "adlar_antifreeze",
@@ -24505,6 +24615,58 @@
               "min": 4,
               "max": 12,
               "step": 0.5
+            }
+          ]
+        },
+        {
+          "id": "compressor_counters",
+          "type": "group",
+          "label": {
+            "en": "Compressor counters: starting values",
+            "nl": "Compressortellers: startwaarden",
+            "de": "Kompressorzähler: Startwerte",
+            "fr": "Compteurs du compresseur : valeurs de départ"
+          },
+          "children": [
+            {
+              "id": "compressor_starts_before",
+              "type": "number",
+              "label": {
+                "en": "Compressor starts before the app",
+                "nl": "Compressorstarts vóór de app",
+                "de": "Kompressorstarts vor der App",
+                "fr": "Démarrages du compresseur avant l'application"
+              },
+              "hint": {
+                "en": "The app counts from the moment this sensor appeared. Enter how many starts the heat pump had made before that; they are added to Compressor starts (total). If you know today's total, enter that total minus what the app has counted itself. You can correct it at any time. Insights shows the added amount as a one-time jump.",
+                "nl": "De app telt vanaf het moment dat deze sensor erbij kwam. Vul in hoeveel starts de warmtepomp daarvoor al had gemaakt; die komen bij Compressorstarts (totaal). Weet je het totaal van nu, vul dan dat totaal in min wat de app zelf al heeft geteld. Je kunt het altijd nog corrigeren. In Insights zie je de verhoging als een eenmalige sprong.",
+                "de": "Die App zählt ab dem Moment, in dem dieser Sensor hinzukam. Geben Sie ein, wie viele Starts die Wärmepumpe davor schon hatte; sie werden zu Kompressorstarts (gesamt) addiert. Wenn Sie die heutige Gesamtzahl kennen, geben Sie diese abzüglich der eigenen Zählung der App ein. Sie können es jederzeit korrigieren. Insights zeigt die Erhöhung als einmaligen Sprung.",
+                "fr": "L'application compte à partir du moment où ce capteur a été ajouté. Indiquez combien de démarrages la pompe à chaleur avait déjà effectués ; ils sont ajoutés à Démarrages du compresseur (total). Si vous connaissez le total actuel, indiquez ce total moins ce que l'application a compté elle-même. Vous pouvez le corriger à tout moment. Insights montre l'augmentation comme un saut unique."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 1000000,
+              "step": 1
+            },
+            {
+              "id": "compressor_hours_before",
+              "type": "number",
+              "label": {
+                "en": "Compressor running hours before the app",
+                "nl": "Draaiuren compressor vóór de app",
+                "de": "Kompressor-Betriebsstunden vor der App",
+                "fr": "Heures de marche du compresseur avant l'application"
+              },
+              "hint": {
+                "en": "Added to Compressor running hours (total). In hours, with at most one decimal.",
+                "nl": "Komt bij Draaiuren compressor (totaal). In uren, met hooguit één decimaal.",
+                "de": "Wird zu Kompressor-Betriebsstunden (gesamt) addiert. In Stunden, mit höchstens einer Dezimalstelle.",
+                "fr": "Ajouté à Heures de marche du compresseur (total). En heures, avec une décimale au maximum."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 1000000,
+              "step": 0.1
             }
           ]
         },
@@ -26748,6 +26910,35 @@
       "uiComponent": "sensor",
       "icon": "/assets/cheapest-block-start.svg"
     },
+    "adlar_compressor_hours_total": {
+      "id": "adlar_compressor_hours_total",
+      "type": "number",
+      "title": {
+        "en": "Compressor running hours (total)",
+        "nl": "Draaiuren compressor (totaal)",
+        "de": "Kompressor-Betriebsstunden (gesamt)",
+        "fr": "Heures de marche du compresseur (total)"
+      },
+      "units": {
+        "en": "h",
+        "nl": "h",
+        "de": "h",
+        "fr": "h"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitle": {
+        "en": "Compressor running hours (total)",
+        "nl": "Draaiuren compressor (totaal)",
+        "de": "Kompressor-Betriebsstunden (gesamt)",
+        "fr": "Heures de marche du compresseur (total)"
+      },
+      "icon": "/assets/compressor-hours.svg",
+      "decimals": 1,
+      "min": 0
+    },
     "adlar_compressor_on": {
       "id": "adlar_compressor_on",
       "type": "boolean",
@@ -26780,6 +26971,35 @@
         "fr": "Activité du compresseur déduite de la fréquence réelle du compresseur dans le registre d’entrée 3-0079.",
         "de": "Kompressoraktivität abgeleitet aus der aktuellen Kompressorfrequenz in Eingangsregister 3-0079."
       }
+    },
+    "adlar_compressor_starts_total": {
+      "id": "adlar_compressor_starts_total",
+      "type": "number",
+      "title": {
+        "en": "Compressor starts (total)",
+        "nl": "Compressorstarts (totaal)",
+        "de": "Kompressorstarts (gesamt)",
+        "fr": "Démarrages du compresseur (total)"
+      },
+      "units": {
+        "en": "x",
+        "nl": "x",
+        "de": "x",
+        "fr": "x"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitle": {
+        "en": "Compressor starts (total)",
+        "nl": "Compressorstarts (totaal)",
+        "de": "Kompressorstarts (gesamt)",
+        "fr": "Démarrages du compresseur (total)"
+      },
+      "icon": "/assets/compressor-starts.svg",
+      "decimals": 0,
+      "min": 0
     },
     "adlar_connection_active": {
       "id": "adlar_connection_active",

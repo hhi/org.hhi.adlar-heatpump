@@ -1,5 +1,5 @@
 /**
- * v3.17.0: converts the energy prices a user sends to what the EnergyPriceOptimizer works with:
+ * v3.18.0: converts the energy prices a user sends to what the EnergyPriceOptimizer works with:
  * one bare market price (€/kWh excl. VAT, supplier fee and energy tax) per hour.
  *
  * The device settings tell what is sent:
@@ -24,7 +24,7 @@ export interface PriceInputOptions {
 
 const QUARTERS_PER_HOUR = 4;
 
-/** Missing or unknown values (devices added before v3.17.0) give the defaults. */
+/** Missing or unknown values (devices added before v3.18.0) give the defaults. */
 export function resolvePriceInput(
   getSetting: (key: string) => unknown,
 ): { interval: PriceInputInterval; type: PriceInputType } {

@@ -178,6 +178,17 @@ Diese Einstellungen bestimmen, welche Funktionen in der Homey-App-Oberfläche si
   2. **Priorität 2**: Interne Sensoren (falls verfügbar)
 - **Homey Energie-Dashboard**: Gerät erscheint automatisch mit genauen Daten
 
+### Kompressorzähler: Startwerte (v3.18.0+)
+
+Die Wärmepumpe meldet nicht, wie oft der Kompressor gestartet ist und wie lange er lief. Die App zählt deshalb ab dem Moment, in dem die Sensoren **Kompressorstarts (gesamt)** und **Kompressor-Betriebsstunden (gesamt)** hinzukamen. Beide Sensoren sind auch in Insights zu sehen.
+
+- **Kompressorstarts vor der App** und **Kompressor-Betriebsstunden vor der App**: Geben Sie ein, was die Wärmepumpe davor schon geleistet hatte
+- **Standard**: 0
+- **Sie kennen die heutige Gesamtzahl?** Geben Sie diese abzüglich der eigenen Zählung der App ein
+- **Korrigieren**: jederzeit möglich; die eigene Zählung der App ändert sich nicht
+- **Insights**: Die Erhöhung erscheint als einmaliger Sprung
+- **Keine Verbindung**: Zeit ohne Messungen zählt nicht als Betriebszeit, daher kann der Wert der App etwas niedriger sein als der der Wärmepumpe
+
 ---
 
 ## 4. Flow-Karten-Verwaltung

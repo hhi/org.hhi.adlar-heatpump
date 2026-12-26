@@ -41,7 +41,7 @@ export interface ForecastAdvice {
   currentTemp: number; // Current outdoor temp
   pctSavings: number; // % zuiniger (positive) or % minder rendement (negative)
   trend: 'rising' | 'dropping' | 'stable'; // Temperature trend
-  adviceText: string; // Human readable advice
+  adviceText: string; // Human readable advice, in the language of Homey
 }
 
 export interface WeatherForecastServiceOptions {
@@ -476,7 +476,9 @@ export class WeatherForecastService {
         currentTemp: currentOutdoorTemp,
         pctSavings: Math.round(actualSavings),
         trend: 'rising',
-        adviceText: `Wacht ${bestHour}u, ${Math.round(actualSavings)}% zuiniger bij ${bestTemp.toFixed(0)}°C${risingDefrost}`,
+        adviceText: `${this.device.homey.__('forecast_advice.wait', {
+          hours: bestHour, percent: Math.round(actualSavings), temperature: bestTemp.toFixed(0),
+        })}${risingDefrost}`,
       };
     }
 
@@ -491,7 +493,9 @@ export class WeatherForecastService {
         currentTemp: currentOutdoorTemp,
         pctSavings: -Math.round(pctDropping),
         trend: 'dropping',
-        adviceText: `Verwarm nú, over ${troughHour}u ${Math.round(pctDropping)}% minder rendement${droppingDefrost}`,
+        adviceText: `${this.device.homey.__('forecast_advice.heat_now', {
+          hours: troughHour, percent: Math.round(pctDropping),
+        })}${droppingDefrost}`,
       };
     }
 
@@ -512,7 +516,7 @@ export class WeatherForecastService {
       currentTemp,
       pctSavings: 0,
       trend: 'stable',
-      adviceText: `Geen forecast-voordeel${stableDefrost}`,
+      adviceText: `${this.device.homey.__('forecast_advice.no_benefit')}${stableDefrost}`,
     };
   }
 

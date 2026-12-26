@@ -1973,8 +1973,8 @@ temperatuurregeling mogelijk te maken
 **Voorbeeld:** de adaptieve regeling werkt alleen met een binnentemperatuur.
 Stuur die bij elke verandering van een kamersensor, het liefst met het token van
 de sensor. Blijft de waarde 12 uur gelijk, dan meldt de app dat; na 24 uur
-corrigeert de regeling er niet meer op. Typ je zelf een waarde, gebruik dan een
-punt (21.5).
+corrigeert de regeling er niet meer op. Typ je zelf een waarde, dan mag je een
+komma of een punt gebruiken.
 
 ```text
 WANNEER De temperatuur is veranderd (kamersensor woonkamer)

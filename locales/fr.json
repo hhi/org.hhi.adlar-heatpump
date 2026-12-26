@@ -188,6 +188,11 @@
       }
     }
   },
+  "forecast_advice": {
+    "wait": "Attendre __hours__ h, __percent__ % plus efficace à __temperature__ °C",
+    "heat_now": "Chauffer maintenant, __percent__ % moins efficace dans __hours__ h",
+    "no_benefit": "Aucun avantage selon les prévisions"
+  },
   "flow_notices": {
     "savings_above_deprecated": "La condition 'Les économies d'aperçu sont au-dessus du seuil' ne fonctionne plus : elle est toujours fausse, et inversée ('ne sont pas au-dessus') toujours vraie. Supprimez-la de vos flows.",
     "price_count_per_hour": "__count__ prix de l'énergie reçus, alors que 'Par heure' est choisi. S'agit-il de prix par quart d'heure ? Choisissez alors 'Par quart d'heure' sous 'Prix fournis : période' dans les réglages.",

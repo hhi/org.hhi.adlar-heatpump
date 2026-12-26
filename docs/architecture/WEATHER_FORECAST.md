@@ -344,7 +344,7 @@ Voorkomt dat het systeem adviseert om langer te wachten dan het gebouw aankan:
 
 ### adlar_forecast_advice (string)
 
-De menselijke context bij het getal:
+De menselijke context bij het getal, sinds 3.18.0 in de taal van Homey (`forecast_advice` in `locales/`). In het Nederlands:
 
 - `"Wacht 3u, 8% zuiniger bij 10°C"`
 - `"Verwarm nú, over 4u 12% minder rendement"`

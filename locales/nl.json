@@ -303,6 +303,11 @@
     "view_unit": "Eenheid",
     "no_unit": "Geen eenheid"
   },
+  "forecast_advice": {
+    "wait": "Wacht __hours__u, __percent__% zuiniger bij __temperature__°C",
+    "heat_now": "Verwarm nú, over __hours__u __percent__% minder rendement",
+    "no_benefit": "Geen forecast-voordeel"
+  },
   "flow_notices": {
     "savings_above_deprecated": "De conditie 'Inzicht besparing boven drempel' werkt niet meer: ze is altijd onwaar, en omgekeerd ('is niet boven') altijd waar. Verwijder haar uit uw flows.",
     "price_count_per_hour": "__count__ energieprijzen ontvangen, terwijl 'Per uur' is gekozen. Zijn het kwartierprijzen? Kies dan 'Per kwartier' bij 'Aangeleverde prijzen: tijdvak' in de instellingen.",

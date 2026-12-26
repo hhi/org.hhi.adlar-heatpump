@@ -28,6 +28,7 @@ import {
   type LiveOperationWidgetState,
 } from '../../lib/tuya/services/widget-state-service';
 import { Logger } from '../../lib/shared/logger';
+import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
 import { COPDiagnostic, describeCOP } from '../../lib/shared/cop-diagnostics';
 import { BuildingModelLearner } from '../../lib/shared/adaptive/building-model-learner';
 import { migratePriceThresholdMode, useAutoThresholdsForNewDevice } from '../../lib/shared/adaptive/price-threshold-mode-migration';
@@ -360,6 +361,10 @@ class MyDevice extends Homey.Device {
   // Rolling 24h defrost statistics (v2.9.14: moved from AdaptiveControlService)
   private defrostHistory: { timestamp: number; durationSec: number }[] = [];
   private defrost24hRefreshInterval: NodeJS.Timeout | null = null;
+
+  // Compressor starts and running hours (v3.18.0)
+  private compressorTracker: CompressorTracker | null = null;
+  private compressorObserveInterval: NodeJS.Timeout | null = null;
 
   // Enum mode change tracking (v1.1.0 - enum state change triggers)
   private lastHeatingMode: string | null = null;
@@ -2946,6 +2951,7 @@ class MyDevice extends Homey.Device {
             this.error('Unexpected error in batched capability updates:', error);
           });
       }
+      this.observeCompressor();
     } catch (error) {
       this.error('❌ Critical error in updateCapabilitiesFromDps:', error);
       // Don't rethrow - allow device to continue operating even if one DPS update fails
@@ -2959,6 +2965,28 @@ class MyDevice extends Homey.Device {
       this.log(`⚙️ Compressor state changed to: ${stateLabel} (Homey auto-triggers flow cards)`);
     }
     this.lastCompressorState = currentState;
+  }
+
+  /** Tuya only reports changes, so the last reported state is also passed in between. */
+  private startCompressorTracking(): void {
+    this.compressorTracker = new CompressorTracker(this, (message, error) => this.error(message, error));
+    this.compressorTracker.start();
+    this.compressorObserveInterval = this.homey.setInterval(() => this.observeCompressor(), 30 * 1000);
+  }
+
+  private async stopCompressorTracking(): Promise<void> {
+    if (this.compressorObserveInterval) {
+      this.homey.clearInterval(this.compressorObserveInterval);
+      this.compressorObserveInterval = null;
+    }
+    await this.compressorTracker?.stop();
+    this.compressorTracker = null;
+  }
+
+  /** The last reported state applies as long as there is a connection; a state from before a restart does not count. */
+  private observeCompressor(): void {
+    if (!this.compressorTracker || this.lastCompressorState === null || !this.isDeviceConnected()) return;
+    this.compressorTracker.observe(this.lastCompressorState, this.lastDefrostState === true);
   }
 
   private getCapabilityFriendlyTitle(capability: string): string {
@@ -3592,6 +3620,18 @@ class MyDevice extends Homey.Device {
         }
       }
 
+      // Migration v3.18.0: Add compressor starts and running hours
+      for (const capability of COMPRESSOR_COUNTER_CAPABILITIES) {
+        if (!this.hasCapability(capability)) {
+          try {
+            await this.addCapability(capability);
+            this.log(`Migration v3.18.0: Added ${capability} capability`);
+          } catch (error) {
+            this.error(`Failed to add ${capability} capability:`, error);
+          }
+        }
+      }
+
       // Migration v2.9.7: Add data source diagnostic capabilities (uiComponent: null)
       const dataSourceDiagCapabilities = [
         'adlar_openmeteo_last_fetch',
@@ -3855,6 +3895,8 @@ class MyDevice extends Homey.Device {
         return;
       }
 
+      this.startCompressorTracking(); // before the connection, so the first report counts
+
       // Initialize Service Coordinator with Tuya configuration
       this.serviceCoordinator = new ServiceCoordinator({
         device: this,
@@ -3973,6 +4015,7 @@ class MyDevice extends Homey.Device {
     changedKeys: string[];
   }): Promise<string | void> {
     this.log('MyDevice settings changed:', changedKeys);
+    this.compressorTracker?.settingsChanged(changedKeys);
     if (changedKeys.includes('dashboard_port')) {
       const app = this.homey.app as unknown as TuyaDashboardHost;
       await app.setTuyaDashboardPort(Number(newSettings.dashboard_port ?? 8092));
@@ -4789,6 +4832,7 @@ class MyDevice extends Homey.Device {
       this.log('Flow card init retry timeout cleared');
     }
 
+    await this.stopCompressorTracking();
     await this.copSaveInProgress;
     await this.rollingCOPWrite;
     if (this.rollingCOPCalculator?.hasUnsavedData()) this.pendingCOPData.add('rolling_cop_data');

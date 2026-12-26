@@ -188,6 +188,11 @@
       }
     }
   },
+  "forecast_advice": {
+    "wait": "__hours__ Std. warten, __percent__ % effizienter bei __temperature__ °C",
+    "heat_now": "Jetzt heizen, in __hours__ Std. __percent__ % weniger effizient",
+    "no_benefit": "Kein Vorteil laut Prognose"
+  },
   "flow_notices": {
     "savings_above_deprecated": "Die Bedingung 'Erkenntniseinsparungen sind über Schwellenwert' funktioniert nicht mehr: Sie ist immer falsch und umgekehrt ('sind nicht über') immer wahr. Entfernen Sie sie aus Ihren Flows.",
     "price_count_per_hour": "__count__ Energiepreise empfangen, obwohl 'Pro Stunde' gewählt ist. Sind es Viertelstundenpreise? Wählen Sie dann 'Pro Viertelstunde' unter 'Übermittelte Preise: Zeitraum' in den Einstellungen.",

@@ -1,0 +1,29 @@
+{
+    "id": "adlar_compressor_starts_total",
+    "type": "number",
+    "title": {
+        "en": "Compressor starts (total)",
+        "nl": "Compressorstarts (totaal)",
+        "de": "Kompressorstarts (gesamt)",
+        "fr": "Démarrages du compresseur (total)"
+    },
+    "units": {
+        "en": "x",
+        "nl": "x",
+        "de": "x",
+        "fr": "x"
+    },
+    "getable": true,
+    "setable": false,
+    "uiComponent": "sensor",
+    "insights": true,
+    "insightsTitle": {
+        "en": "Compressor starts (total)",
+        "nl": "Compressorstarts (totaal)",
+        "de": "Kompressorstarts (gesamt)",
+        "fr": "Démarrages du compresseur (total)"
+    },
+    "icon": "/assets/compressor-starts.svg",
+    "decimals": 0,
+    "min": 0
+}

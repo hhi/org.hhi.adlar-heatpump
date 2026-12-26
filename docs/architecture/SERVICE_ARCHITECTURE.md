@@ -17,7 +17,7 @@ The app has three drivers. Each has its own ServiceCoordinator and its own copy 
 | Aurora II (Modbus) | `intelligent-heatpump-modbus` | `lib/modbus/` | `_modbus` |
 | Aurora III (Modbus) | `intelligent-heatpump-aurora3` | `lib/aurora3/` | `_aurora3` |
 
-Shared by all drivers: `lib/shared/` (calculators, logger, error types, self-healing registry, `RollingCOPCalculator`, `SettingsManagerService`, `WeatherForecastService`, building-model learner, defrost learner). Aurora III also reuses the adaptive modules (`lib/modbus/adaptive/`) and `ExternalTemperatureService` / `WindCorrectionService` from `lib/modbus/services/`.
+Shared by all drivers: `lib/shared/` (calculators, logger, error types, self-healing registry, `RollingCOPCalculator`, `SettingsManagerService`, `WeatherForecastService`, building-model learner, defrost learner, `CompressorTracker`: compressor starts and running hours). Aurora III also reuses the adaptive modules (`lib/modbus/adaptive/`) and `ExternalTemperatureService` / `WindCorrectionService` from `lib/modbus/services/`.
 
 **Services in three variants** (Tuya, Aurora II, Aurora III) — a fix here usually has to be applied three times:
 `adaptive-control-service`, `building-insights-service`, `building-model-service`, `capability-health-service`, `energy-tracking-service`, `flow-card-manager-service`, `performance-report-service`, `scop-calculator`, `service-coordinator`.

@@ -686,7 +686,7 @@
     ]
   },
   "forecast_heating_advice": {
-    "text": "receive the advice based on the expected outdoor temperature: wait because it gets warmer and so more efficient later, or heat now. The card fires when the advice changes. Requires the weather forecast in the settings. The advice text is currently always in Dutch.",
+    "text": "receive the advice based on the expected outdoor temperature: wait because it gets warmer and so more efficient later, or heat now. The card fires when the advice changes. Requires the weather forecast in the settings.",
     "flow": [
       "WHEN Forecast heating advice available",
       "THEN Create a notification \"[Advice]\""
@@ -751,7 +751,7 @@
     ]
   },
   "receive_external_indoor_temperature": {
-    "text": "adaptive control only works with an indoor temperature. Send it on every change of a room sensor, preferably with the sensor's token. If the value stays the same for 12 hours the app reports it; after 24 hours the control no longer corrects on it. If you type a value yourself, use a point (21.5).",
+    "text": "adaptive control only works with an indoor temperature. Send it on every change of a room sensor, preferably with the sensor's token. If the value stays the same for 12 hours the app reports it; after 24 hours the control no longer corrects on it. If you type a value yourself, you can use a point or a comma.",
     "flow": [
       "WHEN The temperature has changed (living room sensor)",
       "THEN Send [Temperature]°C indoor temperature for adaptive control"

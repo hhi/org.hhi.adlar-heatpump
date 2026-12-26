@@ -327,17 +327,17 @@
     ]
   },
   "inlet_temperature_changed": {
-    "text": "schalten Sie einen virtuellen Schalter Rücklauf warm ein, sobald das zurückkommende Wasser warm genug ist. Die Karte heißt in der App Vorlauftemperatur, misst aber das Wasser am Eintritt der Wärmepumpe (Rücklauf).",
+    "text": "schalten Sie einen virtuellen Schalter Rücklauf warm ein, sobald das zurückkommende Wasser warm genug ist. Die Karte misst das Wasser am Eintritt der Wärmepumpe.",
     "flow": [
-      "WENN Vorlauftemperatur geändert über 30°C",
+      "WENN Rücklauftemperatur geändert über 30°C",
       "DANN Rücklauf warm einschalten (virtueller Schalter)"
     ]
   },
   "inlet_temperature_value_changed": {
     "text": "halten Sie die Temperatur am Eintritt der Wärmepumpe (Rücklauf) in einer Zahlenvariable fest, zum Beispiel für einen anderen Flow. Die Karte löst bei jeder Änderung von mindestens 0,5 °C aus.",
     "flow": [
-      "WENN Vorlauftemperatur hat sich geändert",
-      "DANN Setze eine Zahlenvariable: Rücklauf auf [Aktuelle Vorlauftemperatur]"
+      "WENN Rücklauftemperatur hat sich geändert",
+      "DANN Setze eine Zahlenvariable: Rücklauf auf [Aktuelle Rücklauftemperatur]"
     ]
   },
   "low_pressure_temperature_alert": {
@@ -348,18 +348,18 @@
     ]
   },
   "outlet_temperature_changed": {
-    "text": "warnen Sie, wenn der Vorlauf zu warm für die Fußbodenheizung wird. Die Karte heißt in der App Rücklauftemperatur, misst aber das Wasser am Austritt der Wärmepumpe (Vorlauf). Sie löst bei jedem weiteren Anstieg von 0,5 °C erneut aus.",
+    "text": "warnen Sie, wenn der Vorlauf zu warm für die Fußbodenheizung wird. Die Karte misst das Wasser am Austritt der Wärmepumpe und löst bei jedem weiteren Anstieg von 0,5 °C erneut aus.",
     "flow": [
-      "WENN Rücklauftemperatur geändert über 45°C",
+      "WENN Vorlauftemperatur geändert über 45°C",
       "UND Heizmodus ist Fußbodenheizung",
-      "DANN Sende eine Push-Benachrichtigung \"Vorlauf [Aktuelle Rücklauftemperatur] °C\""
+      "DANN Sende eine Push-Benachrichtigung \"Vorlauf [Aktuelle Vorlauftemperatur] °C\""
     ]
   },
   "outlet_temperature_value_changed": {
     "text": "halten Sie die Temperatur am Austritt der Wärmepumpe (Vorlauf) in einer Zahlenvariable fest. Die Karte löst bei jeder Änderung von mindestens 0,5 °C aus.",
     "flow": [
-      "WENN Rücklauftemperatur hat sich geändert",
-      "DANN Setze eine Zahlenvariable: Vorlauf auf [Aktuelle Rücklauftemperatur]"
+      "WENN Vorlauftemperatur hat sich geändert",
+      "DANN Setze eine Zahlenvariable: Vorlauf auf [Aktuelle Vorlauftemperatur]"
     ]
   },
   "suction_temperature_alert": {
@@ -695,7 +695,7 @@
     ]
   },
   "forecast_heating_advice": {
-    "text": "erhalten Sie die Empfehlung auf Basis der erwarteten Außentemperatur: warten, weil es später wärmer und damit effizienter ist, oder jetzt heizen. Die Karte löst aus, wenn sich die Empfehlung ändert. Erfordert die Wettervorhersage in den Einstellungen. Der Empfehlungstext ist derzeit immer Niederländisch.",
+    "text": "erhalten Sie die Empfehlung auf Basis der erwarteten Außentemperatur: warten, weil es später wärmer und damit effizienter ist, oder jetzt heizen. Die Karte löst aus, wenn sich die Empfehlung ändert. Erfordert die Wettervorhersage in den Einstellungen.",
     "flow": [
       "WENN Prognose-Heizempfehlung verfügbar",
       "DANN Erstelle eine Benachrichtigung \"[Empfehlung]\""
@@ -762,7 +762,7 @@
     ]
   },
   "receive_external_indoor_temperature": {
-    "text": "die adaptive Regelung funktioniert nur mit einer Innentemperatur. Senden Sie sie bei jeder Änderung eines Raumsensors, am besten mit dem Token des Sensors. Bleibt der Wert 12 Stunden gleich, meldet die App das; nach 24 Stunden korrigiert die Regelung nicht mehr darauf. Wenn Sie selbst einen Wert eingeben, verwenden Sie einen Punkt (21.5).",
+    "text": "die adaptive Regelung funktioniert nur mit einer Innentemperatur. Senden Sie sie bei jeder Änderung eines Raumsensors, am besten mit dem Token des Sensors. Bleibt der Wert 12 Stunden gleich, meldet die App das; nach 24 Stunden korrigiert die Regelung nicht mehr darauf. Wenn Sie selbst einen Wert eingeben, können Sie ein Komma oder einen Punkt verwenden.",
     "flow": [
       "WENN Die Temperatur hat sich geändert (Raumsensor Wohnzimmer)",
       "DANN Sende [Temperatur]°C Raumtemperatur für adaptive Steuerung"

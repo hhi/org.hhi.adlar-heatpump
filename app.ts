@@ -22,6 +22,7 @@ import type { COPDiagnostic } from './lib/shared/cop-diagnostics';
 import { registerEnergyFlowThresholds } from './lib/shared/energy-flow-thresholds';
 import { registerPowerThresholdTrigger } from './lib/shared/power-threshold-monitor';
 import { TimeScheduleCalculator } from './lib/shared/time-schedule-calculator';
+import { parseFlowNumber } from './lib/shared/utils/flow-number';
 import { resolveHomeyTimezone } from './lib/shared/utils/time-format';
 import { SeasonalModeCalculator } from './lib/shared/seasonal-mode-calculator';
 import { SelfHealingRegistry } from './lib/shared/self-healing-registry';
@@ -692,7 +693,7 @@ class MyApp extends App implements Aurora3AppHost {
         if (typeof inputValueRaw === 'number') {
           inputValue = inputValueRaw;
         } else if (typeof inputValueRaw === 'string') {
-          inputValue = parseFloat(inputValueRaw);
+          inputValue = parseFlowNumber(inputValueRaw);
         } else {
           throw new Error('Input value must be a number or numeric string');
         }
@@ -768,7 +769,7 @@ class MyApp extends App implements Aurora3AppHost {
         if (typeof outdoorTempRaw === 'number') {
           outdoorTemp = outdoorTempRaw;
         } else if (typeof outdoorTempRaw === 'string') {
-          outdoorTemp = parseFloat(outdoorTempRaw);
+          outdoorTemp = parseFlowNumber(outdoorTempRaw);
         } else {
           throw new Error('Outdoor temperature must be a number or numeric string');
         }

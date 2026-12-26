@@ -8,6 +8,7 @@ import { TuyaErrorCategorizer } from '../../shared/error-types';
 import { reportUnexpectedPriceCount } from '../../shared/adaptive/external-price-count-notice';
 import { resolvePriceInput, toHourlyMarketPrices } from '../../shared/adaptive/external-price-input';
 import { EnergyPriceOptimizer } from '../adaptive/energy-price-optimizer';
+import { parseFlowNumber } from '../../shared/utils/flow-number';
 import { estimatePreHeatDuration, type PreHeatConditions } from '../../shared/utils/preheat-calculator';
 import { CapabilityCategories } from '../types/shared-interfaces';
 import { PerformanceReportService } from './performance-report-service';
@@ -1098,7 +1099,7 @@ export class FlowCardManagerService {
           if (typeof temperatureValueRaw === 'number') {
             temperatureValue = temperatureValueRaw;
           } else if (typeof temperatureValueRaw === 'string') {
-            temperatureValue = parseFloat(temperatureValueRaw);
+            temperatureValue = parseFlowNumber(temperatureValueRaw);
           } else {
             throw new Error('Temperature value must be a number or numeric string');
           }
@@ -1325,7 +1326,7 @@ export class FlowCardManagerService {
    * - Array (primary):  [0.0829, 0.083, ...] where index = hour offset from current hour
    * - Object (legacy):  {"0": 0.2747, "1": 0.2510, ...} with hour offsets as keys
    *
-   * v3.17.0: the device settings price_input_interval and price_input_type tell whether the prices are
+   * v3.18.0: the device settings price_input_interval and price_input_type tell whether the prices are
    * per hour or per quarter, and bare or all-in.
    *
    * @param args.prices_json - JSON string with prices in either format
@@ -1376,7 +1377,7 @@ export class FlowCardManagerService {
         throw new Error('Price optimizer not available. Enable adaptive control and price optimization in settings.');
       }
 
-      // v3.17.0: prices per quarter or all-in prices become bare market prices per hour
+      // v3.18.0: prices per quarter or all-in prices become bare market prices per hour
       const { interval, type } = resolvePriceInput((key) => device.getSetting(key));
       pricesObject = toHourlyMarketPrices(pricesObject, {
         interval,

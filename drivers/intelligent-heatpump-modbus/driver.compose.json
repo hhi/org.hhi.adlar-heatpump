@@ -34,6 +34,8 @@
     "adlar_running",
     "adlar_mode",
     "adlar_state_compressor_state",
+    "adlar_compressor_starts_total",
+    "adlar_compressor_hours_total",
     "adlar_state_defrost_state",
     "adlar_state_backwater_modbus",
     "adlar_antifreeze",

@@ -323,15 +323,13 @@ Wird ausgelöst, wenn die Rücklauftemperatur einen angegebenen Schwellenwert
 
 Tokens: Aktuelle Rücklauftemperatur
 
-**Beispiel:** warnen Sie, wenn der Vorlauf zu warm für die Fußbodenheizung wird.
-Die Karte heißt in der App Rücklauftemperatur, misst aber das Wasser am Austritt
-der Wärmepumpe (Vorlauf). Sie löst bei jedem weiteren Anstieg von 0,5 °C erneut
-aus.
+**Beispiel:** schalten Sie einen virtuellen Schalter Rücklauf warm ein, sobald
+das zurückkommende Wasser warm genug ist. Die Karte misst das Wasser am Eintritt
+der Wärmepumpe.
 
 ```text
-WENN Rücklauftemperatur geändert über 45°C
-UND Heizmodus ist Fußbodenheizung
-DANN Sende eine Push-Benachrichtigung "Vorlauf [Aktuelle Rücklauftemperatur] °C"
+WENN Rücklauftemperatur geändert über 30°C
+DANN Rücklauf warm einschalten (virtueller Schalter)
 ```
 
 #### Rücklauftemperatur hat sich geändert
@@ -343,13 +341,13 @@ Wird ausgelöst, wenn sich die Rücklauftemperatur um mindestens 0,5°C ändert
 Tokens: Aktuelle Rücklauftemperatur, Vorherige Rücklauftemperatur,
 Temperaturänderung
 
-**Beispiel:** halten Sie die Temperatur am Austritt der Wärmepumpe (Vorlauf) in
-einer Zahlenvariable fest. Die Karte löst bei jeder Änderung von mindestens 0,5
-°C aus.
+**Beispiel:** halten Sie die Temperatur am Eintritt der Wärmepumpe (Rücklauf) in
+einer Zahlenvariable fest, zum Beispiel für einen anderen Flow. Die Karte löst
+bei jeder Änderung von mindestens 0,5 °C aus.
 
 ```text
 WENN Rücklauftemperatur hat sich geändert
-DANN Setze eine Zahlenvariable: Vorlauf auf [Aktuelle Rücklauftemperatur]
+DANN Setze eine Zahlenvariable: Rücklauf auf [Aktuelle Rücklauftemperatur]
 ```
 
 #### Sauggas-Temperaturalarm
@@ -429,13 +427,14 @@ oder unterschreitet
 
 Tokens: Aktuelle Vorlauftemperatur
 
-**Beispiel:** schalten Sie einen virtuellen Schalter Rücklauf warm ein, sobald
-das zurückkommende Wasser warm genug ist. Die Karte heißt in der App
-Vorlauftemperatur, misst aber das Wasser am Eintritt der Wärmepumpe (Rücklauf).
+**Beispiel:** warnen Sie, wenn der Vorlauf zu warm für die Fußbodenheizung wird.
+Die Karte misst das Wasser am Austritt der Wärmepumpe und löst bei jedem
+weiteren Anstieg von 0,5 °C erneut aus.
 
 ```text
-WENN Vorlauftemperatur geändert über 30°C
-DANN Rücklauf warm einschalten (virtueller Schalter)
+WENN Vorlauftemperatur geändert über 45°C
+UND Heizmodus ist Fußbodenheizung
+DANN Sende eine Push-Benachrichtigung "Vorlauf [Aktuelle Vorlauftemperatur] °C"
 ```
 
 #### Vorlauftemperatur hat sich geändert
@@ -447,13 +446,13 @@ Wird ausgelöst, wenn sich die Vorlauftemperatur um mindestens 0,5°C ändert
 Tokens: Aktuelle Vorlauftemperatur, Vorherige Vorlauftemperatur,
 Temperaturänderung
 
-**Beispiel:** halten Sie die Temperatur am Eintritt der Wärmepumpe (Rücklauf) in
-einer Zahlenvariable fest, zum Beispiel für einen anderen Flow. Die Karte löst
-bei jeder Änderung von mindestens 0,5 °C aus.
+**Beispiel:** halten Sie die Temperatur am Austritt der Wärmepumpe (Vorlauf) in
+einer Zahlenvariable fest. Die Karte löst bei jeder Änderung von mindestens 0,5
+°C aus.
 
 ```text
 WENN Vorlauftemperatur hat sich geändert
-DANN Setze eine Zahlenvariable: Rücklauf auf [Aktuelle Vorlauftemperatur]
+DANN Setze eine Zahlenvariable: Vorlauf auf [Aktuelle Vorlauftemperatur]
 ```
 
 #### Warmwasser-Temperaturalarm
@@ -936,8 +935,7 @@ Tokens: Wartezeit (Stunden), Erwarteter COP, Aktueller COP, Empfehlung
 **Beispiel:** erhalten Sie die Empfehlung auf Basis der erwarteten
 Außentemperatur: warten, weil es später wärmer und damit effizienter ist, oder
 jetzt heizen. Die Karte löst aus, wenn sich die Empfehlung ändert. Erfordert die
-Wettervorhersage in den Einstellungen. Der Empfehlungstext ist derzeit immer
-Niederländisch.
+Wettervorhersage in den Einstellungen.
 
 ```text
 WENN Prognose-Heizempfehlung verfügbar
@@ -2053,7 +2051,7 @@ der adaptiven Temperatursteuerung
 Senden Sie sie bei jeder Änderung eines Raumsensors, am besten mit dem Token des
 Sensors. Bleibt der Wert 12 Stunden gleich, meldet die App das; nach 24 Stunden
 korrigiert die Regelung nicht mehr darauf. Wenn Sie selbst einen Wert eingeben,
-verwenden Sie einen Punkt (21.5).
+können Sie ein Komma oder einen Punkt verwenden.
 
 ```text
 WENN Die Temperatur hat sich geändert (Raumsensor Wohnzimmer)

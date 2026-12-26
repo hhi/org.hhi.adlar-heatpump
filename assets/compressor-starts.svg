@@ -1,0 +1,14 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <!-- Compressor -->
+  <circle cx="50" cy="34" r="26" fill="none" stroke="currentColor" stroke-width="4"/>
+  <circle cx="50" cy="34" r="5" fill="none" stroke="currentColor" stroke-width="4"/>
+  <line x1="50" y1="29" x2="50" y2="15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <line x1="54.5" y1="36.5" x2="66" y2="43" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <line x1="45.5" y1="36.5" x2="34" y2="43" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <!-- Tally marks -->
+  <line x1="32" y1="72" x2="32" y2="92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <line x1="44" y1="72" x2="44" y2="92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <line x1="56" y1="72" x2="56" y2="92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <line x1="68" y1="72" x2="68" y2="92" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  <line x1="24" y1="88" x2="76" y2="76" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+</svg>

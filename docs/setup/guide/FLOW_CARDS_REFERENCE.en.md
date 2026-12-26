@@ -870,8 +870,7 @@ Tokens: Delay hours, Expected COP, Current COP, Advice
 
 **Example:** receive the advice based on the expected outdoor temperature: wait
 because it gets warmer and so more efficient later, or heat now. The card fires
-when the advice changes. Requires the weather forecast in the settings. The
-advice text is currently always in Dutch.
+when the advice changes. Requires the weather forecast in the settings.
 
 ```text
 WHEN Forecast heating advice available
@@ -1974,7 +1973,8 @@ temperature control
 **Example:** adaptive control only works with an indoor temperature. Send it on
 every change of a room sensor, preferably with the sensor's token. If the value
 stays the same for 12 hours the app reports it; after 24 hours the control no
-longer corrects on it. If you type a value yourself, use a point (21.5).
+longer corrects on it. If you type a value yourself, you can use a point or a
+comma.
 
 ```text
 WHEN The temperature has changed (living room sensor)

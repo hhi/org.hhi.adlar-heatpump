@@ -15,6 +15,8 @@ import { migratePriceThresholdMode, useAutoThresholdsForNewDevice } from '../../
 import {
   ACCESS_CODE_RENEW_SETTING, ACCESS_CODE_SETTING, ensureAccessCode,
 } from '../../lib/shared/dashboard-access';
+import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
+import { DEFAULT_MAX_GAP_MS } from '../../lib/shared/compressor-counters';
 import { updateLiveMonitoringAddress } from '../../lib/shared/live-monitoring-address';
 import { Aurora3AppHost } from '../../lib/aurora3/types/app-host';
 import {
@@ -48,6 +50,7 @@ const DRIVER_COMPOSE_CAPABILITIES = [
   'adlar_compressor_on',
   'adlar_mode_aurora3',
   'adlar_state_compressor_state',
+  ...COMPRESSOR_COUNTER_CAPABILITIES, // 3.18.0
   'adlar_state_defrost_state',
   'adlar_antifreeze',
   'adlar_sterilization',
@@ -183,6 +186,7 @@ class Aurora3ModbusDevice extends Homey.Device {
 
   private logger!: Logger;
   private copService: ModbusCOPService | null = null;
+  private readonly compressorTracker = new CompressorTracker(this, (message, error) => this.logger.warn(message, error));
   private readonly externalDataTimestamps = new Map<string, number>();
   private internalPowerZeroSamples = 0;
   private internalPowerZeroLogged = false;
@@ -262,6 +266,7 @@ class Aurora3ModbusDevice extends Homey.Device {
 
     this._initCOPCalculators();
     await this._restoreCOPData();
+    this.compressorTracker.start();
 
     this.coordinator = new ServiceCoordinator({
       device: this,
@@ -375,10 +380,13 @@ class Aurora3ModbusDevice extends Homey.Device {
       this.logger.info('Connection settings changed — restarting coordinator');
       await this._restartCoordinator(newSettings as DeviceSettings);
     }
+
+    this.compressorTracker.settingsChanged(changedKeys);
   }
 
   async onUninit() {
     this.logger.info('Device uninitializing');
+    await this.compressorTracker.stop();
     await this._saveCOPData();
     await this._destroyCoordinator();
     this._destroyCOPCalculators();
@@ -386,6 +394,7 @@ class Aurora3ModbusDevice extends Homey.Device {
 
   async onDeleted() {
     this.logger.info('Device deleted');
+    await this.compressorTracker.stop();
     await this._destroyCoordinator();
     this._destroyCOPCalculators();
   }
@@ -617,6 +626,12 @@ class Aurora3ModbusDevice extends Homey.Device {
     });
   }
 
+  /** A slower poll interval than usual is not a gap in the measurements. */
+  private _maxCompressorGapMs(): number {
+    const { poll_superfast_s: superfast, poll_fast_s: fast } = this.getSettings() as DeviceSettings;
+    return Math.max(DEFAULT_MAX_GAP_MS, 3 * 1000 * Math.min(superfast ?? 5, fast ?? 10));
+  }
+
   // ── Snapshot → Capabilities (called by ServiceCoordinator) ────────────────
 
   /**
@@ -725,6 +740,7 @@ class Aurora3ModbusDevice extends Homey.Device {
     // COP
     if (from('superfast', 'fast')) {
       this.copService?.processSnapshot(snap, set);
+      this.compressorTracker.observe(snap.status.compressorOn, snap.status.defrosting, this._maxCompressorGapMs());
     }
     if (from('fast')) {
       clearIfStale('adlar_external_ambient');
