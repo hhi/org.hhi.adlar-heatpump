@@ -160,7 +160,8 @@
         "flow": "Flow",
         "compressor": "Compressor",
         "cop_live": "COP live",
-        "defrost": "Defrost"
+        "defrost": "Defrost",
+        "oil_return": "Oil return"
       },
       "yes": "Yes",
       "no": "No",

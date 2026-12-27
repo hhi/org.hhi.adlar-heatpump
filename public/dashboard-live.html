@@ -41,7 +41,7 @@ const CAP_GROUPS = [
   { label: 'Mechanisch',      match: id => ['measure_water','adlar_external_flow','adlar_pump_pwm','adlar_fan_speed','adlar_eev_step','adlar_evi_step'].includes(id) || id.startsWith('measure_frequency') },
   { label: 'Prestaties',      match: id => (id.startsWith('adlar_cop') || id.startsWith('adlar_scop') || id === 'adlar_performance_score') && !id.includes('diagnostics') },
   { label: 'Stooklijn',       match: id => id.startsWith('heating_curve') },
-  { label: 'Ontdooiing',      match: id => ['adlar_defrosting','adlar_defrost_count_24h','adlar_defrost_minutes_24h','adlar_state_defrost_state','adlar_state_compressor_state','adlar_state_backwater_modbus','adlar_antifreeze','adlar_sterilization'].includes(id) },
+  { label: 'Ontdooiing',      match: id => ['adlar_defrosting','adlar_state_oil_return','adlar_defrost_count_24h','adlar_defrost_minutes_24h','adlar_state_defrost_state','adlar_state_compressor_state','adlar_state_backwater_modbus','adlar_antifreeze','adlar_sterilization'].includes(id) },
   { label: 'Energie & Prijs', match: id => id.startsWith('adlar_energy') || id.startsWith('adlar_price') || id.startsWith('adlar_external_energy') || id.startsWith('adlar_cheapest') },
   { label: 'Extern',          match: id => id.startsWith('adlar_external') && !['adlar_external_power','adlar_external_flow'].includes(id) },
   { label: 'Gebouwmodel',     match: id => (id.startsWith('building') || id.startsWith('adlar_building') || id.startsWith('adlar_forecast') || id.startsWith('adlar_optimal') || id.startsWith('adlar_simulated')) && !id.includes('diagnostics') },
@@ -167,13 +167,15 @@ function updateAlarmBar(caps) {
   if (!bar) return;
   const alarms = caps.filter(c => (c.id.startsWith('alarm') || c.id.startsWith('adlar_fault')) && c.value === true);
   const defrost = caps.find(c => c.id === 'adlar_defrosting')?.value;
+  const oilReturn = caps.find(c => c.id === 'adlar_state_oil_return')?.value;
   const antifreeze = caps.find(c => c.id === 'adlar_antifreeze')?.value;
 
-  if (!alarms.length && !defrost && !antifreeze) { bar.hidden = true; return; }
+  if (!alarms.length && !defrost && !oilReturn && !antifreeze) { bar.hidden = true; return; }
   bar.hidden = false;
   let html = '';
   alarms.forEach(c => { html += `<span class="alarm-chip">${c.title}</span>`; });
   if (defrost)    html += '<span class="status-chip">Ontdooien actief</span>';
+  if (oilReturn)  html += '<span class="status-chip">Olieretour actief</span>';
   if (antifreeze) html += '<span class="status-chip">Antivries actief</span>';
   bar.innerHTML = html;
 }

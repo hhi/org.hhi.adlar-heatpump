@@ -30,6 +30,8 @@ export interface LiveOperationWidgetState {
     running: boolean;
     compressorOn: boolean;
     defrosting: boolean;
+    /** Null until two equal measurements have confirmed the state */
+    oilReturn: boolean | null;
     /** Off/Cool/Heat/Auto; null als onbekend */
     mode: string | null;
     faultActive: string;
@@ -230,6 +232,7 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
       running,
       compressorOn,
       defrosting,
+      oilReturn: capBoolean(device, 'adlar_state_oil_return'),
       mode: modeLabel(capString(device, 'adlar_mode_aurora3'), snapshot),
       faultActive,
       connectionStatus,

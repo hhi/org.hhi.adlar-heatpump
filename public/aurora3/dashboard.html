@@ -313,6 +313,7 @@ function buildRows(snap) {
     { address: '3-79/80', name: 'Running',       value: snap.status.running      ? 'ja' : 'nee', raw: '—', category: 'Status', pollGroup: 'SUPERFAST', fault: false },
     { address: '3-79',    name: 'Compressor on', value: snap.status.compressorOn ? 'ja' : 'nee', raw: '—', category: 'Status', pollGroup: 'SUPERFAST', fault: false },
     { address: '3-38 b1', name: 'Defrosting',    value: snap.status.defrosting   ? 'ja' : 'nee', raw: '—', category: 'Status', pollGroup: 'SUPERFAST', fault: false },
+    { address: '3-38 b0', name: 'Oil return',    value: snap.status.oilReturn    ? 'ja' : 'nee', raw: '—', category: 'Status', pollGroup: 'SUPERFAST', fault: false },
     { address: '3-38 b2', name: 'Antifreeze',    value: snap.status.antifreeze   ? 'ja' : 'nee', raw: '—', category: 'Status', pollGroup: 'SUPERFAST', fault: false },
     { address: '3-38 b4', name: 'Sterilization', value: snap.status.sterilization? 'ja' : 'nee', raw: '—', category: 'Status', pollGroup: 'SUPERFAST', fault: false },
     { address: '3-38',    name: 'Waiting',       value: snap.status.waiting      ? 'ja' : 'nee', raw: '—', category: 'Status', pollGroup: 'SUPERFAST', fault: false },
