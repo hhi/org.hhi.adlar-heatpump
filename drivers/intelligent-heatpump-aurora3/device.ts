@@ -2,9 +2,9 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import os from 'os';
-import Homey from 'homey';
 import { DataSnapshot } from '../../lib/aurora3/protocol/adlar3-modbus-service';
 import { Logger, LogLevel } from '../../lib/shared/logger';
+import { BufferedStoreDevice } from '../../lib/shared/buffered-store-device';
 import { BuildingModelLearner } from '../../lib/shared/adaptive/building-model-learner';
 import { ServiceCoordinator } from '../../lib/aurora3/services/service-coordinator';
 import { ModbusCOPService } from '../../lib/aurora3/services/modbus-cop-service';
@@ -180,7 +180,7 @@ interface DeviceSettings {
 // DEVICE CLASS
 // ============================================================================
 
-class Aurora3ModbusDevice extends Homey.Device {
+class Aurora3ModbusDevice extends BufferedStoreDevice {
 
   private coordinator: ServiceCoordinator | null = null;
   // Exposed as serviceCoordinator for shared services (e.g. FlowCardManagerService) that access it via duck-typing
@@ -401,17 +401,25 @@ class Aurora3ModbusDevice extends Homey.Device {
 
   async onUninit() {
     this.logger.info('Device uninitializing');
-    await this.compressorTracker.stop();
-    await this._saveCOPData();
-    await this._destroyCoordinator();
-    this._destroyCOPCalculators();
+    try {
+      await this.compressorTracker.stop();
+      await this._saveCOPData();
+      await this._destroyCoordinator();
+      this._destroyCOPCalculators();
+    } finally {
+      await this.closeStore();
+    }
   }
 
   async onDeleted() {
     this.logger.info('Device deleted');
-    await this.compressorTracker.stop();
-    await this._destroyCoordinator();
-    this._destroyCOPCalculators();
+    try {
+      await this.compressorTracker.stop();
+      await this._destroyCoordinator();
+      this._destroyCOPCalculators();
+    } finally {
+      this.discardStore();
+    }
   }
 
   private async _applyPowerCapabilities(enabled: boolean): Promise<void> {

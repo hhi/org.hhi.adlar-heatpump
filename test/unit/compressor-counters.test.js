@@ -394,6 +394,7 @@ for (const [name, Device] of [['Aurora I/II', ModbusDevice], ['Aurora III', Auro
           control: {},
           power: { inputVoltageV: 230, inputCurrentA: 5 },
           sensors: {},
+          version: {},
           status: { activeFaults: [], compressorOn, defrosting: false },
         });
       }

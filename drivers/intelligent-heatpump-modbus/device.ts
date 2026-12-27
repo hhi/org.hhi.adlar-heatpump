@@ -2,10 +2,10 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import os from 'os';
-import Homey from 'homey';
 import { DataSnapshot } from '../../lib/modbus/protocol/adlar2-modbus-service';
 import { describeFault } from '../../lib/modbus/protocol/adlar-modbus-registers';
 import { Logger, LogLevel } from '../../lib/shared/logger';
+import { BufferedStoreDevice } from '../../lib/shared/buffered-store-device';
 import { BuildingModelLearner } from '../../lib/shared/adaptive/building-model-learner';
 import { ServiceCoordinator } from '../../lib/modbus/services/service-coordinator';
 import {
@@ -202,7 +202,7 @@ interface DeviceSettings {
 // DEVICE CLASS
 // ============================================================================
 
-class AdlarModbusDevice extends Homey.Device {
+class AdlarModbusDevice extends BufferedStoreDevice {
 
   private coordinator: ServiceCoordinator | null = null;
   // Exposed as serviceCoordinator for shared services (e.g. FlowCardManagerService) that access it via duck-typing
@@ -390,17 +390,25 @@ class AdlarModbusDevice extends Homey.Device {
 
   async onUninit() {
     this.logger.info('Device uninitializing');
-    await this.compressorTracker.stop();
-    await this._saveCOPData();
-    await this._destroyCoordinator();
-    this._destroyCOPCalculators();
+    try {
+      await this.compressorTracker.stop();
+      await this._saveCOPData();
+      await this._destroyCoordinator();
+      this._destroyCOPCalculators();
+    } finally {
+      await this.closeStore();
+    }
   }
 
   async onDeleted() {
     this.logger.info('Device deleted');
-    await this.compressorTracker.stop();
-    await this._destroyCoordinator();
-    this._destroyCOPCalculators();
+    try {
+      await this.compressorTracker.stop();
+      await this._destroyCoordinator();
+      this._destroyCOPCalculators();
+    } finally {
+      this.discardStore();
+    }
   }
 
   private async _applyPowerCapabilities(enabled: boolean): Promise<void> {
@@ -750,11 +758,13 @@ class AdlarModbusDevice extends Homey.Device {
       set('alarm_generic', snap.status.activeFaults.length > 0);
     }
 
-    if (from('once') && snap.version.programVersion) {
+    // Read once per connection, but that poll group reports nothing when one of its other blocks fails.
+    // The medium group repeats, so the versions still appear.
+    if (from('once', 'medium') && snap.version.programVersion) {
       set('adlar_firmware_mcu', snap.version.programVersion);
     }
 
-    if (from('once') && snap.version.protocolVersionFormatted) {
+    if (from('once', 'medium') && snap.version.protocolVersionFormatted) {
       set('adlar_protocol_version', snap.version.protocolVersionFormatted);
     }
 

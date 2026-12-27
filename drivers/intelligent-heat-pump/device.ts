@@ -28,6 +28,7 @@ import {
   type LiveOperationWidgetState,
 } from '../../lib/tuya/services/widget-state-service';
 import { Logger } from '../../lib/shared/logger';
+import { BufferedStoreDevice } from '../../lib/shared/buffered-store-device';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
 import { THERMAL_POWER, thermalPowerSensorValue } from '../../lib/shared/water-heat';
 import { COPDiagnostic, describeCOP } from '../../lib/shared/cop-diagnostics';
@@ -190,7 +191,7 @@ function getFaultDescription(faultCode: number, language: 'en' | 'nl' = 'en'): s
     : `Unknown fault (code: ${faultCode})`;
 }
 
-class MyDevice extends Homey.Device {
+class MyDevice extends BufferedStoreDevice {
   private dashboardState: TuyaDashboardDevice | null = null;
   private copDiagnostic: COPDiagnostic | null = null;
 
@@ -4812,12 +4813,20 @@ class MyDevice extends Homey.Device {
 
   async onUninit(): Promise<void> {
     this.shutdownPromise ??= this.shutdown();
-    await this.shutdownPromise;
+    try {
+      await this.shutdownPromise;
+    } finally {
+      await this.closeStore();
+    }
   }
 
   async onDeleted(): Promise<void> {
     this.shutdownPromise ??= this.shutdown();
-    await this.shutdownPromise;
+    try {
+      await this.shutdownPromise;
+    } finally {
+      this.discardStore();
+    }
   }
 
   private async shutdown(): Promise<void> {
