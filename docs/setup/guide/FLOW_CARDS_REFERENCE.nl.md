@@ -39,6 +39,35 @@ EN Bedrijfsmodus is Boost
 DAN Stuur een pushmelding "Boost staat aan"
 ```
 
+#### Olieretour is gestart
+
+**Trigger** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Wordt geactiveerd wanneer de warmtepomp olie naar de compressor begint terug te
+voeren.
+
+**Voorbeeld:** zet de ventilatoren van de convectoren uit zolang de olieretour
+duurt.
+
+```text
+WANNEER Olieretour is gestart
+DAN Zet de ventilatoren uit
+```
+
+#### Olieretour is gestopt
+
+**Trigger** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Wordt geactiveerd wanneer de warmtepomp klaar is met olie terugvoeren naar de
+compressor.
+
+**Voorbeeld:** zet de ventilatoren daarna weer aan.
+
+```text
+WANNEER Olieretour is gestopt
+DAN Zet de ventilatoren aan
+```
+
 #### Verwarmingsmodus gewijzigd
 
 **Trigger** · Aurora I/II via Tuya · Aurora I/II via Modbus · Aurora III via
@@ -1035,6 +1064,21 @@ nachtwaarde.
 WANNEER De tijd is 23:00
 EN Doel (setpoint) temperatuur is Groter dan 35°C
 DAN Doel (setpoint) temperatuur instellen op 32
+```
+
+#### Olieretour is bezig
+
+**Voorwaarde** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Controleer of de warmtepomp nu olie terugvoert naar de compressor
+
+**Voorbeeld:** krijg geen melding over een hoog vermogen als dat door de
+olieretour komt.
+
+```text
+WANNEER Stroomverbruik overschreed 3000 W
+EN Olieretour is niet bezig
+DAN Stuur een pushmelding "De warmtepomp gebruikt veel stroom"
 ```
 
 #### Stille modus is

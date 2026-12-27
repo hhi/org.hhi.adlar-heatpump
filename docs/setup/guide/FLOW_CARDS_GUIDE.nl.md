@@ -424,7 +424,7 @@ THEN: Bereken waarde van curve
 
 De app heeft per model een eigen Modbus-driver. Veel flowkaarten bestaan **per driver één keer** met dezelfde titel: in de Flow-editor ziet u de kaarten van de driver van het gekozen apparaat. Een flow die voor een Aurora I/II-apparaat is gemaakt, werkt daarom niet voor een Aurora III-apparaat; bouw hem opnieuw op met de kaart van het Aurora III-apparaat.
 
-De kaarten hieronder zijn **alleen voor Aurora III**.
+Kaart 11 tot en met 15 hieronder zijn **alleen voor Aurora III**. Kaart 16 werkt bij Aurora I/II en Aurora III.
 
 ### 11. 🔥 Geforceerde Bijverwarming Schakelen (Aurora III)
 
@@ -488,6 +488,35 @@ THEN: Stille modus instellen op Niveau 1
 WHEN: Het is 07:00
 THEN: Stille modus instellen op Uit
 ```
+
+---
+
+### 16. 🛢️ Olieretour (Aurora I/II en Aurora III)
+
+**ID**: `oil_return_started`, `oil_return_stopped` **Type**: Trigger
+
+**ID**: `oil_return_active_modbus`, `oil_return_active_aurora3` **Type**: Voorwaarde
+
+Af en toe voert de warmtepomp olie terug naar de compressor. Hij kan dan hard draaien zonder dat het huis om warmte vraagt. Met deze kaarten reageert een Flow daarop.
+
+```yaml
+WHEN: Olieretour is gestart
+WHEN: Olieretour is gestopt
+IF: Olieretour is wel/niet bezig
+```
+
+#### Voorbeeldflow
+
+**Ventilatoren uit tijdens een olieretour**:
+
+```text
+WHEN: Olieretour is gestart
+THEN: Zet de ventilatoren uit
+WHEN: Olieretour is gestopt
+THEN: Zet de ventilatoren aan
+```
+
+Na een herstart van de app of een onderbreking van meer dan een minuut wordt de sensor bijgewerkt zonder deze Flows te starten. Stopt een olieretour in de tussentijd, dan start *Olieretour is gestopt* dus niet.
 
 ---
 

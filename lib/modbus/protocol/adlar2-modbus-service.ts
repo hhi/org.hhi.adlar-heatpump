@@ -141,6 +141,7 @@ export interface StatusSnapshot {
   antifreeze: boolean;
   sterilization: boolean;
   compressorOn: boolean;
+  oilReturn: boolean;
   faultAlarm: boolean;
   faultShutdown: boolean;
   activeFaults: string[];
@@ -776,6 +777,7 @@ export class Adlar2ModbusService extends EventEmitter {
       antifreeze: !!(status1 & STATUS_1_BITS.PRIMARY_ANTIFREEZE) || !!(status1 & STATUS_1_BITS.SECONDARY_ANTIFREEZE),
       sterilization: !!(status2 & STATUS_2_BITS.HIGH_TEMP_STERILIZATION),
       compressorOn,
+      oilReturn: !!(status1 & STATUS_1_BITS.SYSTEM_OIL_RETURN),
       faultAlarm: !!(status1 & STATUS_1_BITS.FAULT_ALARM),
       faultShutdown: !!(status1 & STATUS_1_BITS.FAULT_SHUTDOWN),
       activeFaults: decodeFaults(
@@ -899,7 +901,10 @@ export class Adlar2ModbusService extends EventEmitter {
     const flow = (this.externalFlowLpm !== null && this.externalFlowLpm > 0)
       ? this.externalFlowLpm
       : registerFlow;
-    const thermalPowerKw = Math.abs(deltaT) * flow * WATER_THERMAL_FACTOR;
+    // During defrost or with the compressor off, ΔT does not represent delivered heat.
+    const compressorOn = this.readScaledValue(SENSOR_REGISTERS.compressorRunningFreq) > 0;
+    const defrosting = !!(this.tcp.u16(STATUS_REGISTER_MAP.runningStatus1.address) & STATUS_1_BITS.SYSTEM_DEFROST);
+    const thermalPowerKw = compressorOn && !defrosting ? Math.abs(deltaT) * flow * WATER_THERMAL_FACTOR : 0;
 
     const power = this.buildPower();
     let electricalPowerKw = 0;

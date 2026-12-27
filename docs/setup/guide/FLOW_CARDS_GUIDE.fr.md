@@ -424,7 +424,7 @@ ALORS : Calculer valeur depuis courbe
 
 L'application dispose d'un pilote Modbus distinct par modèle. De nombreuses cartes de flux existent **une fois par pilote** avec le même titre : dans l'éditeur de Flow, vous voyez les cartes du pilote de l'appareil sélectionné. Un flow créé pour un appareil Aurora I/II ne fonctionne donc pas pour un appareil Aurora III ; recréez-le avec la carte de l'appareil Aurora III.
 
-Les cartes ci-dessous sont **réservées à Aurora III**.
+Les cartes 11 à 15 ci-dessous sont **réservées à l’Aurora III**. La carte 16 fonctionne sur les Aurora I/II et Aurora III.
 
 ### 11. 🔥 Commuter l'Appoint Électrique Forcé (Aurora III)
 
@@ -488,6 +488,35 @@ THEN: Régler le mode silencieux sur Niveau 1
 WHEN: Il est 07:00
 THEN: Régler le mode silencieux sur Arrêt
 ```
+
+---
+
+### 16. 🛢️ Retour d’huile (Aurora I/II et Aurora III)
+
+**ID** : `oil_return_started`, `oil_return_stopped` **Type** : Déclencheur
+
+**ID** : `oil_return_active_modbus`, `oil_return_active_aurora3` **Type** : Condition
+
+De temps en temps, la pompe à chaleur ramène l’huile vers le compresseur. Elle peut alors tourner à plein régime sans que la maison demande de la chaleur. Ces cartes permettent à un flow d’y réagir.
+
+```yaml
+WHEN: Le retour d’huile a commencé
+WHEN: Le retour d’huile est terminé
+IF: Le retour d’huile est/n’est pas en cours
+```
+
+#### Exemple de flow
+
+**Ventilateurs éteints pendant un retour d’huile** :
+
+```text
+WHEN: Le retour d’huile a commencé
+THEN: Éteindre les ventilateurs
+WHEN: Le retour d’huile est terminé
+THEN: Allumer les ventilateurs
+```
+
+Après un redémarrage de l’application ou une interruption de plus d’une minute, le capteur est mis à jour sans démarrer ces flows. Si un retour d’huile se termine entre-temps, *Le retour d’huile est terminé* ne se déclenche donc pas.
 
 ---
 

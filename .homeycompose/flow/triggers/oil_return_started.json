@@ -1,0 +1,29 @@
+{
+  "id": "oil_return_started",
+  "title": {
+    "en": "Oil return started",
+    "nl": "Olieretour is gestart",
+    "de": "Ölrückführung gestartet",
+    "fr": "Le retour d’huile a commencé"
+  },
+  "titleFormatted": {
+    "en": "Oil return started",
+    "nl": "Olieretour is gestart",
+    "de": "Ölrückführung gestartet",
+    "fr": "Le retour d’huile a commencé"
+  },
+  "hint": {
+    "en": "Triggers when the heat pump starts returning oil to the compressor.",
+    "nl": "Wordt geactiveerd wanneer de warmtepomp olie naar de compressor begint terug te voeren.",
+    "de": "Wird ausgelöst, wenn die Wärmepumpe beginnt, Öl zum Kompressor zurückzuführen.",
+    "fr": "Se déclenche lorsque la pompe à chaleur commence à ramener l’huile vers le compresseur."
+  },
+  "highlight": true,
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=intelligent-heatpump-modbus|intelligent-heatpump-aurora3"
+    }
+  ]
+}

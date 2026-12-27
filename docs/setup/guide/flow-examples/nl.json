@@ -852,5 +852,27 @@
       "WANNEER De tijd is 06:00",
       "DAN Schrijf 35 naar Modbus register 0x0301"
     ]
+  },
+  "oil_return_started": {
+    "text": "zet de ventilatoren van de convectoren uit zolang de olieretour duurt.",
+    "flow": [
+      "WANNEER Olieretour is gestart",
+      "DAN Zet de ventilatoren uit"
+    ]
+  },
+  "oil_return_stopped": {
+    "text": "zet de ventilatoren daarna weer aan.",
+    "flow": [
+      "WANNEER Olieretour is gestopt",
+      "DAN Zet de ventilatoren aan"
+    ]
+  },
+  "oil_return_active": {
+    "text": "krijg geen melding over een hoog vermogen als dat door de olieretour komt.",
+    "flow": [
+      "WANNEER Stroomverbruik overschreed 3000 W",
+      "EN Olieretour is niet bezig",
+      "DAN Stuur een pushmelding \"De warmtepomp gebruikt veel stroom\""
+    ]
   }
 }

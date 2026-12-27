@@ -869,5 +869,27 @@
       "QUAND L'heure est 06:00",
       "ALORS Écrire 35 dans le registre Modbus 0x0301"
     ]
+  },
+  "oil_return_started": {
+    "text": "éteindre les ventilateurs des convecteurs pendant le retour d’huile.",
+    "flow": [
+      "QUAND Le retour d’huile a commencé",
+      "ALORS Éteindre les ventilateurs"
+    ]
+  },
+  "oil_return_stopped": {
+    "text": "rallumer ensuite les ventilateurs.",
+    "flow": [
+      "QUAND Le retour d’huile est terminé",
+      "ALORS Allumer les ventilateurs"
+    ]
+  },
+  "oil_return_active": {
+    "text": "ne pas recevoir de notification de puissance élevée lorsque le retour d’huile en est la cause.",
+    "flow": [
+      "QUAND Consommation dépassée 3000 W",
+      "ET Le retour d’huile n’est pas en cours",
+      "ALORS Envoyer une notification push « La pompe consomme beaucoup »"
+    ]
   }
 }

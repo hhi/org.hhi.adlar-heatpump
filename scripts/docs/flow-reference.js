@@ -28,6 +28,7 @@ const EXAMPLES_DIR = path.join(GUIDE_DIR, 'flow-examples');
 const TOPICS = {
   control: [
     'device_power_is', 'set_device_onoff', 'compressor_running', 'dhw_heating_active',
+    'oil_return_started', 'oil_return_stopped', 'oil_return_active',
     'work_mode_is', 'set_work_mode', 'work_mode_changed', 'heating_mode_is', 'set_heating_mode', 'heating_mode_changed',
     'water_mode_is', 'set_water_mode', 'water_mode_changed', 'silent_mode_is', 'set_silent_mode',
     'target_temperature_is', 'set_target_temperature', 'set_setpoint_for_mode',

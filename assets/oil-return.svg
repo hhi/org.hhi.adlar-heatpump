@@ -1,0 +1,7 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <!-- Oil drop -->
+  <path d="M50 28 C60 42, 66 49, 66 58 A16 16 0 0 1 34 58 C34 49, 40 42, 50 28 Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Return arrow -->
+  <path d="M22 28 A37 37 0 1 0 78 28" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="64,26 78,28 77,42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

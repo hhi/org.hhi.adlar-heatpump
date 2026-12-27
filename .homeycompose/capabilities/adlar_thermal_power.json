@@ -1,0 +1,29 @@
+{
+  "id": "adlar_thermal_power",
+  "type": "number",
+  "title": {
+    "en": "Heat output",
+    "nl": "Warmteafgifte",
+    "de": "Wärmeabgabe",
+    "fr": "Puissance thermique"
+  },
+  "units": {
+    "en": "kW",
+    "nl": "kW",
+    "de": "kW",
+    "fr": "kW"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "insightsTitle": {
+    "en": "Heat output",
+    "nl": "Warmteafgifte",
+    "de": "Wärmeabgabe",
+    "fr": "Puissance thermique"
+  },
+  "icon": "/assets/thermal-power.svg",
+  "decimals": 1,
+  "min": 0
+}

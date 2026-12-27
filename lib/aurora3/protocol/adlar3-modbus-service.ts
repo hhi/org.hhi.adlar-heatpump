@@ -206,6 +206,8 @@ export interface StatusSnapshot {
   antifreeze: boolean;
   sterilization: boolean;
   compressorOn: boolean;
+  /** Reg 38 bit 0; only the superfast group reads this register. */
+  oilReturn: boolean;
   /** Reg 9 bit 2: the unit is heating domestic hot water right now. */
   dhwActive: boolean;
   activeFaults: string[];
@@ -684,6 +686,7 @@ export class Adlar3ModbusService extends EventEmitter {
       antifreeze: statusBitSet(reg38, STATUS_BITS.ANTI_FREEZING),
       sterilization: statusBitSet(reg38, STATUS_BITS.DISINFECTION),
       compressorOn: compFreq > 0,
+      oilReturn: statusBitSet(reg38, STATUS_BITS.OIL_RETURN),
       dhwActive: (this.tcp.u16(CONFIG_REGISTERS.effectiveMode.address) & EFFECTIVE_MODE_BITS.DHW) !== 0,
       activeFaults,
     };

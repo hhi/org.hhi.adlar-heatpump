@@ -782,6 +782,13 @@ export class FlowCardManagerService {
       });
       this.flowCardListeners.set('compressor_running_modbus', compressorRunningListener);
 
+      // Oil return active condition
+      const oilReturnCard = this.device.homey.flow.getConditionCard('oil_return_active_modbus');
+      const oilReturnListener = oilReturnCard.registerRunListener(async () => (
+        this.device.getCapabilityValue('adlar_state_oil_return') === true
+      ));
+      this.flowCardListeners.set('oil_return_active_modbus', oilReturnListener);
+
       // Ambient temperature above condition
       const temperatureAboveCard = this.device.homey.flow.getConditionCard('temperature_above_modbus');
       const temperatureAboveListener = temperatureAboveCard.registerRunListener(async (args) => {

@@ -1,0 +1,28 @@
+{
+  "id": "adlar_heat_total",
+  "type": "number",
+  "title": {
+    "en": "Heat delivered (total)",
+    "nl": "Geleverde warmte (totaal)",
+    "de": "Gelieferte Wärme (gesamt)",
+    "fr": "Chaleur fournie (total)"
+  },
+  "units": {
+    "en": "kWh",
+    "nl": "kWh",
+    "de": "kWh",
+    "fr": "kWh"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "insightsTitle": {
+    "en": "Heat delivered (total)",
+    "nl": "Geleverde warmte (totaal)",
+    "de": "Gelieferte Wärme (gesamt)",
+    "fr": "Chaleur fournie (total)"
+  },
+  "icon": "/assets/heat-total.svg",
+  "decimals": 1
+}

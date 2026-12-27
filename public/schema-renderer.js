@@ -891,7 +891,8 @@
     const ldSat = isA3 ? null : (s.lpSatTemp?.value ?? null);
 
     const elecKw = power.kw;
-    const thKw = proc.thermalPowerKw ?? snap?.cop?.thermalPowerKw ?? null;
+    // null: not measured or impossibly high, so do not fall back to the raw calculation
+    const thKw = Object.prototype.hasOwnProperty.call(proc, 'thermalPowerKw') ? proc.thermalPowerKw : (snap?.cop?.thermalPowerKw ?? null);
     const cop = proc.capabilityCop ?? pickCap(caps, 'adlar_cop', driver);
     const scop = pickCap(caps, 'adlar_scop', driver);
     const cop24 = pickCap(caps, 'adlar_cop_daily', driver);

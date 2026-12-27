@@ -57,6 +57,34 @@ WENN Heizmodus geändert
 DANN Sende eine Push-Benachrichtigung "Modus ist jetzt [Heizmodus]"
 ```
 
+#### Ölrückführung beendet
+
+**Auslöser** · Aurora I/II über Modbus · Aurora III über Modbus
+
+Wird ausgelöst, wenn die Wärmepumpe die Ölrückführung zum Kompressor beendet
+hat.
+
+**Beispiel:** die Ventilatoren danach wieder einschalten.
+
+```text
+WENN Ölrückführung beendet
+DANN Ventilatoren einschalten
+```
+
+#### Ölrückführung gestartet
+
+**Auslöser** · Aurora I/II über Modbus · Aurora III über Modbus
+
+Wird ausgelöst, wenn die Wärmepumpe beginnt, Öl zum Kompressor zurückzuführen.
+
+**Beispiel:** die Ventilatoren der Konvektoren ausschalten, solange die
+Ölrückführung dauert.
+
+```text
+WENN Ölrückführung gestartet
+DANN Ventilatoren ausschalten
+```
+
 #### Wassermodus geändert
 
 **Auslöser** · Aurora I/II über Tuya
@@ -1101,6 +1129,21 @@ Prüfen Sie die Stufe des Leisemodus der Wärmepumpe
 WENN Die Uhrzeit ist 07:00
 UND Leisemodus ist nicht Aus
 DANN Leisemodus einstellen auf Aus
+```
+
+#### Ölrückführung ist aktiv
+
+**Bedingung** · Aurora I/II über Modbus · Aurora III über Modbus
+
+Prüfen Sie, ob die Wärmepumpe gerade Öl zum Kompressor zurückführt
+
+**Beispiel:** keine Meldung über hohe Leistung erhalten, wenn sie von der
+Ölrückführung kommt.
+
+```text
+WENN Leistungsaufnahme überschritt 3000 W
+UND Ölrückführung ist nicht aktiv
+DANN Sende eine Push-Benachrichtigung "Die Wärmepumpe verbraucht viel Strom"
 ```
 
 #### Stromverbrauchsüberwachung ist
