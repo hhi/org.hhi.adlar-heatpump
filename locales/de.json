@@ -160,7 +160,8 @@
         "flow": "Durchfluss",
         "compressor": "Verdichter",
         "cop_live": "COP live",
-        "defrost": "Abtauen"
+        "defrost": "Abtauen",
+        "oil_return": "Ölrückführung"
       },
       "yes": "Ja",
       "no": "Nein",

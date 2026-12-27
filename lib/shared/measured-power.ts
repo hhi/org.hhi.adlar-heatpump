@@ -1,5 +1,3 @@
-/* eslint-disable import/prefer-default-export */
-
 export interface MeasuredPower {
   value: number;
   source: 'external' | 'internal';
@@ -44,4 +42,16 @@ export function selectMeasuredPower(
     };
   }
   return null;
+}
+
+/** More than a minute at full power; a larger difference is not a missed save */
+const MAX_UNSAVED_KWH = 0.5;
+
+/**
+ * Meter reading to continue from after a start. The counters are saved once a minute, so after an
+ * unexpected stop the shown reading can be slightly ahead of the stored one. A meter must not run back.
+ */
+export function resumeMeter(stored: number, shown: unknown): number {
+  // Up to 0.01 kWh is the rounding of the shown reading
+  return typeof shown === 'number' && shown - stored > 0.01 && shown - stored <= MAX_UNSAVED_KWH ? shown : stored;
 }

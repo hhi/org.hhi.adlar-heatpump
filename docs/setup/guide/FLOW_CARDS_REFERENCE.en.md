@@ -40,6 +40,32 @@ WHEN Heating mode changed
 THEN Send a push notification "Mode is now [Heating mode]"
 ```
 
+#### Oil return started
+
+**Trigger** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Triggers when the heat pump starts returning oil to the compressor.
+
+**Example:** turn off the convector fans for as long as the oil return lasts.
+
+```text
+WHEN Oil return started
+THEN Turn off the fans
+```
+
+#### Oil return stopped
+
+**Trigger** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Triggers when the heat pump has finished returning oil to the compressor.
+
+**Example:** turn the fans back on afterwards.
+
+```text
+WHEN Oil return stopped
+THEN Turn on the fans
+```
+
 #### Water mode changed
 
 **Trigger** · Aurora I/II via Tuya
@@ -1087,6 +1113,21 @@ temperature. Set the setpoint back if it stayed too high after a boost.
 WHEN The time is 23:00
 AND Hot water temperature is Greater than 50°C
 THEN Set hot water temperature to 48
+```
+
+#### Oil return is active
+
+**Condition** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Check if the heat pump is currently returning oil to the compressor
+
+**Example:** do not get a notification about high power when the oil return
+causes it.
+
+```text
+WHEN Power consumption exceeded 3000 W
+AND Oil return is not active
+THEN Send a push notification "The heat pump uses a lot of power"
 ```
 
 #### Silent mode is

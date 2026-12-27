@@ -49,3 +49,35 @@ test('defrosting still follows SYSTEM_DEFROST only', () => {
   assert.strictEqual(statusFor(0, 45).defrosting, false);
   assert.strictEqual(statusFor(STATUS_1_BITS.SYSTEM_DEFROST, 45).defrosting, true);
 });
+
+test('the heat output in the live monitoring table is 0 at standstill and while defrosting', () => {
+  const heatOutput = (status1, compressorFreq) => {
+    const service = new Adlar2ModbusService({ transport: { host: '127.0.0.1' } });
+    const registers = {
+      0x0000: status1, 0x0040: compressorFreq, 0x004F: 30, 0x0050: 35, 0x0058: 20,
+    };
+    for (const [address, value] of Object.entries(registers)) service.tcp.cache.set(Number(address), value);
+    return service.getSnapshot().cop.thermalPowerKw;
+  };
+  assert.ok(Math.abs(heatOutput(0, 45) - 6.98) < 0.01);
+  assert.strictEqual(heatOutput(0, 0), 0);
+  assert.strictEqual(heatOutput(STATUS_1_BITS.SYSTEM_DEFROST, 45), 0);
+});
+
+test('an impossible heat output is left empty in the live monitoring table, together with the COP', () => {
+  const copFor = (outlet) => {
+    const service = new Adlar2ModbusService({ transport: { host: '127.0.0.1' } });
+    const registers = {
+      0x0040: 45, 0x004F: 30, 0x0050: outlet, 0x0058: 20, 0x005C: 16,
+    };
+    for (const [address, value] of Object.entries(registers)) service.tcp.cache.set(Number(address), value);
+    return service.getSnapshot().cop;
+  };
+  const normal = copFor(35);
+  assert.ok(Math.abs(normal.thermalPowerKw - 6.98) < 0.01);
+  assert.strictEqual(normal.valid, true);
+  const impossible = copFor(300);
+  assert.strictEqual(impossible.thermalPowerKw, null);
+  assert.strictEqual(impossible.valid, false);
+  assert.match(impossible.reason, /40 kW/);
+});

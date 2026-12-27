@@ -1,0 +1,29 @@
+{
+  "id": "adlar_compressor_starts_24h",
+  "type": "number",
+  "title": {
+    "en": "Compressor starts (24h)",
+    "nl": "Compressorstarts (24u)",
+    "de": "Kompressorstarts (24h)",
+    "fr": "Démarrages du compresseur (24h)"
+  },
+  "units": {
+    "en": "x",
+    "nl": "x",
+    "de": "x",
+    "fr": "x"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "insightsTitle": {
+    "en": "Compressor starts (24h)",
+    "nl": "Compressorstarts (24u)",
+    "de": "Kompressorstarts (24h)",
+    "fr": "Démarrages du compresseur (24h)"
+  },
+  "icon": "/assets/compressor-starts-24h.svg",
+  "decimals": 0,
+  "min": 0
+}

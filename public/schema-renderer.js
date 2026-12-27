@@ -353,7 +353,7 @@
     '  <text id="sc-z2-flow" x="943" y="779" fill="var(--c-text-strong)" font-family="sans-serif" font-size="13.5" font-weight="800" text-anchor="middle">17,8 L/min</text>',
     '',
     '  <!-- Auxiliary Heat Source / Backup E-Heater & AHS Status Box (Bottom of Zone II left) -->',
-    '  <rect x="772" y="855" width="340" height="135" rx="10" fill="var(--c-surface-inner)" stroke="var(--c-border)" stroke-width="1.2"/>',
+    '  <rect x="772" y="855" width="340" height="150" rx="10" fill="var(--c-surface-inner)" stroke="var(--c-border)" stroke-width="1.2"/>',
     '  <text x="790" y="878" fill="var(--c-sky-sec)" font-family="sans-serif" font-size="11" font-weight="700">KLEPPEN, BIJVERWARMING (AHS) &amp; BEVEILIGING</text>',
     '  <line x1="790" y1="886" x2="1094" y2="886" stroke="var(--c-border)" stroke-width="1"/>',
     '  <text x="790" y="906" fill="var(--c-text-muted)" font-family="sans-serif" font-size="11">• Backup E-Heater / Leiding (P182):</text>',
@@ -364,6 +364,8 @@
     '  <text x="1094" y="946" fill="var(--c-green-light)" font-family="sans-serif" font-size="11" font-weight="600" text-anchor="end" id="sc-z2-protection">Bewaking actief</text>',
     '  <text x="790" y="966" fill="var(--c-text-muted)" font-family="sans-serif" font-size="11">• Actieve storingen (0x0002–0x0009):</text>',
     '  <text x="1094" y="966" fill="var(--c-green)" font-family="sans-serif" font-size="11" font-weight="700" text-anchor="end" id="sc-z2-faults">0 storingen</text>',
+    '  <text x="790" y="986" fill="var(--c-text-muted)" font-family="sans-serif" font-size="11">• Olieretour (0x0000):</text>',
+    '  <text x="1094" y="986" fill="var(--c-text-main)" font-family="sans-serif" font-size="11" font-weight="600" text-anchor="end" id="sc-z2-oil-return">Inactief</text>',
     '',
     '',
     '  <!-- Component II-A (Top Right): Tapwaterboiler SWW (0x0054 & 0x0059) -->',
@@ -646,6 +648,7 @@
     ['• Vorstbeveiliging &amp; Sterilisatie:', '• Retourwater / Backwater (DPS 31):'],
     ['>Bewaking actief</text>', '>Uit (Geen vraag)</text>'],
     ['• Actieve storingen (0x0002–0x0009):', '• Fouttoestand &amp; Alarm (DPS 15):'],
+    ['• Olieretour (0x0000):', ''], // Not available via Tuya
     ['>(0x0054)</text>', '>(DPS 38)</text>'],
     ['Retourwater (0x0059):', 'Dagverbruik (DPS 18):'],
     ['48,2 °C', '14,20 kWh'],
@@ -712,6 +715,7 @@
     ['• Hulpwarmtebron AHS (P139/P140):', '• Hoofdpomp (3-80):'],
     ['• Vorstbeveiliging &amp; Sterilisatie:', '• Vorst / Desinfectie (3-38):'],
     ['• Actieve storingen (0x0002–0x0009):', '• Storingen / beveiligingen (3-90–101):'],
+    ['• Olieretour (0x0000):', '• Olieretour (3-38):'],
     ['>(0x0054)</text>', '>(3-46)</text>'],
     ['Persgas (T5)', 'Persgas (TP)'],
     ['Vloeistof (T8/T9)', 'Vloeistof'],
@@ -891,7 +895,8 @@
     const ldSat = isA3 ? null : (s.lpSatTemp?.value ?? null);
 
     const elecKw = power.kw;
-    const thKw = proc.thermalPowerKw ?? snap?.cop?.thermalPowerKw ?? null;
+    // null: not measured or impossibly high, so do not fall back to the raw calculation
+    const thKw = Object.prototype.hasOwnProperty.call(proc, 'thermalPowerKw') ? proc.thermalPowerKw : (snap?.cop?.thermalPowerKw ?? null);
     const cop = proc.capabilityCop ?? pickCap(caps, 'adlar_cop', driver);
     const scop = pickCap(caps, 'adlar_scop', driver);
     const cop24 = pickCap(caps, 'adlar_cop_daily', driver);
@@ -911,6 +916,8 @@
     const faults = snap?.status?.activeFaults || [];
     const running = snap?.status?.compressorOn ?? (compHz === null ? null : compHz > 0);
     const defrosting = snap?.status?.defrosting ?? null;
+    // The capability changes only after two equal measurements; the snapshot can hold a single misread value
+    const oilReturn = pickCap(caps, 'adlar_state_oil_return', driver) ?? null;
     const dhwActive = snap?.status?.dhwActive ?? (snap?.control?.modeName ? snap.control.modeName === 'Hot Water' : null);
     const curveNum = snap?.control?.heatingCurve ?? null;
     const dhwCurveNum = snap?.control?.hotWaterCurve ?? null;
@@ -927,6 +934,7 @@
       dhwCurveLabel: dhwCurveNum ? `H${dhwCurveNum}` : 'SWW',
       running,
       defrosting,
+      oilReturn,
       dhwActive,
       t1,
       t2,
@@ -1249,6 +1257,7 @@
     setText('sc-z2-t6', `${fmt(vm.t6, 1)} °C`);
     setText('sc-z2-flow', `${fmt(vm.flowLpm, 1)} L/min`);
     setText('sc-z2-faults', `${fmt(vm.faultCount, 0)} storingen`);
+    setText('sc-z2-oil-return', isTuya ? '' : knownState(vm.oilReturn, 'Actief', 'Inactief'));
 
     setText('sc-dhw-temp', `${fmt(vm.dhwTemp, 1)} °C`);
     setText('sc-dhw-set', `Setpoint: ${fmt(vm.dhwSetpoint, 1)} °C · Curve: ${vm.dhwCurveLabel}`);
@@ -1455,7 +1464,7 @@
         backupHeaterForced: false,
       },
       status: { compressorOn: true, antifreeze: false, sterilization: false },
-    }, [{ id: 'target_temperature.indoor', value: 20.5 }]);
+    }, [{ id: 'target_temperature.indoor', value: 20.5 }, { id: 'adlar_state_oil_return', value: false }]);
     demo.title = 'DEMO — Aurora III · Voorbeelddata';
     update(demo);
   }

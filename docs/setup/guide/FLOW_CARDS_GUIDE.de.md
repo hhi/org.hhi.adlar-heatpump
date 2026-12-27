@@ -429,7 +429,7 @@ DANN: Wert aus Kurve berechnen
 
 Die App hat für jedes Modell einen eigenen Modbus-Treiber. Viele Flow-Karten gibt es **einmal pro Treiber** mit demselben Titel: Im Flow-Editor sehen Sie die Karten des Treibers des gewählten Geräts. Ein Flow, der für ein Aurora I/II-Gerät erstellt wurde, funktioniert daher nicht für ein Aurora III-Gerät; erstellen Sie ihn mit der Karte des Aurora III-Geräts neu.
 
-Die folgenden Karten gibt es **nur für Aurora III**.
+Die Karten 11 bis 15 gibt es **nur für Aurora III**. Karte 16 funktioniert bei Aurora I/II und Aurora III.
 
 ### 11. 🔥 Erzwungene Zusatzheizung Schalten (Aurora III)
 
@@ -493,6 +493,35 @@ THEN: Leisemodus einstellen auf Stufe 1
 WHEN: Es ist 07:00
 THEN: Leisemodus einstellen auf Aus
 ```
+
+---
+
+### 16. 🛢️ Ölrückführung (Aurora I/II und Aurora III)
+
+**ID**: `oil_return_started`, `oil_return_stopped` **Typ**: Trigger
+
+**ID**: `oil_return_active_modbus`, `oil_return_active_aurora3` **Typ**: Bedingung
+
+Von Zeit zu Zeit führt die Wärmepumpe Öl zum Kompressor zurück. Sie kann dann stark arbeiten, ohne dass das Haus Wärme anfordert. Mit diesen Karten reagiert ein Flow darauf.
+
+```yaml
+WHEN: Ölrückführung gestartet
+WHEN: Ölrückführung beendet
+IF: Ölrückführung ist (nicht) aktiv
+```
+
+#### Beispiel-Flow
+
+**Ventilatoren während einer Ölrückführung aus**:
+
+```text
+WHEN: Ölrückführung gestartet
+THEN: Ventilatoren ausschalten
+WHEN: Ölrückführung beendet
+THEN: Ventilatoren einschalten
+```
+
+Nach einem Neustart der App oder einer Unterbrechung von mehr als einer Minute wird der Sensor aktualisiert, ohne diese Flows zu starten. Endet eine Ölrückführung in der Zwischenzeit, startet *Ölrückführung beendet* also nicht.
 
 ---
 

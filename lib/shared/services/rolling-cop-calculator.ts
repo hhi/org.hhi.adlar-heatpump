@@ -11,6 +11,8 @@
  * and standstill do not.
  */
 
+import { MAX_PLAUSIBLE_THERMAL_KW } from '../water-heat';
+
 const MS_PER_HOUR = 60 * 60 * 1000;
 const HOURS_PER_DAY = 24;
 const MONTH_HOURS = 30 * HOURS_PER_DAY;
@@ -22,8 +24,6 @@ const MIN_RECORDED_WEEK_MS = 3 * HOURS_PER_DAY * MS_PER_HOUR;
 const MIN_RECORDED_MONTH_MS = 14 * HOURS_PER_DAY * MS_PER_HOUR;
 /** Measured totals are used from this share of the compressor time; below it the estimates count. */
 const MIN_MEASURED_SHARE = 0.5;
-/** No supported heat pump exchanges this much heat: a larger value is a misread sensor. */
-const MAX_PLAUSIBLE_THERMAL_W = 40000;
 const TREND_SENSITIVITY = 0.15;
 const MIN_TREND_HOURS = 3;
 
@@ -68,6 +68,8 @@ export interface RollingCOPConfig {
     triggerFlowCard: (cardId: string, tokens: Record<string, unknown>, state?: Record<string, unknown>) => Promise<void>;
     getCapabilityValue: (capability: string) => unknown;
   };
+  /** Measured heat since the previous measurement in Wh; negative while defrosting. */
+  onHeat?: (heatWh: number) => void;
 }
 
 /** The parts of a COP calculation that decide what it adds to the average. */
@@ -102,7 +104,7 @@ export function toCOPSample(
   const electricalPower = result.method === 'power_module'
     ? result.calculationDetails?.calculatedPower : inputs.electricalPower;
   if (thermalOutput === undefined || electricalPower === undefined || !(electricalPower > 0)
-    || !(Math.abs(thermalOutput) <= MAX_PLAUSIBLE_THERMAL_W)) return null;
+    || !(Math.abs(thermalOutput) <= MAX_PLAUSIBLE_THERMAL_KW * 1000)) return null;
 
   if (result.isOutlier && result.cop > 1) return null; // Above the maximum: impossible, so a sensor error
   if (result.isOutlier || result.cop < 0) { // Outlier detection can be switched off
@@ -168,7 +170,9 @@ export class RollingCOPCalculator {
       totals.estimatedCOPSeconds += previous.sample.estimatedCOP * seconds;
     } else {
       totals.measuredSeconds += seconds;
-      totals.heatWh += (previous.sample.thermalOutput * seconds) / 3600;
+      const heatWh = (previous.sample.thermalOutput * seconds) / 3600;
+      totals.heatWh += heatWh;
+      this.config.onHeat?.(heatWh);
       totals.electricityWh += (previous.sample.electricalPower * seconds) / 3600;
     }
   }

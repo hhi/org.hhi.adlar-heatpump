@@ -28,7 +28,9 @@ import {
   type LiveOperationWidgetState,
 } from '../../lib/tuya/services/widget-state-service';
 import { Logger } from '../../lib/shared/logger';
+import { BufferedStoreDevice } from '../../lib/shared/buffered-store-device';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
+import { THERMAL_POWER, thermalPowerSensorValue } from '../../lib/shared/water-heat';
 import { COPDiagnostic, describeCOP } from '../../lib/shared/cop-diagnostics';
 import { BuildingModelLearner } from '../../lib/shared/adaptive/building-model-learner';
 import { migratePriceThresholdMode, useAutoThresholdsForNewDevice } from '../../lib/shared/adaptive/price-threshold-mode-migration';
@@ -189,7 +191,7 @@ function getFaultDescription(faultCode: number, language: 'en' | 'nl' = 'en'): s
     : `Unknown fault (code: ${faultCode})`;
 }
 
-class MyDevice extends Homey.Device {
+class MyDevice extends BufferedStoreDevice {
   private dashboardState: TuyaDashboardDevice | null = null;
   private copDiagnostic: COPDiagnostic | null = null;
 
@@ -868,6 +870,7 @@ class MyDevice extends Homey.Device {
           triggerFlowCard: (cardId, tokens, state) => this.triggerFlowCard(cardId, tokens, state),
           getCapabilityValue: (capability: string) => this.getCapabilityValue(capability),
         },
+        onHeat: (heatWh) => this.compressorTracker?.addHeat(heatWh),
       });
 
       // Try to restore data from settings
@@ -2946,6 +2949,7 @@ class MyDevice extends Homey.Device {
             }
             return this.serviceCoordinator?.getAdaptiveControl()?.showSetpointWithoutAdvice();
           })
+          .then(() => this.updateThermalPower())
           .catch((error) => {
             // This should never happen with allSettled, but defensive catch for safety
             this.error('Unexpected error in batched capability updates:', error);
@@ -2971,7 +2975,10 @@ class MyDevice extends Homey.Device {
   private startCompressorTracking(): void {
     this.compressorTracker = new CompressorTracker(this, (message, error) => this.error(message, error));
     this.compressorTracker.start();
-    this.compressorObserveInterval = this.homey.setInterval(() => this.observeCompressor(), 30 * 1000);
+    this.compressorObserveInterval = this.homey.setInterval(() => {
+      this.observeCompressor();
+      this.updateThermalPower();
+    }, 30 * 1000);
   }
 
   private async stopCompressorTracking(): Promise<void> {
@@ -2987,6 +2994,19 @@ class MyDevice extends Homey.Device {
   private observeCompressor(): void {
     if (!this.compressorTracker || this.lastCompressorState === null || !this.isDeviceConnected()) return;
     this.compressorTracker.observe(this.lastCompressorState, this.lastDefrostState === true);
+  }
+
+  /** Heat output from the last reported values; a flow from a Flow card takes precedence, as for the COP. */
+  private updateThermalPower(): void {
+    if (this.stopping || this.lastCompressorState === null || !this.hasCapability(THERMAL_POWER)
+      || !this.isDeviceConnected()) return;
+    const data = this.gatherDeviceDataSources();
+    const externalFlow = this.hasCapability('adlar_external_flow') ? this.getCapabilityValue('adlar_external_flow') : null;
+    if (typeof externalFlow === 'number' && Number.isFinite(externalFlow)) data.waterFlowRate = externalFlow;
+    const power = thermalPowerSensorValue(data, this.lastCompressorState && this.lastDefrostState !== true);
+    if (this.getCapabilityValue(THERMAL_POWER) === power) return;
+    this.setCapabilityValue(THERMAL_POWER, power)
+      .catch((error) => this.error(`Failed to update ${THERMAL_POWER}:`, error));
   }
 
   private getCapabilityFriendlyTitle(capability: string): string {
@@ -3621,11 +3641,12 @@ class MyDevice extends Homey.Device {
       }
 
       // Migration v3.18.0: Add compressor starts and running hours
-      for (const capability of COMPRESSOR_COUNTER_CAPABILITIES) {
+      // Migration v3.19.0: Add starts per 24 hours, delivered heat and heat output
+      for (const capability of [...COMPRESSOR_COUNTER_CAPABILITIES, THERMAL_POWER]) {
         if (!this.hasCapability(capability)) {
           try {
             await this.addCapability(capability);
-            this.log(`Migration v3.18.0: Added ${capability} capability`);
+            this.log(`Migration v3.18.0/v3.19.0: Added ${capability} capability`);
           } catch (error) {
             this.error(`Failed to add ${capability} capability:`, error);
           }
@@ -4792,12 +4813,20 @@ class MyDevice extends Homey.Device {
 
   async onUninit(): Promise<void> {
     this.shutdownPromise ??= this.shutdown();
-    await this.shutdownPromise;
+    try {
+      await this.shutdownPromise;
+    } finally {
+      await this.closeStore();
+    }
   }
 
   async onDeleted(): Promise<void> {
     this.shutdownPromise ??= this.shutdown();
-    await this.shutdownPromise;
+    try {
+      await this.shutdownPromise;
+    } finally {
+      this.discardStore();
+    }
   }
 
   private async shutdown(): Promise<void> {

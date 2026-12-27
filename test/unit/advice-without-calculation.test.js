@@ -190,6 +190,7 @@ for (const driver of DRIVERS.filter((name) => name !== 'tuya')) {
       },
       status: { activeFaults: [] },
       sensors: {},
+      version: {},
     });
     await settle();
     assert.strictEqual(device.capabilities.target_temperature, 31);

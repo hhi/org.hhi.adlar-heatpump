@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "org.hhi.adlar-heatpump",
-  "version": "3.18.0",
+  "version": "3.19.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -5223,6 +5223,64 @@
         ]
       },
       {
+        "id": "oil_return_started",
+        "title": {
+          "en": "Oil return started",
+          "nl": "Olieretour is gestart",
+          "de": "Ölrückführung gestartet",
+          "fr": "Le retour d’huile a commencé"
+        },
+        "titleFormatted": {
+          "en": "Oil return started",
+          "nl": "Olieretour is gestart",
+          "de": "Ölrückführung gestartet",
+          "fr": "Le retour d’huile a commencé"
+        },
+        "hint": {
+          "en": "Triggers when the heat pump starts returning oil to the compressor.",
+          "nl": "Wordt geactiveerd wanneer de warmtepomp olie naar de compressor begint terug te voeren.",
+          "de": "Wird ausgelöst, wenn die Wärmepumpe beginnt, Öl zum Kompressor zurückzuführen.",
+          "fr": "Se déclenche lorsque la pompe à chaleur commence à ramener l’huile vers le compresseur."
+        },
+        "highlight": true,
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=intelligent-heatpump-modbus|intelligent-heatpump-aurora3"
+          }
+        ]
+      },
+      {
+        "id": "oil_return_stopped",
+        "title": {
+          "en": "Oil return stopped",
+          "nl": "Olieretour is gestopt",
+          "de": "Ölrückführung beendet",
+          "fr": "Le retour d’huile est terminé"
+        },
+        "titleFormatted": {
+          "en": "Oil return stopped",
+          "nl": "Olieretour is gestopt",
+          "de": "Ölrückführung beendet",
+          "fr": "Le retour d’huile est terminé"
+        },
+        "hint": {
+          "en": "Triggers when the heat pump has finished returning oil to the compressor.",
+          "nl": "Wordt geactiveerd wanneer de warmtepomp klaar is met olie terugvoeren naar de compressor.",
+          "de": "Wird ausgelöst, wenn die Wärmepumpe die Ölrückführung zum Kompressor beendet hat.",
+          "fr": "Se déclenche lorsque la pompe à chaleur a fini de ramener l’huile vers le compresseur."
+        },
+        "highlight": true,
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=intelligent-heatpump-modbus|intelligent-heatpump-aurora3"
+          }
+        ]
+      },
+      {
         "id": "outlet_temperature_changed",
         "title": {
           "en": "Outlet temperature changed",
@@ -10067,6 +10125,64 @@
               "de": "Monatlicher COP-Effizienzschwellenwert",
               "fr": "Seuil d'efficacité COP mensuel"
             }
+          }
+        ]
+      },
+      {
+        "id": "oil_return_active_aurora3",
+        "title": {
+          "en": "Oil return is active",
+          "nl": "Olieretour is bezig",
+          "de": "Ölrückführung ist aktiv",
+          "fr": "Le retour d’huile est en cours"
+        },
+        "titleFormatted": {
+          "en": "Oil return !{{is|is not}} active",
+          "nl": "Olieretour is !{{wel|niet}} bezig",
+          "de": "Ölrückführung ist !{{aktiv|nicht aktiv}}",
+          "fr": "Le retour d’huile !{{est|n’est pas}} en cours"
+        },
+        "hint": {
+          "en": "Check if the heat pump is currently returning oil to the compressor",
+          "nl": "Controleer of de warmtepomp nu olie terugvoert naar de compressor",
+          "de": "Prüfen Sie, ob die Wärmepumpe gerade Öl zum Kompressor zurückführt",
+          "fr": "Vérifier si la pompe à chaleur ramène actuellement l’huile vers le compresseur"
+        },
+        "highlight": true,
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=intelligent-heatpump-aurora3"
+          }
+        ]
+      },
+      {
+        "id": "oil_return_active_modbus",
+        "title": {
+          "en": "Oil return is active",
+          "nl": "Olieretour is bezig",
+          "de": "Ölrückführung ist aktiv",
+          "fr": "Le retour d’huile est en cours"
+        },
+        "titleFormatted": {
+          "en": "Oil return !{{is|is not}} active",
+          "nl": "Olieretour is !{{wel|niet}} bezig",
+          "de": "Ölrückführung ist !{{aktiv|nicht aktiv}}",
+          "fr": "Le retour d’huile !{{est|n’est pas}} en cours"
+        },
+        "hint": {
+          "en": "Check if the heat pump is currently returning oil to the compressor",
+          "nl": "Controleer of de warmtepomp nu olie terugvoert naar de compressor",
+          "de": "Prüfen Sie, ob die Wärmepumpe gerade Öl zum Kompressor zurückführt",
+          "fr": "Vérifier si la pompe à chaleur ramène actuellement l’huile vers le compresseur"
+        },
+        "highlight": true,
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=intelligent-heatpump-modbus"
           }
         ]
       },
@@ -17679,7 +17795,10 @@
         "measure_voltage.cv",
         "adlar_state_compressor_state",
         "adlar_compressor_starts_total",
+        "adlar_compressor_starts_24h",
         "adlar_compressor_hours_total",
+        "adlar_heat_total",
+        "adlar_thermal_power",
         "adlar_state_defrost_state",
         "defrost_active_power",
         "adlar_defrost_count_24h",
@@ -21404,8 +21523,12 @@
         "adlar_mode_aurora3",
         "adlar_state_compressor_state",
         "adlar_compressor_starts_total",
+        "adlar_compressor_starts_24h",
         "adlar_compressor_hours_total",
+        "adlar_heat_total",
+        "adlar_thermal_power",
         "adlar_state_defrost_state",
+        "adlar_state_oil_return",
         "adlar_antifreeze",
         "adlar_sterilization",
         "adlar_dhw_enabled",
@@ -23869,8 +23992,12 @@
         "adlar_mode",
         "adlar_state_compressor_state",
         "adlar_compressor_starts_total",
+        "adlar_compressor_starts_24h",
         "adlar_compressor_hours_total",
+        "adlar_heat_total",
+        "adlar_thermal_power",
         "adlar_state_defrost_state",
+        "adlar_state_oil_return",
         "adlar_state_backwater_modbus",
         "adlar_antifreeze",
         "adlar_sterilization",
@@ -26972,6 +27099,35 @@
         "de": "Kompressoraktivität abgeleitet aus der aktuellen Kompressorfrequenz in Eingangsregister 3-0079."
       }
     },
+    "adlar_compressor_starts_24h": {
+      "id": "adlar_compressor_starts_24h",
+      "type": "number",
+      "title": {
+        "en": "Compressor starts (24h)",
+        "nl": "Compressorstarts (24u)",
+        "de": "Kompressorstarts (24h)",
+        "fr": "Démarrages du compresseur (24h)"
+      },
+      "units": {
+        "en": "x",
+        "nl": "x",
+        "de": "x",
+        "fr": "x"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitle": {
+        "en": "Compressor starts (24h)",
+        "nl": "Compressorstarts (24u)",
+        "de": "Kompressorstarts (24h)",
+        "fr": "Démarrages du compresseur (24h)"
+      },
+      "icon": "/assets/compressor-starts-24h.svg",
+      "decimals": 0,
+      "min": 0
+    },
     "adlar_compressor_starts_total": {
       "id": "adlar_compressor_starts_total",
       "type": "number",
@@ -28829,6 +28985,34 @@
       "min": -25,
       "max": 10
     },
+    "adlar_heat_total": {
+      "id": "adlar_heat_total",
+      "type": "number",
+      "title": {
+        "en": "Heat delivered (total)",
+        "nl": "Geleverde warmte (totaal)",
+        "de": "Gelieferte Wärme (gesamt)",
+        "fr": "Chaleur fournie (total)"
+      },
+      "units": {
+        "en": "kWh",
+        "nl": "kWh",
+        "de": "kWh",
+        "fr": "kWh"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitle": {
+        "en": "Heat delivered (total)",
+        "nl": "Geleverde warmte (totaal)",
+        "de": "Gelieferte Wärme (gesamt)",
+        "fr": "Chaleur fournie (total)"
+      },
+      "icon": "/assets/heat-total.svg",
+      "decimals": 1
+    },
     "adlar_high_pressure": {
       "id": "adlar_high_pressure",
       "type": "number",
@@ -30146,6 +30330,33 @@
         "fr": "dp 33: defrost_state - État actif du cycle de dégivrage de la pompe à chaleur"
       }
     },
+    "adlar_state_oil_return": {
+      "id": "adlar_state_oil_return",
+      "type": "boolean",
+      "title": {
+        "en": "Oil return",
+        "nl": "Olieretour",
+        "de": "Ölrückführung",
+        "fr": "Retour d’huile"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/oil-return.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Oil return active",
+        "nl": "Olieretour actief",
+        "de": "Ölrückführung aktiv",
+        "fr": "Retour d’huile actif"
+      },
+      "insightsTitleFalse": {
+        "en": "Oil return inactive",
+        "nl": "Olieretour niet actief",
+        "de": "Ölrückführung inaktiv",
+        "fr": "Retour d’huile inactif"
+      }
+    },
     "adlar_sterilization": {
       "id": "adlar_sterilization",
       "type": "boolean",
@@ -30178,6 +30389,35 @@
         "de": "Sterilisationsstatus. Wahr während eines aktiven Legionellen-Schutzzyklus.",
         "fr": "État de stérilisation. Vrai pendant un cycle actif de prévention de la légionellose."
       }
+    },
+    "adlar_thermal_power": {
+      "id": "adlar_thermal_power",
+      "type": "number",
+      "title": {
+        "en": "Heat output",
+        "nl": "Warmteafgifte",
+        "de": "Wärmeabgabe",
+        "fr": "Puissance thermique"
+      },
+      "units": {
+        "en": "kW",
+        "nl": "kW",
+        "de": "kW",
+        "fr": "kW"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitle": {
+        "en": "Heat output",
+        "nl": "Warmteafgifte",
+        "de": "Wärmeabgabe",
+        "fr": "Puissance thermique"
+      },
+      "icon": "/assets/thermal-power.svg",
+      "decimals": 1,
+      "min": 0
     },
     "adlar_zombie_detections_daily": {
       "id": "adlar_zombie_detections_daily",

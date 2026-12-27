@@ -1,5 +1,5 @@
 /**
- * Compressor starts and running hours (v3.18.0): the counting rules, the starting values from the device
+ * Compressor starts and running hours (v3.18.0), starts per 24 hours and delivered heat (v3.19.0): the counting rules, the starting values from the device
  * settings, and the three drivers that pass the compressor state.
  */
 
@@ -28,6 +28,8 @@ Module._load = originalLoad;
 const ROOT = path.join(__dirname, '..', '..');
 const STARTS = 'adlar_compressor_starts_total';
 const HOURS = 'adlar_compressor_hours_total';
+const STARTS_24H = 'adlar_compressor_starts_24h';
+const HEAT = 'adlar_heat_total';
 const STARTS_BEFORE = 'compressor_starts_before';
 const HOURS_BEFORE = 'compressor_hours_before';
 const STORE_KEY = 'compressor_counters';
@@ -114,6 +116,47 @@ test('restore continues counting and drops invalid parts', () => {
   assert.equal(partial.starts, 7);
   assert.equal(partial.runtimeHours, 0);
   assert.equal(partial.export().running, null);
+});
+
+test('starts of the last 24 hours expire, also after a restart; the total does not', () => {
+  const counters = new CompressorCounters();
+  let t = run(counters, T0, T0 + 5 * MINUTE, false);
+  const firstStart = t + 10 * SECOND;
+  t = run(counters, firstStart, t + 10 * MINUTE, true);
+  t = run(counters, t + 10 * SECOND, t + 6 * HOUR, false);
+  t = run(counters, t + 10 * SECOND, t + 10 * MINUTE, true);
+  assert.equal(counters.starts24h(t), 2);
+  const restored = CompressorCounters.restore(JSON.parse(JSON.stringify(counters.export())));
+  for (const item of [counters, restored]) {
+    assert.equal(item.starts24h(firstStart + 24 * HOUR - 1), 2);
+    assert.equal(item.starts24h(firstStart + 24 * HOUR), 1);
+    assert.equal(item.starts24h(t + 24 * HOUR), 0);
+    assert.equal(item.starts, 2);
+  }
+});
+
+test('delivered heat is net and stays unknown until it is measured', () => {
+  const counters = new CompressorCounters();
+  assert.equal(counters.heatKwh, null);
+  counters.addHeat(1500);
+  counters.addHeat(-200);
+  counters.addHeat(NaN);
+  assert.equal(counters.heatKwh, 1.3);
+  assert.equal(CompressorCounters.restore(counters.export()).heatKwh, 1.3);
+  assert.equal(CompressorCounters.restore({ version: 1, starts: 3, heat_wh: 0 }).heatKwh, null);
+});
+
+test('counters stored by 3.18.0 are kept', () => {
+  const restored = CompressorCounters.restore({
+    version: 1, starts: 12, runtime_ms: 2 * HOUR, running: true, stopped_at: null, defrost_at: null, seen_at: T0,
+  });
+  assert.deepEqual(
+    [restored.starts, restored.runtimeHours, restored.running, restored.starts24h(T0), restored.heatKwh],
+    [12, 2, true, 0, null],
+  );
+  for (const invalid of ['x', { 0: T0 }, [null, 'x', NaN]]) {
+    assert.equal(CompressorCounters.restore({ version: 1, start_times: invalid }).starts24h(T0), 0);
+  }
 });
 
 function fakeDevice({ store = {}, settings = {}, capabilities = [STARTS, HOURS] } = {}) {
@@ -215,6 +258,32 @@ test('saves at a start, every five minutes while running and on stop, not while 
   assert.equal(writes.length, 2 + 1 + 10); // only changes: the first values, one start, ten steps of 0.1 h
   await tracker.stop();
   assert.equal(store[STORE_KEY].runtime_ms, HOUR);
+}));
+
+test('shows and saves heat and the starts of the last 24 hours, also without a measurement', withClock(async () => {
+  const {
+    tracker, values, store,
+  } = fakeDevice({ capabilities: [STARTS, HOURS, STARTS_24H, HEAT] });
+  tracker.addHeat(1000); // not started
+  tracker.start();
+  assert.deepEqual(values, {
+    [STARTS]: 0, [STARTS_24H]: 0, [HOURS]: 0, [HEAT]: null,
+  });
+  tracker.observe(false, false);
+  mock.timers.tick(10 * SECOND);
+  tracker.observe(true, false);
+  tracker.addHeat(1260);
+  tracker.observe(true, false);
+  assert.deepEqual([values[STARTS_24H], values[HEAT]], [1, 1.3]);
+  tracker.addHeat(-400);
+  tracker.observe(true, false);
+  assert.equal(values[HEAT], 0.9);
+
+  for (let ms = 0; ms < 24 * HOUR + 5 * MINUTE; ms += 5 * MINUTE) mock.timers.tick(5 * MINUTE);
+  await flush();
+  assert.deepEqual([values[STARTS], values[STARTS_24H], values[HEAT]], [1, 0, 0.9]);
+  assert.equal(store[STORE_KEY].heat_wh, 860);
+  await tracker.stop();
 }));
 
 test('a refused value is tried again; a tracker that is not started writes nothing', async () => {
@@ -325,6 +394,7 @@ for (const [name, Device] of [['Aurora I/II', ModbusDevice], ['Aurora III', Auro
           control: {},
           power: { inputVoltageV: 230, inputCurrentA: 5 },
           sensors: {},
+          version: {},
           status: { activeFaults: [], compressorOn, defrosting: false },
         });
       }
@@ -342,7 +412,7 @@ for (const [name, Device] of [['Aurora I/II', ModbusDevice], ['Aurora III', Auro
 }
 
 test('every driver has the sensors, with Insights, and the settings', () => {
-  for (const id of [STARTS, HOURS]) {
+  for (const id of [STARTS, HOURS, STARTS_24H, HEAT, 'adlar_thermal_power']) {
     const capability = JSON.parse(fs.readFileSync(path.join(ROOT, '.homeycompose/capabilities', `${id}.json`), 'utf8'));
     assert.equal(capability.insights, true);
     assert.ok(fs.existsSync(path.join(ROOT, capability.icon)));
@@ -350,7 +420,7 @@ test('every driver has the sensors, with Insights, and the settings', () => {
   for (const driver of ['intelligent-heat-pump', 'intelligent-heatpump-modbus', 'intelligent-heatpump-aurora3']) {
     const read = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, 'drivers', driver, file), 'utf8'));
     const { capabilities } = read('driver.compose.json');
-    assert.ok(capabilities.includes(STARTS) && capabilities.includes(HOURS), driver);
+    for (const id of [STARTS, HOURS, STARTS_24H, HEAT, 'adlar_thermal_power']) assert.ok(capabilities.includes(id), `${driver}: ${id}`);
     const group = read('driver.settings.compose.json').find(({ id }) => id === 'compressor_counters');
     assert.deepEqual(group.children.map(({ id, value, min }) => [id, value, min]), [[STARTS_BEFORE, 0, 0], [HOURS_BEFORE, 0, 0]]);
   }

@@ -1,0 +1,27 @@
+{
+  "id": "adlar_state_oil_return",
+  "type": "boolean",
+  "title": {
+    "en": "Oil return",
+    "nl": "Olieretour",
+    "de": "Ölrückführung",
+    "fr": "Retour d’huile"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/oil-return.svg",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Oil return active",
+    "nl": "Olieretour actief",
+    "de": "Ölrückführung aktiv",
+    "fr": "Retour d’huile actif"
+  },
+  "insightsTitleFalse": {
+    "en": "Oil return inactive",
+    "nl": "Olieretour niet actief",
+    "de": "Ölrückführung inaktiv",
+    "fr": "Retour d’huile inactif"
+  }
+}

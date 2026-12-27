@@ -20,7 +20,11 @@ for (const [driver, waterFlow, heatingMode, coolingMode] of [
     context.mock.method(Date, 'now', () => clock.now);
     const capabilities = { adlar_external_power: 1200 };
     const store = {};
+    const heat = { wh: 0 };
     const service = new ModbusCOPService({
+      onHeat: (wh) => {
+        heat.wh += wh;
+      },
       device: {
         homey: { __: (key) => key },
         log: () => {},
@@ -35,15 +39,15 @@ for (const [driver, waterFlow, heatingMode, coolingMode] of [
       },
     });
     const run = (minutes, {
-      inlet = 30, outlet = 35, frequency = 45, defrosting = false, modeName = heatingMode, step = 5,
+      inlet = 30, outlet = 35, frequency = 45, defrosting = false, modeName = heatingMode, step = 5, flow = waterFlow,
     } = {}) => {
       for (let passed = 0; passed < minutes * 60; passed += step) {
         service.processSnapshot({
           power: {},
-          status: { defrosting },
+          status: { defrosting, compressorOn: frequency > 0 },
           control: { modeName },
           sensors: {
-            waterFlow,
+            waterFlow: flow,
             inletT6: { value: inlet },
             outletT7: { value: outlet },
             retourTE1: { value: inlet },
@@ -56,7 +60,9 @@ for (const [driver, waterFlow, heatingMode, coolingMode] of [
         clock.now += step * 1000;
       }
     };
-    return { capabilities, run, service };
+    return {
+      capabilities, run, service, heat,
+    };
   };
 
   test(`${driver}: heating, defrosting, standstill and cooling in the daily COP`, (context) => {
@@ -78,6 +84,34 @@ for (const [driver, waterFlow, heatingMode, coolingMode] of [
     run(9 * 60, { frequency: 0, step: 10 });
     assert.equal(capabilities.adlar_cop_daily, null);
     assert.equal(capabilities.adlar_cop_weekly, null);
+  });
+
+  test(`${driver}: heat output and delivered heat`, (context) => {
+    const { capabilities, run, heat } = start(context);
+    run(60);
+    assert.equal(capabilities.adlar_thermal_power, 7); // 20 L/min × 5 °C
+    const heating = heat.wh;
+    assert.ok(Math.abs(heating - 6970) < 30, String(heating));
+
+    run(5, { inlet: 30, outlet: 28, defrosting: true });
+    assert.equal(capabilities.adlar_thermal_power, 0);
+    run(1, { frequency: 0 });
+    assert.equal(capabilities.adlar_thermal_power, 0);
+    const net = heat.wh;
+    assert.ok(net < heating - 200, String(net)); // defrosting took heat from the water
+
+    run(60, { inlet: 12, outlet: 7, modeName: coolingMode });
+    assert.equal(capabilities.adlar_thermal_power, 7);
+    run(5, { flow: null });
+    assert.equal(capabilities.adlar_thermal_power, null);
+    assert.equal(heat.wh, net); // neither cooling nor a COP estimate counts
+  });
+
+  test(`${driver}: a gap in the measurements adds at most one minute of heat`, (context) => {
+    const { run, heat } = start(context);
+    run(5, { step: 300 });
+    run(5, { step: 300 });
+    assert.ok(Math.abs(heat.wh - 6970 / 60) < 1, String(heat.wh));
   });
 
   test(`${driver}: a long reading interval set by the user counts in full`, (context) => {

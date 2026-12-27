@@ -3,7 +3,7 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import Homey from 'homey';
-import { InternalPowerReading, selectMeasuredPower } from '../../shared/measured-power';
+import { InternalPowerReading, resumeMeter, selectMeasuredPower } from '../../shared/measured-power';
 import { EnergyFlowThresholds } from '../../shared/energy-flow-thresholds';
 import { PowerThresholdMonitor } from '../../shared/power-threshold-monitor';
 import { DeviceConstants } from '../constants';
@@ -164,7 +164,7 @@ export class EnergyTrackingService {
       // Initialize cumulative energy from store (or capability as fallback)
       const storedEnergy = await this.device.getStoreValue('cumulative_energy_kwh');
       if (typeof storedEnergy === 'number') {
-        this.currentCumulativeEnergy = storedEnergy;
+        this.currentCumulativeEnergy = resumeMeter(storedEnergy, this.device.getCapabilityValue('meter_power.electric_total'));
       } else {
         // Fallback to capability value if store is empty (legacy migration)
         const capabilityEnergy = this.device.getCapabilityValue('meter_power.electric_total');
@@ -193,6 +193,12 @@ export class EnergyTrackingService {
           if (storedExternalTotal > 0) {
             await this.device.setCapabilityValue('adlar_external_energy_total', storedExternalTotal);
             this.logger(`EnergyTrackingService: Restored external energy: ${storedExternalTotal} kWh`);
+          }
+        } else {
+          const storedExternalTotal = await this.device.getStoreValue('external_cumulative_energy_kwh');
+          if (typeof storedExternalTotal === 'number') {
+            const resumed = resumeMeter(storedExternalTotal, currentExternalTotal);
+            if (resumed !== storedExternalTotal) await this.device.setStoreValue('external_cumulative_energy_kwh', resumed);
           }
         }
       }

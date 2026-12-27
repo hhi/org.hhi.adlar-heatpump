@@ -863,5 +863,27 @@
       "WENN Die Uhrzeit ist 06:00",
       "DANN 35 in Modbus-Register 0x0301 schreiben"
     ]
+  },
+  "oil_return_started": {
+    "text": "die Ventilatoren der Konvektoren ausschalten, solange die Ölrückführung dauert.",
+    "flow": [
+      "WENN Ölrückführung gestartet",
+      "DANN Ventilatoren ausschalten"
+    ]
+  },
+  "oil_return_stopped": {
+    "text": "die Ventilatoren danach wieder einschalten.",
+    "flow": [
+      "WENN Ölrückführung beendet",
+      "DANN Ventilatoren einschalten"
+    ]
+  },
+  "oil_return_active": {
+    "text": "keine Meldung über hohe Leistung erhalten, wenn sie von der Ölrückführung kommt.",
+    "flow": [
+      "WENN Leistungsaufnahme überschritt 3000 W",
+      "UND Ölrückführung ist nicht aktiv",
+      "DANN Sende eine Push-Benachrichtigung \"Die Wärmepumpe verbraucht viel Strom\""
+    ]
   }
 }

@@ -1,6 +1,7 @@
 /* eslint-disable import/no-unresolved */
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
+import { thermalPowerKw } from '../../shared/water-heat';
 import { WidgetConnectionState } from '../../shared/widget-state-common';
 
 /**
@@ -11,7 +12,6 @@ import { WidgetConnectionState } from '../../shared/widget-state-common';
  * codes en getallen.
  */
 
-const THERMAL_POWER_FACTOR_KW_PER_LPM_PER_C = 0.0698;
 const DATA_FRESH_MS = 60_000;
 const MIN_ELECTRICAL_POWER_KW = 0.05;
 
@@ -167,15 +167,12 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
   const deltaTC = outletC !== null && inletC !== null ? outletC - inletC : null;
   // During defrost or with the compressor off, ΔT does not represent delivered heat.
   const exchanging = compressorOn && !defrosting;
-  let thermalPowerKw: number | null = null;
-  if (flowLpm !== null && deltaTC !== null) {
-    thermalPowerKw = exchanging ? Math.abs(flowLpm * deltaTC * THERMAL_POWER_FACTOR_KW_PER_LPM_PER_C) : 0;
-  }
-  const liveCopEstimate = thermalPowerKw !== null
+  const heatOutputKw = thermalPowerKw(flowLpm, deltaTC, exchanging);
+  const liveCopEstimate = heatOutputKw !== null
     && exchanging
     && inputPowerKw !== null
     && inputPowerKw >= MIN_ELECTRICAL_POWER_KW
-    ? thermalPowerKw / inputPowerKw
+    ? heatOutputKw / inputPowerKw
     : null;
 
   const ageMs = lastDataAt !== null ? Math.max(0, Date.now() - lastDataAt) : null;
@@ -207,7 +204,7 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
       deltaTC: round(deltaTC, 1),
       flowLpm: round(flowLpm, 1),
       electricalPowerKw: round(inputPowerKw, 2),
-      thermalPowerKw: round(thermalPowerKw, 2),
+      thermalPowerKw: round(heatOutputKw, 2),
       compressorHz: round(compressorHz, 0),
       liveCopEstimate: round(liveCopEstimate, 1),
       capabilityCop: round(capNumber(device, 'adlar_cop'), 1),

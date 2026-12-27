@@ -1,0 +1,29 @@
+{
+  "id": "oil_return_stopped",
+  "title": {
+    "en": "Oil return stopped",
+    "nl": "Olieretour is gestopt",
+    "de": "Ölrückführung beendet",
+    "fr": "Le retour d’huile est terminé"
+  },
+  "titleFormatted": {
+    "en": "Oil return stopped",
+    "nl": "Olieretour is gestopt",
+    "de": "Ölrückführung beendet",
+    "fr": "Le retour d’huile est terminé"
+  },
+  "hint": {
+    "en": "Triggers when the heat pump has finished returning oil to the compressor.",
+    "nl": "Wordt geactiveerd wanneer de warmtepomp klaar is met olie terugvoeren naar de compressor.",
+    "de": "Wird ausgelöst, wenn die Wärmepumpe die Ölrückführung zum Kompressor beendet hat.",
+    "fr": "Se déclenche lorsque la pompe à chaleur a fini de ramener l’huile vers le compresseur."
+  },
+  "highlight": true,
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=intelligent-heatpump-modbus|intelligent-heatpump-aurora3"
+    }
+  ]
+}

@@ -160,7 +160,8 @@
         "flow": "Débit",
         "compressor": "Compresseur",
         "cop_live": "COP direct",
-        "defrost": "Dégivrage"
+        "defrost": "Dégivrage",
+        "oil_return": "Retour d’huile"
       },
       "yes": "Oui",
       "no": "Non",

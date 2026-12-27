@@ -215,6 +215,19 @@
       font-size: 16px;
     }
 
+    .metric.wide {
+      display: flex;
+      grid-column: 1 / -1;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+    }
+
+    .metric.wide .metric-value {
+      flex: 0 0 auto;
+    }
+
     .value-line {
       display: flex;
       align-items: baseline;
@@ -499,6 +512,7 @@
           metricBox(t('metric.compressor'), formatNumber(state.process.compressorHz, 0), 'Hz'),
           metricBox(t('metric.cop_live'), formatNumber(cop, 1), ''),
           metricBox(t('metric.defrost'), state.status.defrosting ? t('yes') : t('no'), ''),
+          oilReturnBox(state),
           '</div>',
           '</section>',
           '<section class="footer">',
@@ -519,6 +533,17 @@
           '<span class="value-number">' + escapeHtml(value) + '</span>',
           unit ? '<span class="value-unit">' + escapeHtml(unit) + '</span>' : '',
           '</div>',
+          '</div>',
+        ].join('');
+      }
+
+      // Tuya geeft de olieretour niet door; dan blijft de regel weg.
+      function oilReturnBox(state) {
+        if (typeof state.status.oilReturn !== 'boolean') return '';
+        return [
+          '<div class="metric wide">',
+          '<div class="metric-label">' + escapeHtml(t('metric.oil_return')) + '</div>',
+          '<div class="metric-value small">' + escapeHtml(state.status.oilReturn ? t('yes') : t('no')) + '</div>',
           '</div>',
         ].join('');
       }

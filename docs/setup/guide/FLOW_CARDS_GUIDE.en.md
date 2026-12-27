@@ -430,7 +430,7 @@ THEN: Calculate value from curve
 
 The app has a separate Modbus driver per model. Many flow cards exist **once per driver** with the same title: in the Flow editor you see the cards of the driver of the device you selected. A flow built for an Aurora I/II device therefore does not work for an Aurora III device; rebuild it with the card of the Aurora III device.
 
-The cards below are **Aurora III only**.
+Cards 11 to 15 below are **Aurora III only**. Card 16 works on Aurora I/II and Aurora III.
 
 ### 11. 🔥 Switch Forced Backup Heater (Aurora III)
 
@@ -494,6 +494,35 @@ THEN: Set silent mode to Level 1
 WHEN: The time is 07:00
 THEN: Set silent mode to Off
 ```
+
+---
+
+### 16. 🛢️ Oil Return (Aurora I/II and Aurora III)
+
+**ID**: `oil_return_started`, `oil_return_stopped` **Type**: Trigger
+
+**ID**: `oil_return_active_modbus`, `oil_return_active_aurora3` **Type**: Condition
+
+From time to time the heat pump returns oil to the compressor. It can then run hard without the house asking for heat. These cards let a Flow respond to that.
+
+```yaml
+WHEN: Oil return started
+WHEN: Oil return stopped
+IF: Oil return is (not) active
+```
+
+#### Example Flow
+
+**Fans off during an oil return**:
+
+```text
+WHEN: Oil return started
+THEN: Turn off the fans
+WHEN: Oil return stopped
+THEN: Turn on the fans
+```
+
+After a restart of the app or a connection lost for more than a minute, the sensor is updated without starting these Flows. An oil return that ends in the meantime therefore does not trigger *Oil return stopped*.
 
 ---
 

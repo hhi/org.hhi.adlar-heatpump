@@ -25,6 +25,35 @@ Une introduction détaillée avec des scénarios se trouve dans
 
 ### Déclencheurs: Commande et modes
 
+#### Le retour d’huile a commencé
+
+**Déclencheur** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Se déclenche lorsque la pompe à chaleur commence à ramener l’huile vers le
+compresseur.
+
+**Exemple:** éteindre les ventilateurs des convecteurs pendant le retour
+d’huile.
+
+```text
+QUAND Le retour d’huile a commencé
+ALORS Éteindre les ventilateurs
+```
+
+#### Le retour d’huile est terminé
+
+**Déclencheur** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Se déclenche lorsque la pompe à chaleur a fini de ramener l’huile vers le
+compresseur.
+
+**Exemple:** rallumer ensuite les ventilateurs.
+
+```text
+QUAND Le retour d’huile est terminé
+ALORS Allumer les ventilateurs
+```
+
 #### Mode d'eau changé
 
 **Déclencheur** · Aurora I/II via Tuya
@@ -1214,6 +1243,21 @@ ne garde pas une consigne réglée.
 QUAND L'heure est 06:00
 ET Le réglage de la courbe de chauffage est ARRÊT
 ALORS Régler la température cible (consigne) sur 40
+```
+
+#### Le retour d’huile est en cours
+
+**Condition** · Aurora I/II via Modbus · Aurora III via Modbus
+
+Vérifier si la pompe à chaleur ramène actuellement l’huile vers le compresseur
+
+**Exemple:** ne pas recevoir de notification de puissance élevée lorsque le
+retour d’huile en est la cause.
+
+```text
+QUAND Consommation dépassée 3000 W
+ET Le retour d’huile n’est pas en cours
+ALORS Envoyer une notification push « La pompe consomme beaucoup »
 ```
 
 ### Conditions: Températures, défauts et alertes

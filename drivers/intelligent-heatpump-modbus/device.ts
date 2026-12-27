@@ -2,10 +2,10 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import os from 'os';
-import Homey from 'homey';
 import { DataSnapshot } from '../../lib/modbus/protocol/adlar2-modbus-service';
 import { describeFault } from '../../lib/modbus/protocol/adlar-modbus-registers';
 import { Logger, LogLevel } from '../../lib/shared/logger';
+import { BufferedStoreDevice } from '../../lib/shared/buffered-store-device';
 import { BuildingModelLearner } from '../../lib/shared/adaptive/building-model-learner';
 import { ServiceCoordinator } from '../../lib/modbus/services/service-coordinator';
 import {
@@ -28,6 +28,8 @@ import {
   ACCESS_CODE_RENEW_SETTING, ACCESS_CODE_SETTING, ensureAccessCode,
 } from '../../lib/shared/dashboard-access';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
+import { THERMAL_POWER } from '../../lib/shared/water-heat';
+import { OIL_RETURN_STATE, OilReturnTracker } from '../../lib/shared/oil-return-tracker';
 import { DEFAULT_MAX_GAP_MS } from '../../lib/shared/compressor-counters';
 import { updateLiveMonitoringAddress } from '../../lib/shared/live-monitoring-address';
 import {
@@ -77,7 +79,9 @@ const DRIVER_COMPOSE_CAPABILITIES = [
   'adlar_running',
   'adlar_mode',
   'adlar_state_compressor_state',
-  ...COMPRESSOR_COUNTER_CAPABILITIES, // 3.18.0
+  ...COMPRESSOR_COUNTER_CAPABILITIES, // 3.18.0, 3.19.0
+  THERMAL_POWER, // 3.19.0
+  OIL_RETURN_STATE, // 3.19.0
   'adlar_state_defrost_state',
   'adlar_state_backwater_modbus',
   'adlar_antifreeze',
@@ -198,7 +202,7 @@ interface DeviceSettings {
 // DEVICE CLASS
 // ============================================================================
 
-class AdlarModbusDevice extends Homey.Device {
+class AdlarModbusDevice extends BufferedStoreDevice {
 
   private coordinator: ServiceCoordinator | null = null;
   // Exposed as serviceCoordinator for shared services (e.g. FlowCardManagerService) that access it via duck-typing
@@ -209,6 +213,17 @@ class AdlarModbusDevice extends Homey.Device {
   private logger!: Logger;
   private copService: ModbusCOPService | null = null;
   private readonly compressorTracker = new CompressorTracker(this, (message, error) => this.logger.warn(message, error));
+  private readonly oilReturnTracker = new OilReturnTracker({
+    show: (active) => {
+      if (!this.hasCapability(OIL_RETURN_STATE)) return;
+      this.setCapabilityValue(OIL_RETURN_STATE, active)
+        .catch((error: unknown) => this.logger.warn(`Failed to update ${OIL_RETURN_STATE}:`, error));
+    },
+    trigger: (cardId) => {
+      this.triggerFlowCard(cardId, {}).catch(() => {});
+    },
+  });
+
   private readonly externalDataTimestamps = new Map<string, number>();
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
@@ -375,17 +390,25 @@ class AdlarModbusDevice extends Homey.Device {
 
   async onUninit() {
     this.logger.info('Device uninitializing');
-    await this.compressorTracker.stop();
-    await this._saveCOPData();
-    await this._destroyCoordinator();
-    this._destroyCOPCalculators();
+    try {
+      await this.compressorTracker.stop();
+      await this._saveCOPData();
+      await this._destroyCoordinator();
+      this._destroyCOPCalculators();
+    } finally {
+      await this.closeStore();
+    }
   }
 
   async onDeleted() {
     this.logger.info('Device deleted');
-    await this.compressorTracker.stop();
-    await this._destroyCoordinator();
-    this._destroyCOPCalculators();
+    try {
+      await this.compressorTracker.stop();
+      await this._destroyCoordinator();
+      this._destroyCOPCalculators();
+    } finally {
+      this.discardStore();
+    }
   }
 
   private async _applyPowerCapabilities(enabled: boolean): Promise<void> {
@@ -726,16 +749,22 @@ class AdlarModbusDevice extends Homey.Device {
       set('adlar_state_compressor_state', snap.status.compressorOn);
       set('adlar_state_defrost_state', snap.status.defrosting);
     }
+    // Both groups read the status register
+    if (source === 'superfast' || source === 'fast') {
+      this.oilReturnTracker.observe(snap.status.oilReturn, this._maxCompressorGapMs());
+    }
 
     if (from('medium')) {
       set('alarm_generic', snap.status.activeFaults.length > 0);
     }
 
-    if (from('once') && snap.version.programVersion) {
+    // Read once per connection, but that poll group reports nothing when one of its other blocks fails.
+    // The medium group repeats, so the versions still appear.
+    if (from('once', 'medium') && snap.version.programVersion) {
       set('adlar_firmware_mcu', snap.version.programVersion);
     }
 
-    if (from('once') && snap.version.protocolVersionFormatted) {
+    if (from('once', 'medium') && snap.version.protocolVersionFormatted) {
       set('adlar_protocol_version', snap.version.protocolVersionFormatted);
     }
 
@@ -895,6 +924,7 @@ class AdlarModbusDevice extends Homey.Device {
 
   private _initCOPCalculators(): void {
     this.copService = new ModbusCOPService({
+      onHeat: (heatWh) => this.compressorTracker.addHeat(heatWh),
       isExternalCapabilityFresh: (cap) => {
         const timestamp = this.getExternalDataTimestamp(cap);
         return timestamp > 0 && Date.now() - timestamp <= DeviceConstants.EXTERNAL_DATA_TTL_MS;

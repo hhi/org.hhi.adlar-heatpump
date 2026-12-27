@@ -2,9 +2,9 @@
 /* eslint-disable node/no-missing-import */
 /* eslint-disable import/extensions */
 import { DataSnapshot } from '../protocol/adlar3-modbus-service';
+import { thermalPowerKw } from '../../shared/water-heat';
 import { WidgetConnectionState, connectionStateFromStatus } from '../../shared/widget-state-common';
 
-const THERMAL_POWER_FACTOR_KW_PER_LPM_PER_C = 0.0698;
 const DATA_FRESH_MS = 60_000;
 const MIN_ELECTRICAL_POWER_KW = 0.05;
 
@@ -30,6 +30,8 @@ export interface LiveOperationWidgetState {
     running: boolean;
     compressorOn: boolean;
     defrosting: boolean;
+    /** Null until two equal measurements have confirmed the state */
+    oilReturn: boolean | null;
     /** Off/Cool/Heat/Auto; null als onbekend */
     mode: string | null;
     faultActive: string;
@@ -203,15 +205,12 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
   const deltaTC = outletC !== null && inletC !== null ? outletC - inletC : null;
   // During defrost or with the compressor off, ΔT does not represent delivered heat.
   const exchanging = compressorOn && !defrosting;
-  let thermalPowerKw: number | null = null;
-  if (flowLpm !== null && deltaTC !== null) {
-    thermalPowerKw = exchanging ? Math.abs(flowLpm * deltaTC * THERMAL_POWER_FACTOR_KW_PER_LPM_PER_C) : 0;
-  }
-  const liveCopEstimate = thermalPowerKw !== null
+  const heatOutputKw = thermalPowerKw(flowLpm, deltaTC, exchanging);
+  const liveCopEstimate = heatOutputKw !== null
     && exchanging
     && inputPowerKw !== null
     && inputPowerKw >= MIN_ELECTRICAL_POWER_KW
-    ? thermalPowerKw / inputPowerKw
+    ? heatOutputKw / inputPowerKw
     : null;
   const faultActive = capString(device, 'adlar_fault_active')
     ?? snapshot?.status.activeFaults.join('; ')
@@ -233,6 +232,7 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
       running,
       compressorOn,
       defrosting,
+      oilReturn: capBoolean(device, 'adlar_state_oil_return'),
       mode: modeLabel(capString(device, 'adlar_mode_aurora3'), snapshot),
       faultActive,
       connectionStatus,
@@ -253,7 +253,7 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
       deltaTC: round(deltaTC, 1),
       flowLpm: round(flowLpm, 1),
       electricalPowerKw: round(inputPowerKw, 2),
-      thermalPowerKw: round(thermalPowerKw, 2),
+      thermalPowerKw: round(heatOutputKw, 2),
       compressorHz: round(compressorHz, 0),
       liveCopEstimate: round(liveCopEstimate, 1),
       capabilityCop: round(capNumber(device, 'adlar_cop'), 1),

@@ -129,6 +129,16 @@ for (const driver of ['aurora2', 'tuya', 'aurora3']) {
     }
   });
 
+  test(`${driver}: an impossible heat output stays empty instead of showing the raw value`, async () => {
+    const p = await page(null, driver);
+    const process = { electricalPowerKw: 1.42, thermalPowerKw: null, flowLpm: 20 };
+    const s = {
+      sensors: {}, power: {}, cop: { cop: 8, thermalPowerKw: 69.8 }, liveOperation: { process }, process,
+    };
+    if (driver === 'tuya') p.tuya(s, []); else await p.refresh(s);
+    assert.match(p.text('sc-sankey-th'), /^— kW/);
+  });
+
   test(`${driver}: absent history clears lines; timestamps determine horizontal spacing`, async () => {
     const p = await page(null, driver);
     const s = {

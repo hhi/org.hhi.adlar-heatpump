@@ -335,4 +335,19 @@ for (const driver of drivers) {
       h.service.destroy(); Date.now = originalNow;
     }
   });
+
+  test(`${driver}: meters continue from the shown reading when the last minute was not saved`, async () => {
+    const h = createEnergyHarness(EnergyTrackingService, () => Date.now());
+    const meter = driver === 'tuya' ? 'meter_power.electric_total' : 'meter_power';
+    try {
+      const external = h.store.external_cumulative_energy_kwh;
+      h.values[meter] = 1000.04;
+      h.values.adlar_external_energy_total = external + 0.05;
+      await h.service.initialize();
+      assert.equal(h.service.currentCumulativeEnergy, 1000.04);
+      assert.equal(h.store.external_cumulative_energy_kwh, external + 0.05);
+    } finally {
+      h.service.destroy();
+    }
+  });
 }

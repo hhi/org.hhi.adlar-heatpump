@@ -850,5 +850,27 @@
       "WHEN The time is 06:00",
       "THEN Write 35 to Modbus register 0x0301"
     ]
+  },
+  "oil_return_started": {
+    "text": "turn off the convector fans for as long as the oil return lasts.",
+    "flow": [
+      "WHEN Oil return started",
+      "THEN Turn off the fans"
+    ]
+  },
+  "oil_return_stopped": {
+    "text": "turn the fans back on afterwards.",
+    "flow": [
+      "WHEN Oil return stopped",
+      "THEN Turn on the fans"
+    ]
+  },
+  "oil_return_active": {
+    "text": "do not get a notification about high power when the oil return causes it.",
+    "flow": [
+      "WHEN Power consumption exceeded 3000 W",
+      "AND Oil return is not active",
+      "THEN Send a push notification \"The heat pump uses a lot of power\""
+    ]
   }
 }
