@@ -46,6 +46,7 @@ import {
   validateRefrigerant,
 } from './adlar-modbus-registers';
 import { plausibleHeatingLimits, type WaterTempLimits } from '../../shared/adaptive/setpoint-range';
+import { MAX_PLAUSIBLE_THERMAL_KW } from '../../shared/water-heat';
 
 interface CalibrationPoint {
   raw: number;
@@ -186,7 +187,8 @@ export interface PowerSnapshot {
 }
 
 export interface CopSnapshot {
-  thermalPowerKw: number;
+  /** Null when the value is impossibly high (misread sensor). */
+  thermalPowerKw: number | null;
   electricalPowerKw: number;
   cop: number;
   deltaTc: number;
@@ -905,6 +907,7 @@ export class Adlar2ModbusService extends EventEmitter {
     const compressorOn = this.readScaledValue(SENSOR_REGISTERS.compressorRunningFreq) > 0;
     const defrosting = !!(this.tcp.u16(STATUS_REGISTER_MAP.runningStatus1.address) & STATUS_1_BITS.SYSTEM_DEFROST);
     const thermalPowerKw = compressorOn && !defrosting ? Math.abs(deltaT) * flow * WATER_THERMAL_FACTOR : 0;
+    const plausible = thermalPowerKw <= MAX_PLAUSIBLE_THERMAL_KW;
 
     const power = this.buildPower();
     let electricalPowerKw = 0;
@@ -915,7 +918,7 @@ export class Adlar2ModbusService extends EventEmitter {
     }
 
     const base = {
-      thermalPowerKw: +thermalPowerKw.toFixed(3),
+      thermalPowerKw: plausible ? +thermalPowerKw.toFixed(3) : null,
       electricalPowerKw: +electricalPowerKw.toFixed(3),
       deltaTc: +deltaT.toFixed(1),
       flowLpm: flow,
@@ -937,6 +940,15 @@ export class Adlar2ModbusService extends EventEmitter {
         cop: 0,
         valid: false,
         reason: `ΔT=${deltaT.toFixed(1)}°C < ${MIN_COP_DELTA_T_C}°C — compressor inactief.`,
+      };
+    }
+
+    if (!plausible) {
+      return {
+        ...base,
+        cop: 0,
+        valid: false,
+        reason: `Warmteafgifte boven ${MAX_PLAUSIBLE_THERMAL_KW} kW kan niet: een temperatuur of de flow is verkeerd gemeten.`,
       };
     }
 

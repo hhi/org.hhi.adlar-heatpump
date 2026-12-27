@@ -182,3 +182,16 @@ test('silent mode level 2 is only written on R290 units (Reg 7 = 1)', async () =
   assert.deepStrictEqual(r290.writes, [[2103, 0x0020]]);
   assert.strictEqual(r290.service.getSnapshot().control.silentLevel2Allowed, true);
 });
+
+test('an impossible heat output is left empty in the live monitoring table, together with the COP', () => {
+  const copFor = (outlet) => createService({
+    42: 300, 43: outlet, 64: 12, 74: 230, 75: 70, 79: 45,
+  }).service.getSnapshot().cop;
+  const normal = copFor(350);
+  assert.ok(normal.thermalPowerKw > 0 && normal.thermalPowerKw <= 40);
+  assert.strictEqual(normal.valid, true);
+  const impossible = copFor(3000);
+  assert.strictEqual(impossible.thermalPowerKw, null);
+  assert.strictEqual(impossible.valid, false);
+  assert.match(impossible.reason, /40 kW/);
+});

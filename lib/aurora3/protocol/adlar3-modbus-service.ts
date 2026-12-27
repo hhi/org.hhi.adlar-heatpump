@@ -36,6 +36,7 @@ import {
 } from './adlar3-modbus-registers';
 import { DeviceFeature } from './modbus-runtime-service';
 import { plausibleHeatingLimits, type WaterTempLimits } from '../../shared/adaptive/setpoint-range';
+import { MAX_PLAUSIBLE_THERMAL_KW } from '../../shared/water-heat';
 
 type TemperatureRegisterScale = 'x10';
 
@@ -249,8 +250,8 @@ export interface PowerSnapshot {
 }
 
 export interface CopSnapshot {
-  /** Delivered heating or cooling power; 0 while idle, defrosting or at too low flow. */
-  thermalPowerKw: number;
+  /** Delivered heating or cooling power; 0 while idle, defrosting or at too low flow, null when impossibly high. */
+  thermalPowerKw: number | null;
   thermalMode: 'heating' | 'cooling' | 'idle';
   electricalPowerKw: number;
   cop: number;
@@ -751,11 +752,12 @@ export class Adlar3ModbusService extends EventEmitter {
     if (exchanging && deltaT >= MIN_COP_DELTA_T_C) thermalMode = 'heating';
     else if (exchanging && deltaT <= -MIN_COP_DELTA_T_C) thermalMode = 'cooling';
     const thermalPowerKw = thermalMode === 'idle' ? 0 : Math.abs(deltaT) * flowM3h * 1.163;
+    const plausible = thermalPowerKw <= MAX_PLAUSIBLE_THERMAL_KW;
     const power = this.buildPower();
     const electricalPowerKw = power.derivedPowerKw;
 
     const base = {
-      thermalPowerKw: +thermalPowerKw.toFixed(3),
+      thermalPowerKw: plausible ? +thermalPowerKw.toFixed(3) : null,
       thermalMode,
       electricalPowerKw: +electricalPowerKw.toFixed(3),
       deltaTc: +deltaT.toFixed(1),
@@ -793,6 +795,15 @@ export class Adlar3ModbusService extends EventEmitter {
     if (thermalMode !== 'heating') {
       return {
         ...base, cop: 0, valid: false, reason: `ΔT=${deltaT.toFixed(1)}°C < ${MIN_COP_DELTA_T_C}°C.`,
+      };
+    }
+
+    if (!plausible) {
+      return {
+        ...base,
+        cop: 0,
+        valid: false,
+        reason: `Warmteafgifte boven ${MAX_PLAUSIBLE_THERMAL_KW} kW kan niet: een temperatuur of de flow is verkeerd gemeten.`,
       };
     }
 
