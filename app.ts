@@ -436,36 +436,26 @@ class MyApp extends App implements Aurora3AppHost {
 
         this.debugLog('Temperature differential condition triggered', { args, state });
         const { device } = args;
-        const rawInletTemp = device.getCapabilityValue('measure_temperature.temp_top');
-        const rawOutletTemp = device.getCapabilityValue('measure_temperature.temp_bottom');
-        const inletTempIsNull = rawInletTemp === null || rawInletTemp === undefined;
-        const outletTempIsNull = rawOutletTemp === null || rawOutletTemp === undefined;
-        const inletTemp = rawInletTemp || 0;
-        const outletTemp = rawOutletTemp || 0;
-        const actualDifferential = Math.abs(inletTemp - outletTemp);
-        const result = actualDifferential > args.differential;
-
-        if (inletTempIsNull || outletTempIsNull) {
-          this.debugLog('Temperature differential condition: using fallback values for null capabilities', {
-            inletTempRaw: rawInletTemp,
-            inletTempFallback: inletTemp,
-            inletTempIsNull,
-            outletTempRaw: rawOutletTemp,
-            outletTempFallback: outletTemp,
-            outletTempIsNull,
-            actualDifferential,
-            threshold: args.differential,
-            result,
-          });
-        } else {
-          this.debugLog('Temperature differential condition result', {
+        const inletTemp = device.getCapabilityValue('measure_temperature.temp_top');
+        const outletTemp = device.getCapabilityValue('measure_temperature.temp_bottom');
+        // A missing measurement is not 0 °C: without both temperatures there is no difference to compare
+        if (!Number.isFinite(inletTemp) || !Number.isFinite(outletTemp)) {
+          this.debugLog('Temperature differential condition skipped: inlet or outlet temperature unavailable', {
             inletTemp,
             outletTemp,
-            actualDifferential,
-            threshold: args.differential,
-            result,
           });
+          return false;
         }
+
+        const actualDifferential = Math.abs(inletTemp - outletTemp);
+        const result = actualDifferential > args.differential;
+        this.debugLog('Temperature differential condition result', {
+          inletTemp,
+          outletTemp,
+          actualDifferential,
+          threshold: args.differential,
+          result,
+        });
         return result;
       } catch (error) {
         this.error(`${featureName} runListener error:`, error);

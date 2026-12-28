@@ -487,25 +487,25 @@ COP = 4.9 × 1.14 × 1.09 × 1.06 = 6.5 (capped)
 
 ## Method 7: Enhanced Temperature Difference Estimation (±30% accuracy - Last Resort)
 
-The improved method considers multiple real-world factors for realistic COP variation:
+The method considers multiple real-world factors. It is an estimate, but equal measurements always give an equal COP:
 
 ### Base COP from Temperature Difference
 
 ```typescript
 // Progressive curve based on actual heat pump performance data
 if (ΔT ≤ 1) {
-    base_COP = 1.8 + random(0.4)  // 1.8-2.2 (low load/system issues)
+    base_COP = 2.0  // low load/system issues
 } else if (ΔT ≤ 3) {
-    base_COP = 2.2 + (ΔT - 1) × 0.25 + variation(±0.15)  // 2.2-2.9
+    base_COP = 2.2 + (ΔT - 1) × 0.25  // 2.2-2.7
 } else if (ΔT ≤ 6) {
-    base_COP = 2.7 + (ΔT - 3) × 0.2 + variation(±0.2)   // 2.7-3.5
+    base_COP = 2.7 + (ΔT - 3) × 0.2   // 2.7-3.3
 } else if (ΔT ≤ 10) {
-    base_COP = 3.3 + (ΔT - 6) × 0.15 + variation(±0.15)  // 3.3-4.0
+    base_COP = 3.3 + (ΔT - 6) × 0.15  // 3.3-3.9
 } else if (ΔT ≤ 15) {
-    base_COP = 3.9 + (ΔT - 10) × 0.08 + variation(±0.125) // 3.9-4.5
+    base_COP = 3.9 + (ΔT - 10) × 0.08 // 3.9-4.3
 } else {
     // Maximum load with efficiency penalties
-    base_COP = max(3.5, 4.3 - (ΔT - 15) × 0.05 + variation(±0.1))
+    base_COP = max(3.5, 4.3 - (ΔT - 15) × 0.05)
 }
 ```
 
@@ -565,26 +565,6 @@ if (outlet_temp ≥ 35 && outlet_temp ≤ 45) {
 }
 ```
 
-### Environmental Variation
-
-```typescript
-// Add realistic ±8% variation for unmeasured factors
-base_variation = 0.08
-variation_range = base_variation
-
-// Higher uncertainty in extreme conditions
-if (ambient_temp < 0 || ambient_temp > 25) {
-    variation_range *= 1.3  // Weather extremes
-}
-if (temp_diff < 2 || temp_diff > 12) {
-    variation_range *= 1.2  // Load extremes
-}
-
-// Generate realistic normal distribution variation
-variation = normal_random() × variation_range
-environmental_factor = 1.0 + variation
-```
-
 ### Realistic Example Results
 
 ```
@@ -595,13 +575,12 @@ Example Scenario 1 (Mild Weather, Normal Load):
 - Compressor: 65 Hz
 
 Calculation:
-base_COP = 3.3 + (8 - 6) × 0.15 + variation = 3.6 ± 0.15
+base_COP = 3.3 + (8 - 6) × 0.15 = 3.6
 ambient_correction = 1.0 + (12 - 5) × 0.01 = 1.07
 load_correction = 1.02 (near optimal 65/80 = 0.81)
 operation_correction = 1.02 × 1.01 = 1.03
-environmental_variation = 0.95 (random factor)
 
-Final COP = 3.6 × 1.07 × 1.02 × 1.03 × 0.95 = 3.86
+Final COP = 3.6 × 1.07 × 1.02 × 1.03 = 4.05
 
 Example Scenario 2 (Cold Weather, High Load):
 - Temperature difference: 12°C
@@ -610,13 +589,12 @@ Example Scenario 2 (Cold Weather, High Load):
 - Compressor: 95 Hz
 
 Calculation:
-base_COP = 3.9 + (12 - 10) × 0.08 + variation = 4.06 ± 0.125
+base_COP = 3.9 + (12 - 10) × 0.08 = 4.06
 ambient_correction = 1.0 - (5 - (-8)) × 0.02 = 0.74
 load_correction = 0.90 (high load penalty)
 operation_correction = 0.95 × 1.01 = 0.96
-environmental_variation = 1.08 (random factor)
 
-Final COP = 4.06 × 0.74 × 0.90 × 0.96 × 1.08 = 2.89
+Final COP = 4.06 × 0.74 × 0.90 × 0.96 = 2.60
 
 Example Scenario 3 (Warm Weather, Low Load):
 - Temperature difference: 4°C
@@ -625,18 +603,17 @@ Example Scenario 3 (Warm Weather, Low Load):
 - Compressor: 45 Hz
 
 Calculation:
-base_COP = 2.7 + (4 - 3) × 0.2 + variation = 2.9 ± 0.2
+base_COP = 2.7 + (4 - 3) × 0.2 = 2.9
 ambient_correction = 1.1 + (18 - 15) × 0.01 = 1.13
 load_correction = 0.95 (low load penalty)
 operation_correction = 1.02 × 1.01 = 1.03
-environmental_variation = 1.04 (random factor)
 
-Final COP = 2.9 × 1.13 × 0.95 × 1.03 × 1.04 = 3.37
+Final COP = 2.9 × 1.13 × 0.95 × 1.03 = 3.21
 ```
 
 ### Key Improvements Over Previous Method
 
-**1. Realistic Variation**: COP values now range from 1.5-6.5 with natural variation instead of fixed values
+**1. Repeatable Estimate**: COP values range from 1.5-6.5 and follow the measurements only
 
 **2. Weather Sensitivity**: Efficiency automatically adjusts for seasonal conditions:
 

@@ -30,7 +30,9 @@ import {
 import { Logger } from '../../lib/shared/logger';
 import { BufferedStoreDevice } from '../../lib/shared/buffered-store-device';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
-import { THERMAL_POWER, thermalPowerSensorValue } from '../../lib/shared/water-heat';
+import {
+  HeatMeter, THERMAL_POWER, heatToWaterW, thermalPowerSensorValue,
+} from '../../lib/shared/water-heat';
 import { COPDiagnostic, describeCOP } from '../../lib/shared/cop-diagnostics';
 import { BuildingModelLearner } from '../../lib/shared/adaptive/building-model-learner';
 import { migratePriceThresholdMode, useAutoThresholdsForNewDevice } from '../../lib/shared/adaptive/price-threshold-mode-migration';
@@ -102,93 +104,129 @@ interface COPSettings {
   };
 }
 
+type FaultLanguage = 'en' | 'nl' | 'de' | 'fr';
+
+/** Fallback for unknown fault codes */
+const UNKNOWN_FAULT: Record<FaultLanguage, string> = {
+  en: 'Unknown fault',
+  nl: 'Onbekende storing',
+  de: 'Unbekannte Störung',
+  fr: 'Défaut inconnu',
+};
+
 /**
  * Fault code mapping for DPS 15 (adlar_fault)
  * Maps numeric fault codes to human-readable descriptions
  * Note: These codes are specific to Adlar heat pump systems
  */
-const FAULT_CODE_DESCRIPTIONS: Record<number, { en: string; nl: string }> = {
+const FAULT_CODE_DESCRIPTIONS: Record<number, Record<FaultLanguage, string>> = {
   0: {
     en: 'No fault',
     nl: 'Geen storing',
+    de: 'Keine Störung',
+    fr: 'Aucun défaut',
   },
   1: {
     en: 'High pressure protection',
     nl: 'Hogedrukbeveiliging',
+    de: 'Hochdruckschutz',
+    fr: 'Protection haute pression',
   },
   2: {
     en: 'Low pressure protection',
     nl: 'Lagedrukbeveiliging',
+    de: 'Niederdruckschutz',
+    fr: 'Protection basse pression',
   },
   3: {
     en: 'Compressor overheating',
     nl: 'Compressor oververhitting',
+    de: 'Überhitzung des Kompressors',
+    fr: 'Surchauffe du compresseur',
   },
   4: {
     en: 'Discharge temperature too high',
     nl: 'Uitlaattemperatuur te hoog',
+    de: 'Heißgastemperatur zu hoch',
+    fr: 'Température de refoulement trop élevée',
   },
   5: {
     en: 'Water flow sensor fault',
     nl: 'Waterdoorstroomsensor storing',
+    de: 'Störung am Wasserdurchflusssensor',
+    fr: 'Défaut du capteur de débit d\'eau',
   },
   6: {
     en: 'Inlet temperature sensor fault',
     nl: 'Inlaattemperatuursensor storing',
+    de: 'Störung am Eintrittstemperatursensor',
+    fr: 'Défaut du capteur de température d\'entrée',
   },
   7: {
     en: 'Outlet temperature sensor fault',
     nl: 'Uitlaattemperatuursensor storing',
+    de: 'Störung am Austrittstemperatursensor',
+    fr: 'Défaut du capteur de température de sortie',
   },
   8: {
     en: 'Ambient temperature sensor fault',
     nl: 'Omgevingstemperatuursensor storing',
+    de: 'Störung am Außentemperatursensor',
+    fr: 'Défaut du capteur de température extérieure',
   },
   9: {
     en: 'Coil temperature sensor fault',
     nl: 'Spoeltemperatuursensor storing',
+    de: 'Störung am Verdampfertemperatursensor',
+    fr: 'Défaut du capteur de température de la batterie',
   },
   10: {
     en: 'Low water flow protection',
     nl: 'Lage waterdoorstroom beveiliging',
+    de: 'Schutz bei zu geringem Wasserdurchfluss',
+    fr: 'Protection contre un débit d\'eau trop faible',
   },
   11: {
     en: 'Antifreeze protection active',
     nl: 'Vorstbeveiliging actief',
+    de: 'Frostschutz aktiv',
+    fr: 'Protection antigel active',
   },
   12: {
     en: 'Phase loss or reverse phase',
     nl: 'Faseuitval of omkeerde fase',
+    de: 'Phasenausfall oder falsche Phasenfolge',
+    fr: 'Perte de phase ou inversion de phase',
   },
   13: {
     en: 'Communication error',
     nl: 'Communicatiefout',
+    de: 'Kommunikationsfehler',
+    fr: 'Erreur de communication',
   },
   14: {
     en: 'EEV valve fault',
     nl: 'EEV-klep storing',
+    de: 'Störung am elektronischen Expansionsventil (EEV)',
+    fr: 'Défaut du détendeur électronique (EEV)',
   },
   15: {
     en: 'System pressure abnormal',
     nl: 'Systeemdruk abnormaal',
+    de: 'Systemdruck nicht normal',
+    fr: 'Pression du système anormale',
   },
 };
 
 /**
  * Get fault description in user's language
  * @param faultCode - Numeric fault code from DPS 15
- * @param language - Language code ('en' or 'nl')
+ * @param homeyLanguage - Language code of the Homey; English for a language the app does not have
  * @returns Human-readable fault description
  */
-function getFaultDescription(faultCode: number, language: 'en' | 'nl' = 'en'): string {
-  const description = FAULT_CODE_DESCRIPTIONS[faultCode];
-  if (description) {
-    return description[language];
-  }
-  // Fallback for unknown fault codes
-  return language === 'nl'
-    ? `Onbekende storing (code: ${faultCode})`
-    : `Unknown fault (code: ${faultCode})`;
+function getFaultDescription(faultCode: number, homeyLanguage: string): string {
+  const language = homeyLanguage in UNKNOWN_FAULT ? homeyLanguage as FaultLanguage : 'en';
+  return FAULT_CODE_DESCRIPTIONS[faultCode]?.[language] ?? `${UNKNOWN_FAULT[language]} (code: ${faultCode})`;
 }
 
 class MyDevice extends BufferedStoreDevice {
@@ -262,6 +300,8 @@ class MyDevice extends BufferedStoreDevice {
 
   private forceReconnectResetTimer: NodeJS.Timeout | null = null;
   private stopping = false;
+  private indoorTargetPrepared = false; // onInit() reached the capability listeners
+  private indoorTargetListening = false;
   private shutdownPromise: Promise<void> | null = null;
 
   private scheduleForceReconnectReset(): void {
@@ -366,7 +406,10 @@ class MyDevice extends BufferedStoreDevice {
 
   // Compressor starts and running hours (v3.18.0)
   private compressorTracker: CompressorTracker | null = null;
+  private readonly heatMeter = new HeatMeter((heatWh) => this.compressorTracker?.addHeat(heatWh));
   private compressorObserveInterval: NodeJS.Timeout | null = null;
+  /** The flow of a Flow card is empty after a restart, so its time does not have to be stored. */
+  private externalFlowReceivedAt = 0;
 
   // Enum mode change tracking (v1.1.0 - enum state change triggers)
   private lastHeatingMode: string | null = null;
@@ -723,6 +766,10 @@ class MyDevice extends BufferedStoreDevice {
       return;
     }
 
+    // SCOP places every day in an outdoor temperature bin: without one there is nothing to place
+    const { ambientTemperature } = combinedData;
+    if (ambientTemperature === null || ambientTemperature === undefined) return;
+
     try {
       // Map COP calculation method to SCOP-compatible method
       const getSCOPMethod = (method: COPCalculationResult['method']): COPMeasurement['method'] => {
@@ -741,7 +788,7 @@ class MyDevice extends BufferedStoreDevice {
         cop: copResult.cop,
         method: getSCOPMethod(copResult.method),
         timestamp: Date.now(),
-        ambientTemperature: combinedData.ambientTemperature || 10, // Default if not available
+        ambientTemperature,
         loadRatio: this.estimateLoadRatio(combinedData),
         confidence: copResult.confidence,
       };
@@ -870,7 +917,6 @@ class MyDevice extends BufferedStoreDevice {
           triggerFlowCard: (cardId, tokens, state) => this.triggerFlowCard(cardId, tokens, state),
           getCapabilityValue: (capability: string) => this.getCapabilityValue(capability),
         },
-        onHeat: (heatWh) => this.compressorTracker?.addHeat(heatWh),
       });
 
       // Try to restore data from settings
@@ -1188,18 +1234,7 @@ class MyDevice extends BufferedStoreDevice {
         }
       }
 
-      // Initialize desired indoor temperature subcapability (v2.3.5 - Subcapability Architecture)
-      // This user-settable capability defines the target room temperature for adaptive control
-      if (this.hasCapability('target_temperature.indoor')) {
-        const currentValue = this.getCapabilityValue('target_temperature.indoor');
-        if (currentValue === null || currentValue === undefined) {
-          // Default to 20.0°C if not set (typical comfortable room temperature)
-          await this.setCapabilityValue('target_temperature.indoor', 20.0);
-          this.log('Desired indoor temperature subcapability initialized with default: 20.0°C');
-        } else {
-          this.log(`Desired indoor temperature subcapability already set: ${currentValue}°C`);
-        }
-      }
+      await this.prepareIndoorTarget();
 
       // Initialize external energy total capability with storage-aware restoration
       if (this.hasCapability('adlar_external_energy_total')) {
@@ -1225,11 +1260,10 @@ class MyDevice extends BufferedStoreDevice {
 
   /**
    * Load COP settings from device settings
+   * @param settings - The new settings when called from onSettings(): Homey saves them only afterwards
    */
-  private async loadCOPSettings(): Promise<void> {
+  private async loadCOPSettings(settings: ReturnType<MyDevice['getSettings']> = this.getSettings()): Promise<void> {
     try {
-      const settings = this.getSettings();
-
       this.copSettings = {
         enableCOP: settings.cop_calculation_enabled !== false, // default true
         calculationMethod: settings.cop_calculation_method || 'auto',
@@ -1287,7 +1321,6 @@ class MyDevice extends BufferedStoreDevice {
   public debugCOPCapabilityStatus(): void {
     this.categoryLog('cop', '🔧 COP Capability Debug Status:');
     this.categoryLog('cop', `  📋 hasCapability('adlar_cop'): ${this.hasCapability('adlar_cop')}`);
-    this.categoryLog('cop', `  ⚙️  cop_calculation_enabled setting: ${this.getSetting('cop_calculation_enabled')}`);
     this.categoryLog('cop', `  🏗️  copSettings?.enableCOP: ${this.copSettings?.enableCOP}`);
 
     // List all current capabilities
@@ -1441,6 +1474,16 @@ class MyDevice extends BufferedStoreDevice {
     if (isExternalValueFresh(timestamp, Date.now(), DeviceConstants.EXTERNAL_DATA_TTL_MS)) return;
     await this.setCapabilityValue('adlar_external_ambient', null);
     this.logger.info('External ambient expired (TTL 1h), building model/COP revert to the heat pump ambient sensor');
+  }
+
+  /** Clear the flow when no Flow card sent it within the TTL (1 hour), so the heat pump's own flow applies again. */
+  private async expireStaleExternalFlow(): Promise<void> {
+    if (this.stopping || !this.hasCapability('adlar_external_flow')) return;
+    const value = this.getCapabilityValue('adlar_external_flow');
+    if (value === null || value === undefined) return;
+    if (isExternalValueFresh(this.externalFlowReceivedAt, Date.now(), DeviceConstants.EXTERNAL_DATA_TTL_MS)) return;
+    await this.setCapabilityValue('adlar_external_flow', null);
+    this.logger.info('External flow expired (TTL 1h), heat output/COP revert to the heat pump flow');
   }
 
   /**
@@ -2413,7 +2456,7 @@ class MyDevice extends BufferedStoreDevice {
                 // Fire-and-forget pattern to prevent blocking DPS processing
                 this.triggerFlowCard('fault_detected', {
                   fault_code: faultCode,
-                  fault_description: getFaultDescription(faultCode, this.homey.i18n.getLanguage() as 'en' | 'nl'),
+                  fault_description: getFaultDescription(faultCode, this.homey.i18n.getLanguage()),
                 }).catch((err) => {
                   this.error('Failed to trigger fault_detected flow card:', err);
                 });
@@ -2451,9 +2494,10 @@ class MyDevice extends BufferedStoreDevice {
                 } else if (this.defrostStartTime) {
                   // Defrost ENDED — notify adaptive control for COP learning
                   const durationSec = (Date.now() - this.defrostStartTime) / 1000;
-                  const outdoorTemp = this.getCapabilityValue('measure_temperature.outdoor')
-                    ?? this.getCapabilityValue('measure_temperature') ?? 0;
-                  this.serviceCoordinator?.onDefrostComplete(outdoorTemp, durationSec);
+                  // The heat pump's own sensor, as on the Modbus drivers; without a measurement there is nothing to learn
+                  const outdoorTemp = (this.getCapabilityValue('measure_temperature.around_temp') as number | null)
+                    ?? this.getOutdoorTemperatureWithFallback();
+                  if (outdoorTemp !== null) this.serviceCoordinator?.onDefrostComplete(outdoorTemp, durationSec);
                   this.defrostStartTime = null;
 
                   // v2.9.14: Update rolling 24h defrost statistics in device.ts
@@ -2975,9 +3019,14 @@ class MyDevice extends BufferedStoreDevice {
   private startCompressorTracking(): void {
     this.compressorTracker = new CompressorTracker(this, (message, error) => this.error(message, error));
     this.compressorTracker.start();
+    this.on('external-data:flow', () => {
+      this.externalFlowReceivedAt = Date.now();
+    });
     this.compressorObserveInterval = this.homey.setInterval(() => {
       this.observeCompressor();
-      this.updateThermalPower();
+      this.expireStaleExternalFlow()
+        .then(() => this.updateThermalPower())
+        .catch((error) => this.error('Failed to update the heat output:', error));
     }, 30 * 1000);
   }
 
@@ -2996,14 +3045,22 @@ class MyDevice extends BufferedStoreDevice {
     this.compressorTracker.observe(this.lastCompressorState, this.lastDefrostState === true);
   }
 
-  /** Heat output from the last reported values; a flow from a Flow card takes precedence, as for the COP. */
+  /**
+   * Heat output and delivered heat from the last reported values; a flow from a Flow card takes precedence, as for
+   * the COP.
+   */
   private updateThermalPower(): void {
-    if (this.stopping || this.lastCompressorState === null || !this.hasCapability(THERMAL_POWER)
-      || !this.isDeviceConnected()) return;
+    if (this.stopping || !this.hasCapability(THERMAL_POWER)) return;
+    if (this.lastCompressorState === null || !this.isDeviceConnected()) {
+      this.heatMeter.measure(null);
+      return;
+    }
     const data = this.gatherDeviceDataSources();
     const externalFlow = this.hasCapability('adlar_external_flow') ? this.getCapabilityValue('adlar_external_flow') : null;
     if (typeof externalFlow === 'number' && Number.isFinite(externalFlow)) data.waterFlowRate = externalFlow;
-    const power = thermalPowerSensorValue(data, this.lastCompressorState && this.lastDefrostState !== true);
+    const defrosting = this.lastDefrostState === true;
+    this.heatMeter.measure(heatToWaterW({ ...data, isDefrosting: defrosting }, this.lastCompressorState));
+    const power = thermalPowerSensorValue(data, this.lastCompressorState && !defrosting);
     if (this.getCapabilityValue(THERMAL_POWER) === power) return;
     this.setCapabilityValue(THERMAL_POWER, power)
       .catch((error) => this.error(`Failed to update ${THERMAL_POWER}:`, error));
@@ -3802,34 +3859,8 @@ class MyDevice extends BufferedStoreDevice {
       ];
       this.debugLog('Setable capabilities:', this.settableCapabilities); // Output: []
 
-      // Register special listener for target_temperature.indoor (v2.3.5 - Subcapability Architecture)
-      // This is a local-only capability (no Tuya DP mapping) for desired room temperature
-      if (this.hasCapability('target_temperature.indoor')) {
-        this.registerCapabilityListener('target_temperature.indoor', async (value) => {
-          this.log(`Desired indoor temperature set to: ${value}°C`);
-
-          try {
-            // Validate temperature is within reasonable range
-            if (typeof value !== 'number' || Number.isNaN(value)) {
-              throw new Error(`Invalid temperature value: ${value}`);
-            }
-
-            if (value < 15 || value > 25) {
-              throw new Error(`Temperature ${value}°C out of valid range (15-25°C)`);
-            }
-
-            // Just store the value locally - no Tuya DP mapping needed
-            await this.setCapabilityValue('target_temperature.indoor', value);
-            this.log(`Desired indoor temperature updated successfully: ${value}°C`);
-
-          } catch (error) {
-            this.error('Error updating desired indoor temperature:', error);
-            throw error;
-          }
-        });
-
-        this.log('Registered listener for target_temperature.indoor (local-only capability)');
-      }
+      // target_temperature.indoor has its own listener, see prepareIndoorTarget()
+      await this.prepareIndoorTarget();
 
       // Register enhanced capability listeners with validation and error handling
       this.settableCapabilities.forEach((capability: string) => {
@@ -4112,36 +4143,11 @@ class MyDevice extends BufferedStoreDevice {
       (key) => ['device_id', 'local_key', 'ip_address', 'protocol_version'].includes(key),
     );
 
+    // Homey saves everything the user changed in one call, so every group below is handled, not only the first
+    const messages: string[] = [];
     const forceReconnect = changedKeys.includes('force_reconnect') && newSettings.force_reconnect === true;
     if (credentialKeysChanged.length > 0) {
-      const tuyaService = this.serviceCoordinator?.getTuyaConnection();
-      try {
-        this.log('Device connection settings changed:', credentialKeysChanged);
-        for (const key of credentialKeysChanged) {
-          const value = newSettings[key];
-          if (typeof value === 'string' && value) await this.setStoreValue(key, value);
-        }
-
-        if (!tuyaService) return 'Credentials updated in settings. Please restart the device to apply changes.';
-
-        const newConfig = {
-          id: (newSettings.device_id || '').toString().trim(),
-          key: (newSettings.local_key || '').toString().trim(),
-          ip: (newSettings.ip_address || '').toString().trim(),
-          version: (newSettings.protocol_version || '3.3').toString().trim(),
-        };
-        const applied = await tuyaService.reinitialize(newConfig);
-        if (!applied) return 'A newer connection setting is being applied.';
-
-        return `Tuya device reconnected using protocol ${newConfig.version}.`;
-      } catch (error) {
-        const message = this.tuyaConnectionErrorMessage(error);
-        this.error('Failed to reconnect Tuya device:', error);
-        if (!this.stopping) await this.setUnavailable(`Repair failed: ${message}`);
-        return `Repair failed: ${message}\nVerify the device credentials, IP address and protocol version. Connection will retry automatically.`;
-      } finally {
-        if (forceReconnect) this.scheduleForceReconnectReset();
-      }
+      messages.push(await this.applyCredentialSettings(credentialKeysChanged, newSettings, forceReconnect));
     }
 
     // Handle connection diagnostic capability visibility (v1.3.12, extended v3.1.0)
@@ -4226,15 +4232,15 @@ class MyDevice extends BufferedStoreDevice {
         }
       });
 
-      return 'Flow card settings updated. Changes will take effect immediately.';
+      messages.push('Flow card settings updated. Changes will take effect immediately.');
     }
 
-    if (forceReconnect) {
+    if (forceReconnect && credentialKeysChanged.length === 0) {
       try {
         const tuyaService = this.serviceCoordinator?.getTuyaConnection();
         if (!tuyaService) throw new Error('TuyaConnectionService not available');
         await tuyaService.forceReconnect();
-        return 'Tuya device reconnected.';
+        messages.push('Tuya device reconnected.');
       } catch (error) {
         this.error('Failed to reconnect Tuya device:', error);
         throw new Error(`Failed to reconnect: ${this.tuyaConnectionErrorMessage(error)}`);
@@ -4259,7 +4265,7 @@ class MyDevice extends BufferedStoreDevice {
         }
       }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
 
-      return `Capability Diagnostics Report:\n\n${diagnosticReport}`;
+      messages.push(`Capability Diagnostics Report:\n\n${diagnosticReport}`);
     }
 
     // Handle power measurement settings
@@ -4301,7 +4307,7 @@ class MyDevice extends BufferedStoreDevice {
 
       await this.handleOptionalCapabilities(newSettings);
       this.log('Power measurement settings updated');
-      return 'Power measurement settings updated. Capabilities and flow cards will be updated shortly.';
+      messages.push('Power measurement settings updated. Capabilities and flow cards will be updated shortly.');
     }
 
     // Handle energy price optimizer toggle (v1.4.0+)
@@ -4353,7 +4359,7 @@ class MyDevice extends BufferedStoreDevice {
       }
 
       this.log('Energy price optimizer settings updated');
-      return 'Energy price optimizer settings updated. Capabilities will be updated shortly.';
+      messages.push('Energy price optimizer settings updated. Capabilities will be updated shortly.');
     }
 
     // Handle slider controls settings
@@ -4380,14 +4386,14 @@ class MyDevice extends BufferedStoreDevice {
 
       await this.handleOptionalCapabilities(newSettings);
       this.log('Slider control settings updated');
-      return 'Slider control settings updated. Capabilities will be updated shortly.';
+      messages.push('Slider control settings updated. Capabilities will be updated shortly.');
     }
 
     // Handle curve controls settings (v0.99.54+)
     if (changedKeys.includes('enable_curve_controls')) {
       await this.handleOptionalCapabilities(newSettings);
       this.log('Curve control picker settings updated');
-      return 'Curve control picker settings updated. Picker capabilities visibility will be updated shortly. Sensor capabilities remain always visible.';
+      messages.push('Curve control picker settings updated. Picker capabilities visibility will be updated shortly. Sensor capabilities remain always visible.');
     }
 
     // Handle COP settings changes
@@ -4413,7 +4419,8 @@ class MyDevice extends BufferedStoreDevice {
       }
 
       // Reload COP settings
-      await this.loadCOPSettings();
+      await this.loadCOPSettings(newSettings);
+      if (changedKeys.includes('cop_calculation_enabled')) await this.handleOptionalCapabilities(newSettings);
 
       // Restart COP calculation if enabled
       if (this.copSettings?.enableCOP && this.hasCapability('adlar_cop')) {
@@ -4433,10 +4440,48 @@ class MyDevice extends BufferedStoreDevice {
         this.categoryLog('cop', 'COP calculation and SCOP updates stopped');
       }
 
-      return 'COP and SCOP settings updated and calculation systems restarted.';
+      messages.push('COP and SCOP settings updated and calculation systems restarted.');
     }
 
-    return undefined;
+    return messages.length > 0 ? messages.join('\n\n') : undefined;
+  }
+
+  /**
+   * Store changed connection settings and reconnect with them. Returns the message for the user.
+   */
+  private async applyCredentialSettings(
+    credentialKeysChanged: string[],
+    newSettings: { [key: string]: boolean | string | number | undefined | null },
+    forceReconnect: boolean,
+  ): Promise<string> {
+    const tuyaService = this.serviceCoordinator?.getTuyaConnection();
+    try {
+      this.log('Device connection settings changed:', credentialKeysChanged);
+      for (const key of credentialKeysChanged) {
+        const value = newSettings[key];
+        if (typeof value === 'string' && value) await this.setStoreValue(key, value);
+      }
+
+      if (!tuyaService) return 'Credentials updated in settings. Please restart the device to apply changes.';
+
+      const newConfig = {
+        id: (newSettings.device_id || '').toString().trim(),
+        key: (newSettings.local_key || '').toString().trim(),
+        ip: (newSettings.ip_address || '').toString().trim(),
+        version: (newSettings.protocol_version || '3.3').toString().trim(),
+      };
+      const applied = await tuyaService.reinitialize(newConfig);
+      if (!applied) return 'A newer connection setting is being applied.';
+
+      return `Tuya device reconnected using protocol ${newConfig.version}.`;
+    } catch (error) {
+      const message = this.tuyaConnectionErrorMessage(error);
+      this.error('Failed to reconnect Tuya device:', error);
+      if (!this.stopping) await this.setUnavailable(`Repair failed: ${message}`);
+      return `Repair failed: ${message}\nVerify the device credentials, IP address and protocol version. Connection will retry automatically.`;
+    } finally {
+      if (forceReconnect) this.scheduleForceReconnectReset();
+    }
   }
 
   /**
@@ -4569,9 +4614,56 @@ class MyDevice extends BufferedStoreDevice {
     // Process indoor temperature capabilities (3.16.1)
     await this.processCapabilityGroup(INDOOR_MEASUREMENT_CAPABILITIES, keepIndoorMeasurement(indoorState), 'indoor temperature');
     await this.processCapabilityGroup(INDOOR_TARGET_CAPABILITIES, keepIndoorTarget(indoorState), 'desired indoor temperature');
+    // Switched on in the settings: usable at once, not only after a restart. During onInit() the capability
+    // listeners follow later.
+    if (this.indoorTargetPrepared) await this.prepareIndoorTarget();
 
     // An adlar_simulated_target that was just added is still empty
     await this.serviceCoordinator?.getAdaptiveControl()?.showSetpointWithoutAdvice();
+  }
+
+  /**
+   * Make target_temperature.indoor usable: a default when it is empty, and its listener (v2.3.5).
+   *
+   * This is a local-only capability (no Tuya DP mapping) for the desired room temperature of the adaptive control
+   * and the building insights. It comes and goes with those settings, so this runs in onInit() and again when a
+   * setting adds the capability.
+   */
+  private async prepareIndoorTarget(): Promise<void> {
+    this.indoorTargetPrepared = true;
+    if (!this.hasCapability('target_temperature.indoor')) return;
+
+    const currentValue = this.getCapabilityValue('target_temperature.indoor');
+    if (currentValue === null || currentValue === undefined) {
+      // Default to 20.0°C if not set (typical comfortable room temperature)
+      await this.setCapabilityValue('target_temperature.indoor', 20.0);
+      this.log('Desired indoor temperature subcapability initialized with default: 20.0°C');
+    }
+
+    if (this.indoorTargetListening) return;
+    this.indoorTargetListening = true;
+    this.registerCapabilityListener('target_temperature.indoor', async (value) => {
+      this.log(`Desired indoor temperature set to: ${value}°C`);
+
+      try {
+        // Validate temperature is within reasonable range
+        if (typeof value !== 'number' || Number.isNaN(value)) {
+          throw new Error(`Invalid temperature value: ${value}`);
+        }
+
+        if (value < 15 || value > 25) {
+          throw new Error(`Temperature ${value}°C out of valid range (15-25°C)`);
+        }
+
+        // Just store the value locally - no Tuya DP mapping needed
+        await this.setCapabilityValue('target_temperature.indoor', value);
+        this.log(`Desired indoor temperature updated successfully: ${value}°C`);
+      } catch (error) {
+        this.error('Error updating desired indoor temperature:', error);
+        throw error;
+      }
+    });
+    this.log('Registered listener for target_temperature.indoor (local-only capability)');
   }
 
   /**

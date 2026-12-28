@@ -27,7 +27,10 @@ De dag-, week- en maand-COP waren een gemiddelde van losse COP-waarden.
 ## 2. Besluit
 
 - De gemiddelde COP is de **totale warmte gedeeld door de totale stroom** in de afgelopen 24 uur, 7 dagen of 30 dagen.
-- De totalen worden **per klokuur** opgeteld en 30 dagen bewaard. Een periode is het lopende uur met de uren ervoor.
+- De totalen worden **per klokuur** opgeteld en 30 dagen bewaard. Een periode begint midden in een klokuur; dat oudste
+  uur telt voor het deel dat nog binnen de periode valt. Zo verdwijnt een verwarmingsrun niet in één keer te vroeg.
+- De **geleverde warmte** (`adlar_heat_total`) staat los van de COP: `HeatMeter` in `lib/shared/water-heat.ts` telt
+  waterstroom × temperatuurverschil op. Ze loopt dus ook zonder stroommeting en met de COP-berekening uit.
 - Elke meting telt **tot de volgende meting, met een maximum van 60 seconden**. Bij de Modbus-drivers groeit dat
   maximum mee met een ingestelde langere uitleestijd (twee keer die tijd). Een onderbreking wordt niet aangevuld.
 - Alleen de tijd dat de **compressor draait** telt.

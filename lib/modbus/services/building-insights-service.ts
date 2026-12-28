@@ -23,6 +23,7 @@ import type { BuildingModelService } from './building-model-service';
 import type { AdaptiveControlService } from './adaptive-control-service';
 import { BUILDING_PROFILES, type BuildingProfileType } from '../../shared/adaptive/building-model-learner';
 import { shouldShowBlocked } from '../../shared/adaptive/building-model-blocking';
+import { DeviceConstants } from '../constants';
 
 type BuildingModelDiagnostics = Awaited<ReturnType<BuildingModelService['getDiagnosticStatus']>>;
 
@@ -90,6 +91,7 @@ export class BuildingInsightsService {
   // Timers
   private initialization: Promise<void> | null = null;
   private evaluation: Promise<void> | null = null;
+  private settingsSavedTimer: NodeJS.Timeout | null = null;
   private evaluationTimer: NodeJS.Timeout | null = null;
   private readonly EVALUATION_INTERVAL_MS = 50 * 60 * 1000; // 50 minutes (10 samples @ 5min)
 
@@ -173,6 +175,10 @@ export class BuildingInsightsService {
     await this.evaluation;
 
     // Clear timers
+    if (this.settingsSavedTimer) {
+      this.device.homey.clearTimeout(this.settingsSavedTimer);
+      this.settingsSavedTimer = null;
+    }
     if (this.evaluationTimer) {
       this.device.homey.clearInterval(this.evaluationTimer);
       this.evaluationTimer = null;
@@ -192,17 +198,8 @@ export class BuildingInsightsService {
   public async onSettingsChanged(settings: Record<string, unknown>): Promise<void> {
     this.logger('BuildingInsightsService: Settings changed, updating configuration...');
 
-    let configChanged = false;
-
-    if (typeof settings.building_insights_enabled === 'boolean') {
-      this.enabled = settings.building_insights_enabled;
-      configChanged = true;
-    }
-
-    if (typeof settings.insights_min_confidence === 'number') {
-      this.minConfidence = settings.insights_min_confidence;
-      configChanged = true;
-    }
+    if (typeof settings.building_insights_enabled === 'boolean') this.enabled = settings.building_insights_enabled;
+    if (typeof settings.insights_min_confidence === 'number') this.minConfidence = settings.insights_min_confidence;
 
     if (!this.enabled && this.evaluationTimer) {
       this.device.homey.clearInterval(this.evaluationTimer);
@@ -210,10 +207,20 @@ export class BuildingInsightsService {
     }
     if (this.enabled && !this.evaluationTimer) {
       await this.initialize();
-    } else if (configChanged && this.enabled) {
-      // Re-evaluate insights with new thresholds
-      await this.evaluateInsights();
     }
+    this.evaluateAfterSettingsSaved();
+  }
+
+  /**
+   * Evaluate the insights with the new settings. Homey saves them only after onSettings returns;
+   * until then getSetting() gives the old values, so the evaluation waits for that.
+   */
+  private evaluateAfterSettingsSaved(): void {
+    if (!this.enabled || this.settingsSavedTimer) return;
+    this.settingsSavedTimer = this.device.homey.setTimeout(() => {
+      this.settingsSavedTimer = null;
+      this.evaluateInsights().catch((err) => this.logger('BuildingInsightsService: Evaluation error:', err));
+    }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
   }
 
   /**

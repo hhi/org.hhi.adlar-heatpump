@@ -441,8 +441,11 @@ export class AdaptiveControlService {
 
       // Restore Component 7: Defrost Learner state (v2.9.0+)
       const defrostState = await this.device.getStoreValue('defrost_learning_state');
-      if (defrostState) {
+      if (defrostState?.measuredOutdoorTemp) {
         this.defrostLearner.restoreState(defrostState);
+      } else if (defrostState) {
+        // Older versions stored every defrost at 0 °C instead of the outdoor temperature
+        this.logger('AdaptiveControlService: Stored defrost data has no measured outdoor temperature — learning starts again');
       }
       this.learnedStateRestored = true;
 
@@ -1141,26 +1144,36 @@ export class AdaptiveControlService {
           // Get outdoor temperature with TTL-based source priority (v2.10.0): flow card → Open-Meteo → heat pump sensor
           const outdoorTemp = await this.getEffectiveOutdoorTemp();
 
-          // v3.5.1: adlar_cop 0 means no valid measurement (compressor off, outlier, not calculated yet),
-          // not a very low COP — skip the advice; an unknown daily COP falls back to the current COP
-          if (currentCOP > 0) {
-            // COP optimizer uses current warmtepomp setpoint for efficiency calculation
-            copAction = this.copOptimizer.calculateAction(currentCOP, dailyCOP > 0 ? dailyCOP : currentCOP, outdoorTemp, currentSetpoint);
+          // ADR-058: without an outdoor temperature the COP step is skipped, not calculated with a made-up 0 °C
+          if (outdoorTemp === null) {
+            this.logger('AdaptiveControlService: No outdoor temperature available — skipping COP optimizer this cycle');
           } else {
-            this.logger('AdaptiveControlService: No valid COP measurement — skipping COP optimizer this cycle');
-          }
+            // v3.5.1: adlar_cop 0 means no valid measurement (compressor off, outlier, not calculated yet),
+            // not a very low COP — skip the advice; an unknown daily COP falls back to the current COP
+            if (currentCOP > 0) {
+              // COP optimizer uses current warmtepomp setpoint for efficiency calculation
+              copAction = this.copOptimizer.calculateAction(currentCOP, dailyCOP > 0 ? dailyCOP : currentCOP, outdoorTemp, currentSetpoint);
+            } else {
+              this.logger('AdaptiveControlService: No valid COP measurement — skipping COP optimizer this cycle');
+            }
 
-          // Collect COP measurement for learning
-          const compressorFreq = (this.device.getCapabilityValue('measure_frequency.compressor_strength') as number) || 0;
-          if (currentCOP > 0 && compressorFreq > 0) {
-            this.copOptimizer.addMeasurement({
-              timestamp: Date.now(),
-              outdoorTemp,
-              supplyTemp: currentSetpoint, // Use current warmtepomp setpoint
-              cop: currentCOP,
-              compressorFreq,
-            });
-            await this.saveLearnedState('cop_optimizer_state');
+            // Collect COP measurement for learning
+            const compressorFreq = (this.device.getCapabilityValue('measure_frequency.compressor_strength') as number) || 0;
+            if (currentCOP > 0 && compressorFreq > 0) {
+              // ADR-058: learn on the measured supply temperature; the setpoint only without a measurement
+              const measuredOutlet = this.device.getCapabilityValue('measure_temperature.temp_bottom') as number | null;
+              if (measuredOutlet === null) {
+                this.logger('AdaptiveControlService: No outlet temperature — COP measurement uses setpoint as supply temp (fallback)');
+              }
+              this.copOptimizer.addMeasurement({
+                timestamp: Date.now(),
+                outdoorTemp,
+                supplyTemp: measuredOutlet ?? currentSetpoint,
+                cop: currentCOP,
+                compressorFreq,
+              });
+              await this.saveLearnedState('cop_optimizer_state');
+            }
           }
         } catch (err) {
           this.device.error('COP optimizer failed:', err);
@@ -1211,37 +1224,41 @@ export class AdaptiveControlService {
         this.energyOptimizer.setThermalCapacity(buildingModel.C);
 
         // Get outdoor temperature for thermal calculation with TTL-based source priority (v2.10.0)
+        // ADR-058: without an outdoor temperature no thermal, wind and forecast step
         const outdoorTempForThermal = await this.getEffectiveOutdoorTemp();
+        if (outdoorTempForThermal === null) {
+          this.logger('AdaptiveControlService: No outdoor temperature available — skipping thermal/wind/forecast step this cycle');
+        } else {
+          // Step 5B.5: Update weather forecast advice (v2.8.0+)
+          await this.updateWeatherForecastAdvice(outdoorTempForThermal);
 
-        // Step 5B.5: Update weather forecast advice (v2.8.0+)
-        await this.updateWeatherForecastAdvice(outdoorTempForThermal);
-
-        // Step 5C: Calculate thermal action (4th component)
-        thermalAction = this.buildingModel.calculateThermalAdjustment({
-          indoorTemp,
-          targetIndoorTemp: desiredIndoorTemp,
-          outdoorTemp: outdoorTempForThermal,
-        });
-
-        // Step 5D: Wind correction (ADR-070): only in the positional mode, as the basis at an
-        // effective outdoor temperature relative to the average wind. ADR-059 W3: applied as an
-        // unweighted additive term after weighting, independent of building model confidence.
-        if (this.device.getSetting('wind_correction_enabled')) {
-          const windResult = this.windCorrection.calculateCorrection({
-            roomTarget: desiredIndoorTemp,
+          // Step 5C: Calculate thermal action (4th component)
+          thermalAction = this.buildingModel.calculateThermalAdjustment({
+            indoorTemp,
+            targetIndoorTemp: desiredIndoorTemp,
             outdoorTemp: outdoorTempForThermal,
-            basis,
-            appCurve: this._appCurve(),
           });
-          windCorrectionValue = windResult.correction;
 
-          if (windCorrectionValue !== 0) {
-            this.logger(
-              `💨 Wind correction: ${windCorrectionValue >= 0 ? '+' : ''}${windCorrectionValue.toFixed(2)}°C `
-              + `(wind: ${windResult.windSpeed?.toFixed(1)} km/h, reference: ${windResult.referenceWind.toFixed(1)} km/h `
-              + `[${windResult.referenceSource}], β: ${windResult.beta} [${windResult.sensitivity}], `
-              + `effective outdoor ${(-windResult.outdoorShift).toFixed(2)} K${windResult.capped ? ', CAPPED' : ''})`,
-            );
+          // Step 5D: Wind correction (ADR-070): only in the positional mode, as the basis at an
+          // effective outdoor temperature relative to the average wind. ADR-059 W3: applied as an
+          // unweighted additive term after weighting, independent of building model confidence.
+          if (this.device.getSetting('wind_correction_enabled')) {
+            const windResult = this.windCorrection.calculateCorrection({
+              roomTarget: desiredIndoorTemp,
+              outdoorTemp: outdoorTempForThermal,
+              basis,
+              appCurve: this._appCurve(),
+            });
+            windCorrectionValue = windResult.correction;
+
+            if (windCorrectionValue !== 0) {
+              this.logger(
+                `💨 Wind correction: ${windCorrectionValue >= 0 ? '+' : ''}${windCorrectionValue.toFixed(2)}°C `
+                + `(wind: ${windResult.windSpeed?.toFixed(1)} km/h, reference: ${windResult.referenceWind.toFixed(1)} km/h `
+                + `[${windResult.referenceSource}], β: ${windResult.beta} [${windResult.sensitivity}], `
+                + `effective outdoor ${(-windResult.outdoorShift).toFixed(2)} K${windResult.capped ? ', CAPPED' : ''})`,
+              );
+            }
           }
         }
       } catch (error) {
@@ -1581,7 +1598,7 @@ export class AdaptiveControlService {
    *
    * @version 2.10.0
    */
-  private async getEffectiveOutdoorTemp(): Promise<number> {
+  private async getEffectiveOutdoorTemp(): Promise<number | null> {
     const TTL_MS = 1 * 60 * 60 * 1000;
 
     // Priority 1: Flow card — only if timestamp is within TTL
@@ -1623,7 +1640,7 @@ export class AdaptiveControlService {
 
     // Priority 3: Heat pump internal sensor (last resort)
     // @ts-expect-error - Accessing MyDevice.getOutdoorTemperatureWithFallback() (not in Homey.Device base type)
-    return this.device.getOutdoorTemperatureWithFallback() || 0;
+    return this.device.getOutdoorTemperatureWithFallback() ?? null;
   }
 
   /**
@@ -1735,13 +1752,15 @@ export class AdaptiveControlService {
    * Called during initialization and when settings change
    * @version 2.4.1 - Bug fix: priority settings existed in UI but were not used
    */
-  private async loadPrioritySettings(): Promise<void> {
+  private async loadPrioritySettings(
+    getSetting: (key: string) => unknown = (key) => this.device.getSetting(key),
+  ): Promise<void> {
     try {
       // Read priority settings (percentages 0-100)
-      const comfortPct = (await this.device.getSetting('priority_comfort')) ?? 60;
-      const efficiencyPct = (await this.device.getSetting('priority_efficiency')) ?? 25;
-      const costPct = (await this.device.getSetting('priority_cost')) ?? 15;
-      const thermalPct = (await this.device.getSetting('priority_thermal')) ?? 20;
+      const comfortPct = (getSetting('priority_comfort') as number | null | undefined) ?? 60;
+      const efficiencyPct = (getSetting('priority_efficiency') as number | null | undefined) ?? 25;
+      const costPct = (getSetting('priority_cost') as number | null | undefined) ?? 15;
+      const thermalPct = (getSetting('priority_thermal') as number | null | undefined) ?? 20;
 
       // Validate: at least one priority must be > 0
       if (comfortPct === 0 && efficiencyPct === 0 && costPct === 0 && thermalPct === 0) {
@@ -1975,7 +1994,7 @@ export class AdaptiveControlService {
 
     // Handle weather forecast location changes — always refresh regardless of sensor toggle
     if (changedKeys.includes('forecast_location_lat') || changedKeys.includes('forecast_location_lon')) {
-      await this.weatherForecast.updateForecast();
+      await this.weatherForecast.updateForecast(newSettings);
       this.logger('AdaptiveControlService: Weather forecast location updated and forecast refreshed');
     }
 
@@ -1984,7 +2003,7 @@ export class AdaptiveControlService {
       || changedKeys.includes('priority_efficiency')
       || changedKeys.includes('priority_cost')
       || changedKeys.includes('priority_thermal')) {
-      await this.loadPrioritySettings();
+      await this.loadPrioritySettings((key) => newSettings[key]);
 
       // Log the change for transparency
       const priorities = this.decisionMaker.getPriorities();
@@ -2129,14 +2148,16 @@ export class AdaptiveControlService {
             enableDynamicPInt: newSettings.enable_dynamic_pint as boolean | undefined,
             forgettingFactor: newSettings.building_model_forgetting_factor as number | undefined,
           });
-
-          // Automatically turn off the toggle
-          await this.device.setSettings({ reset_building_model: false });
-          this.logger('✅ Building model reset complete - toggle automatically disabled');
+          this.logger('✅ Building model reset complete');
         } catch (error) {
           this.device.error('❌ Building model reset failed:', error);
-          // Still turn off toggle to prevent repeated failures
-          await this.device.setSettings({ reset_building_model: false });
+        } finally {
+          // Homey saves the settings only after onSettings returns and would undo a setSettings() made now
+          this.device.homey.setTimeout(() => {
+            this.device.setSettings({ reset_building_model: false })
+              .then(() => this.logger('🔄 Building model reset toggle automatically disabled'))
+              .catch((err: unknown) => this.device.error('Failed to reset building_model toggle:', err));
+          }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
         }
       }
     }
@@ -2461,7 +2482,9 @@ export class AdaptiveControlService {
    */
   private async saveLearnedState(key: 'cop_optimizer_state' | 'defrost_learning_state'): Promise<void> {
     if (!this.learnedStateRestored) return;
-    const state = key === 'cop_optimizer_state' ? this.copOptimizer.getState() : this.defrostLearner.getState();
+    const state = key === 'cop_optimizer_state'
+      ? this.copOptimizer.getState()
+      : { ...this.defrostLearner.getState(), measuredOutdoorTemp: true };
     try {
       await this.device.setStoreValue(key, { ...state, history: [...state.history] });
     } catch (error) {

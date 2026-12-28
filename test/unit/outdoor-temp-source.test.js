@@ -83,6 +83,17 @@ for (const [name, ServiceClass] of drivers) {
     assert.strictEqual(await service.getEffectiveOutdoorTemp(), 8);
   });
 
+  test(`${name}: without any source the outdoor temperature is unknown, not 0 °C`, async () => {
+    const service = createService(ServiceClass, { locationSet: false, sensorTemp: null });
+    service.weatherForecast.getTempAt = () => null;
+    assert.strictEqual(await service.getEffectiveOutdoorTemp(), null);
+  });
+
+  test(`${name}: a measured 0 °C stays 0 °C`, async () => {
+    const service = createService(ServiceClass, { locationSet: false, sensorTemp: 0 });
+    assert.strictEqual(await service.getEffectiveOutdoorTemp(), 0);
+  });
+
   test(`${name}: location not set and no sensor value → Open-Meteo`, async () => {
     const service = createService(ServiceClass, { locationSet: false, sensorTemp: null });
     assert.strictEqual(await service.getEffectiveOutdoorTemp(), 8);

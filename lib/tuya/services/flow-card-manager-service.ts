@@ -1280,11 +1280,10 @@ export class FlowCardManagerService {
   async handleReceiveExternalFlowData(device: Homey.Device, args: { flow_value: number }): Promise<void> {
     try {
       if (device.hasCapability('adlar_external_flow')) {
+        // First: the device notes the time, so the new value cannot expire as if it were the previous one
+        device.emit('external-data:flow', args.flow_value);
         await device.setCapabilityValue('adlar_external_flow', args.flow_value); // eslint-disable-line camelcase
         this.logger(`FlowCardManagerService: External flow data updated: ${args.flow_value} L/min`); // eslint-disable-line camelcase
-
-        // Emit event for other services
-        device.emit('external-data:flow', args.flow_value);
       }
     } catch (error) {
       this.logger('FlowCardManagerService: Error receiving external flow data:', error);

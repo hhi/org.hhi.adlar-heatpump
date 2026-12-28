@@ -224,6 +224,9 @@ export class COPCalculator {
         break;
     }
 
+    // Without a measured power the division gives Infinity: the COP is then unknown, not an outlier
+    if (!Number.isFinite(result.cop)) result.cop = NaN;
+
     // Apply outlier detection
     if (config.enableOutlierDetection !== false) {
       this.detectOutliers(result, config.customOutlierThresholds);
@@ -356,7 +359,7 @@ export class COPCalculator {
 
   /**
    * Method 3: Enhanced Temperature Difference Estimation (Basic - ±30% accuracy)
-   * Uses empirical relationships based on multiple factors for realistic COP variation
+   * Uses empirical relationships based on multiple factors; equal measurements give an equal COP
    * Considers ambient temperature, system load, operating conditions, and heat pump physics
    */
   private static calculateTemperatureDifference(data: COPDataSources): COPCalculationResult {
@@ -365,7 +368,7 @@ export class COPCalculator {
     const temperatureDifference = outletTemp - inletTemp; // °C
 
     // Get additional data for enhanced calculation
-    const ambientTemp = data.ambientTemperature || 10; // Default 10°C if unknown
+    const ambientTemp = data.ambientTemperature ?? 10; // Default 10°C if unknown; 0 °C is a measurement
     const compressorFreq = data.compressorFrequency || 0; // Use actual frequency, default to 0 if unknown
     const isDefrosting = data.isDefrosting || false;
 
@@ -402,10 +405,6 @@ export class COPCalculator {
     const operationCorrection = this.calculateOperationCorrection(inletTemp, outletTemp, ambientTemp);
     baseCOP *= operationCorrection;
 
-    // Apply seasonal/environmental variations (add realistic randomness)
-    const environmentalCorrection = this.calculateEnvironmentalVariation(temperatureDifference, ambientTemp);
-    baseCOP *= environmentalCorrection;
-
     // Adjust for defrosting
     if (isDefrosting) {
       baseCOP = Math.max(baseCOP * 0.5, DeviceConstants.COP_RANGES.DURING_DEFROST_MIN);
@@ -421,7 +420,7 @@ export class COPCalculator {
       isOutlier: false,
       dataSources: {
         temperatureDifference: { value: temperatureDifference, source: 'device' },
-        ambientTemperature: { value: ambientTemp, source: data.ambientTemperature ? 'device' : 'estimated' },
+        ambientTemperature: { value: ambientTemp, source: this.isMeasuredTemperature(data.ambientTemperature) ? 'device' : 'estimated' },
         compressorFrequency: { value: compressorFreq, source: data.compressorFrequency ? 'device' : 'estimated' },
       },
     };
@@ -436,36 +435,33 @@ export class COPCalculator {
 
     if (tempDiff <= 1) {
       // Very low temperature difference suggests system issues or low load
-      return 1.8 + Math.random() * 0.4; // 1.8-2.2
+      return 2.0;
     }
 
     if (tempDiff <= 3) {
       // Low temperature difference - system running efficiently at low load
-      return 2.2 + (tempDiff - 1) * 0.25 + (Math.random() - 0.5) * 0.3; // 2.2-2.9 with variation
+      return 2.2 + (tempDiff - 1) * 0.25; // 2.2-2.7
     }
 
     if (tempDiff <= 6) {
       // Moderate temperature difference - normal operation
-      const baseCOP = 2.7 + (tempDiff - 3) * 0.2;
-      return baseCOP + (Math.random() - 0.5) * 0.4; // Add realistic variation
+      return 2.7 + (tempDiff - 3) * 0.2;
     }
 
     if (tempDiff <= 10) {
       // Higher temperature difference - higher load operation
-      const baseCOP = 3.3 + (tempDiff - 6) * 0.15;
-      return baseCOP + (Math.random() - 0.5) * 0.3;
+      return 3.3 + (tempDiff - 6) * 0.15;
     }
 
     if (tempDiff <= 15) {
       // High temperature difference - near maximum load
-      const baseCOP = 3.9 + (tempDiff - 10) * 0.08;
-      return baseCOP + (Math.random() - 0.5) * 0.25;
+      return 3.9 + (tempDiff - 10) * 0.08;
     }
 
     // Very high temperature difference - maximum load with decreasing efficiency
     const maxCOP = 4.3;
     const efficiencyPenalty = Math.max(0, (tempDiff - 15) * 0.05);
-    return Math.max(3.5, maxCOP - efficiencyPenalty + (Math.random() - 0.5) * 0.2);
+    return Math.max(3.5, maxCOP - efficiencyPenalty);
   }
 
   /**
@@ -538,31 +534,6 @@ export class COPCalculator {
     }
 
     return correction;
-  }
-
-  /**
-   * Calculate environmental variation factors
-   * Add realistic variations based on unmeasured factors
-   */
-  private static calculateEnvironmentalVariation(tempDiff: number, ambientTemp: number): number {
-    // Base variation increases with less certain operating conditions
-    const baseVariation = 0.08; // ±8% base variation
-
-    // More variation in extreme conditions
-    let variationRange = baseVariation;
-    if (ambientTemp < 0 || ambientTemp > 25) {
-      variationRange *= 1.3; // Higher uncertainty in extreme weather
-    }
-    if (tempDiff < 2 || tempDiff > 12) {
-      variationRange *= 1.2; // Higher uncertainty at extreme loads
-    }
-
-    // Generate realistic variation (normal distribution approximation)
-    const variation1 = (Math.random() - 0.5) * 2; // -1 to 1
-    const variation2 = (Math.random() - 0.5) * 2; // -1 to 1
-    const normalVariation = (variation1 + variation2) / 2; // Approximate normal distribution
-
-    return 1.0 + normalVariation * variationRange;
   }
 
   /**
@@ -1029,6 +1000,13 @@ export class COPCalculator {
   }
 
   /**
+   * Check if a temperature was measured; unlike the values above, 0 °C and below are normal outdoors
+   */
+  private static isMeasuredTemperature(value: number | null | undefined): boolean {
+    return typeof value === 'number' && Number.isFinite(value);
+  }
+
+  /**
    * Generate diagnostic information about why COP calculation failed
    */
   private static generateDiagnosticInfo(data: COPDataSources): {
@@ -1047,7 +1025,7 @@ export class COPCalculator {
     const hasWaterFlow = this.isValidValue(data.waterFlowRate);
     const hasTemperatureDifference = this.isValidValue(data.inletTemperature) && this.isValidValue(data.outletTemperature);
     const hasCompressorData = this.isValidValue(data.compressorFrequency);
-    const hasAmbientTemp = this.isValidValue(data.ambientTemperature);
+    const hasAmbientTemp = this.isMeasuredTemperature(data.ambientTemperature);
     const hasRefrigerantData = this.isValidValue(data.highPressureTemperature) && this.isValidValue(data.lowPressureTemperature);
 
     // Determine primary issue

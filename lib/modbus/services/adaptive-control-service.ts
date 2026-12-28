@@ -1844,13 +1844,15 @@ export class AdaptiveControlService {
    * Called during initialization and when settings change
    * @version 2.4.1 - Bug fix: priority settings existed in UI but were not used
    */
-  private async loadPrioritySettings(): Promise<void> {
+  private async loadPrioritySettings(
+    getSetting: (key: string) => unknown = (key) => this.device.getSetting(key),
+  ): Promise<void> {
     try {
       // Read priority settings (percentages 0-100)
-      const comfortPct = (await this.device.getSetting('priority_comfort')) ?? 60;
-      const efficiencyPct = (await this.device.getSetting('priority_efficiency')) ?? 25;
-      const costPct = (await this.device.getSetting('priority_cost')) ?? 15;
-      const thermalPct = (await this.device.getSetting('priority_thermal')) ?? 20;
+      const comfortPct = (getSetting('priority_comfort') as number | null | undefined) ?? 60;
+      const efficiencyPct = (getSetting('priority_efficiency') as number | null | undefined) ?? 25;
+      const costPct = (getSetting('priority_cost') as number | null | undefined) ?? 15;
+      const thermalPct = (getSetting('priority_thermal') as number | null | undefined) ?? 20;
 
       // Validate: at least one priority must be > 0
       if (comfortPct === 0 && efficiencyPct === 0 && costPct === 0 && thermalPct === 0) {
@@ -2085,7 +2087,7 @@ export class AdaptiveControlService {
 
     // Handle weather forecast location changes — always refresh regardless of sensor toggle
     if (changedKeys.includes('forecast_location_lat') || changedKeys.includes('forecast_location_lon')) {
-      await this.weatherForecast.updateForecast();
+      await this.weatherForecast.updateForecast(newSettings);
       this.logger('AdaptiveControlService: Weather forecast location updated and forecast refreshed');
     }
 
@@ -2094,7 +2096,7 @@ export class AdaptiveControlService {
       || changedKeys.includes('priority_efficiency')
       || changedKeys.includes('priority_cost')
       || changedKeys.includes('priority_thermal')) {
-      await this.loadPrioritySettings();
+      await this.loadPrioritySettings((key) => newSettings[key]);
 
       // Log the change for transparency
       const priorities = this.decisionMaker.getPriorities();

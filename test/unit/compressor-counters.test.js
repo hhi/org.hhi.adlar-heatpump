@@ -323,6 +323,7 @@ test('Tuya: counts the reported state while connected, not a state from before t
     setStoreValue: async (key, value) => {
       store[key] = value;
     },
+    on: () => {},
     hasCapability: () => true,
     getCapabilityValue: (id) => values[id] ?? null,
     setCapabilityValue: async (id, value) => {

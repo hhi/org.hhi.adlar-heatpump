@@ -36,7 +36,7 @@ import {
 } from './adlar3-modbus-registers';
 import { DeviceFeature } from './modbus-runtime-service';
 import { plausibleHeatingLimits, type WaterTempLimits } from '../../shared/adaptive/setpoint-range';
-import { MAX_PLAUSIBLE_THERMAL_KW } from '../../shared/water-heat';
+import { MAX_PLAUSIBLE_THERMAL_KW, mayBeCooling } from '../../shared/water-heat';
 
 type TemperatureRegisterScale = 'x10';
 
@@ -750,7 +750,9 @@ export class Adlar3ModbusService extends EventEmitter {
     const exchanging = compressorOn && !defrosting && flowM3h >= MIN_THERMAL_FLOW_M3H;
     let thermalMode: CopSnapshot['thermalMode'] = 'idle';
     if (exchanging && deltaT >= MIN_COP_DELTA_T_C) thermalMode = 'heating';
-    else if (exchanging && deltaT <= -MIN_COP_DELTA_T_C) thermalMode = 'cooling';
+    else if (exchanging && deltaT <= -MIN_COP_DELTA_T_C
+      // Colder water in a mode that cannot cool, as just after a start, is not delivered heat
+      && mayBeCooling(modeName(this.tcp.u16(CONTROL_REGISTERS.hvacMode.address)))) thermalMode = 'cooling';
     const thermalPowerKw = thermalMode === 'idle' ? 0 : Math.abs(deltaT) * flowM3h * 1.163;
     const plausible = thermalPowerKw <= MAX_PLAUSIBLE_THERMAL_KW;
     const power = this.buildPower();

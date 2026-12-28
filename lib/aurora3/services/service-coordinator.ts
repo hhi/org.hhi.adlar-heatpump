@@ -528,11 +528,15 @@ export class ServiceCoordinator {
       this._defrostStartedAt = Date.now();
     } else if (!defrosting && this._prevDefrosting && this._defrostStartedAt !== null) {
       const durationSec = (Date.now() - this._defrostStartedAt) / 1000;
-      const outdoorTemp = snapshot.sensors.ambientT4?.value ?? 0;
+      // @ts-expect-error - Accessing MyDevice.getOutdoorTemperatureWithFallback() (not in Homey.Device base type)
+      const outdoorTemp = snapshot.sensors.ambientT4?.value ?? (this.device.getOutdoorTemperatureWithFallback() as number | null);
       this._defrostStartedAt = null;
-      this.adaptiveControl.onDefrostComplete(outdoorTemp, durationSec).catch((e) => {
-        this.logger('ServiceCoordinator: onDefrostComplete failed', e);
-      });
+      // Without an outdoor temperature there is nothing to learn from this defrost
+      if (outdoorTemp !== null) {
+        this.adaptiveControl.onDefrostComplete(outdoorTemp, durationSec).catch((e) => {
+          this.logger('ServiceCoordinator: onDefrostComplete failed', e);
+        });
+      }
     }
     this._prevDefrosting = defrosting;
 
@@ -826,16 +830,13 @@ export class ServiceCoordinator {
         try {
           await this.adaptiveControl.getBuildingModelService().softReset(newProfile);
           this.logger('ServiceCoordinator: Building model soft-reset for new profile:', newProfile);
-          if (this.buildingInsights) {
-            // Replace stale "switch to X" advice by the profile-aware verification message
-            await this.buildingInsights.evaluateInsights();
-            this.logger('ServiceCoordinator: Building insights re-evaluated after profile change');
-          }
         } catch (error) {
           this.logger('ServiceCoordinator: Building model soft-reset failed (non-critical)', error);
         }
       }
     }
+    // Evaluates the insights again once the settings are saved, so a stale "switch to X" advice is replaced
+    // by the verification message for the new profile
     if (this.buildingInsights) {
       await this.buildingInsights.onSettingsChanged(newSettings).catch((error) => {
         this.logger('ServiceCoordinator: BuildingInsights settings update failed (non-critical)', error);

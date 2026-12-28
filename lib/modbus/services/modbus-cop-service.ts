@@ -12,7 +12,9 @@ import {
   type COPDataSources,
 } from '../../shared/services/cop-calculator';
 import { RollingCOPCalculator, toCOPSample } from '../../shared/services/rolling-cop-calculator';
-import { THERMAL_POWER, thermalPowerSensorValue } from '../../shared/water-heat';
+import {
+  HeatMeter, THERMAL_POWER, heatToWaterW, thermalPowerSensorValue,
+} from '../../shared/water-heat';
 import { formatCopMethodDisplay } from '../../shared/utils/cop-method-display';
 import { SCOPCalculator, type COPMeasurement } from './scop-calculator';
 
@@ -20,6 +22,7 @@ type CapabilitySetter = (capability: string, value: unknown) => void;
 
 interface ModbusCOPServiceOptions {
   isExternalCapabilityFresh?: (capabilityId: string) => boolean;
+  /** Heat to the water since the previous measurement in Wh; negative while defrosting. */
   onHeat?: (heatWh: number) => void;
   device: Homey.Device;
   logger?: (message: string, ...args: unknown[]) => void;
@@ -46,6 +49,7 @@ export class ModbusCOPService {
   private readonly isExternalCapabilityFresh: (capabilityId: string) => boolean;
   private readonly logger: (message: string, ...args: unknown[]) => void;
   private readonly rollingCOP: RollingCOPCalculator;
+  private readonly heatMeter: HeatMeter;
   private readonly scopCalc: SCOPCalculator;
   private lastCapabilityUpdateMs = 0;
   private diagnostic: COPDiagnostic | null = null;
@@ -67,8 +71,8 @@ export class ModbusCOPService {
         triggerFlowCard: (cardId, tokens, state) => this.triggerFlowCard(cardId, tokens, state),
         getCapabilityValue: (capability) => this.device.getCapabilityValue(capability),
       },
-      onHeat: options.onHeat,
     });
+    this.heatMeter = new HeatMeter(options.onHeat ?? (() => {}));
     this.scopCalc = new SCOPCalculator(this.device);
   }
 
@@ -163,6 +167,7 @@ export class ModbusCOPService {
   }
 
   private updateThermalPower(data: COPDataSources, snap: DataSnapshot, set: CapabilitySetter): void {
+    this.heatMeter.measure(heatToWaterW(data, snap.status.compressorOn), this.maxRollingGapMs());
     const power = thermalPowerSensorValue(data, snap.status.compressorOn && !snap.status.defrosting);
     if (this.device.hasCapability(THERMAL_POWER) && this.device.getCapabilityValue(THERMAL_POWER) !== power) {
       set(THERMAL_POWER, power);
@@ -219,10 +224,12 @@ export class ModbusCOPService {
 
   private addSCOPMeasurement(result: COPCalculationResult, data: COPDataSources, snap: DataSnapshot): void {
     const now = Date.now();
-    const ambientTemperature = data.ambientTemperature ?? 0;
+    const { ambientTemperature } = data;
     const { method } = result;
 
     if (!SCOP_SUPPORTED_METHODS.has(method as COPMeasurement['method'])) return;
+    // SCOP places every day in an outdoor temperature bin: without one there is nothing to place
+    if (ambientTemperature === null || ambientTemperature === undefined) return;
     if (now - this.lastScopMeasurementMs < SCOP_MEASUREMENT_INTERVAL_MS) return;
     this.lastScopMeasurementMs = now;
 

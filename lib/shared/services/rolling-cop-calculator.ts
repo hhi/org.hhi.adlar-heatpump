@@ -11,7 +11,7 @@
  * and standstill do not.
  */
 
-import { MAX_PLAUSIBLE_THERMAL_KW } from '../water-heat';
+import { MAX_PLAUSIBLE_THERMAL_KW, mayBeCooling } from '../water-heat';
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const HOURS_PER_DAY = 24;
@@ -68,8 +68,6 @@ export interface RollingCOPConfig {
     triggerFlowCard: (cardId: string, tokens: Record<string, unknown>, state?: Record<string, unknown>) => Promise<void>;
     getCapabilityValue: (capability: string) => unknown;
   };
-  /** Measured heat since the previous measurement in Wh; negative while defrosting. */
-  onHeat?: (heatWh: number) => void;
 }
 
 /** The parts of a COP calculation that decide what it adds to the average. */
@@ -108,8 +106,7 @@ export function toCOPSample(
 
   if (result.isOutlier && result.cop > 1) return null; // Above the maximum: impossible, so a sensor error
   if (result.isOutlier || result.cop < 0) { // Outlier detection can be switched off
-    const canCool = inputs.systemMode === undefined || /cool|cold|auto/i.test(inputs.systemMode);
-    if (canCool && !inputs.isDefrosting) return null;
+    if (mayBeCooling(inputs.systemMode) && !inputs.isDefrosting) return null;
   }
   return { thermalOutput, electricalPower };
 }
@@ -170,28 +167,26 @@ export class RollingCOPCalculator {
       totals.estimatedCOPSeconds += previous.sample.estimatedCOP * seconds;
     } else {
       totals.measuredSeconds += seconds;
-      const heatWh = (previous.sample.thermalOutput * seconds) / 3600;
-      totals.heatWh += heatWh;
-      this.config.onHeat?.(heatWh);
+      totals.heatWh += (previous.sample.thermalOutput * seconds) / 3600;
       totals.electricityWh += (previous.sample.electricalPower * seconds) / 3600;
     }
   }
 
   /** COP over the last 24 hours, or null when the compressor hardly ran. */
   public getDailyCOP(): RollingCOPResult | null {
-    return averageOf(this.hoursInWindow(HOURS_PER_DAY), MIN_RUNTIME_SECONDS);
+    return this.averageOver(HOURS_PER_DAY);
   }
 
   /** COP over the last 7 days, or null in the first 3 days. */
   public getWeeklyCOP(): RollingCOPResult | null {
     if (this.recordedMs() < MIN_RECORDED_WEEK_MS) return null;
-    return averageOf(this.hoursInWindow(7 * HOURS_PER_DAY), MIN_RUNTIME_SECONDS);
+    return this.averageOver(7 * HOURS_PER_DAY);
   }
 
   /** COP over the last 30 days, or null in the first 14 days. */
   public getMonthlyCOP(): RollingCOPResult | null {
     if (this.recordedMs() < MIN_RECORDED_MONTH_MS) return null;
-    return averageOf(this.hoursInWindow(MONTH_HOURS), MIN_RUNTIME_SECONDS);
+    return this.averageOver(MONTH_HOURS);
   }
 
   /**
@@ -282,15 +277,13 @@ export class RollingCOPCalculator {
     }, { trend });
   }
 
-  /** Fire the daily and monthly flow cards when the average changed by 0.2 or more. */
+  /** Fire the daily and monthly flow cards when the average changed by 0.2 or more since the last time they fired. */
   public checkAndTriggerCOPChanges(dailyCOP?: number, monthlyCOP?: number): void {
     if (dailyCOP !== undefined && dailyCOP > 0) {
-      this.triggerCOPChange('daily', this.lastDailyCOP, dailyCOP);
-      this.lastDailyCOP = dailyCOP;
+      this.lastDailyCOP = this.triggerCOPChange('daily', this.lastDailyCOP, dailyCOP);
     }
     if (monthlyCOP !== undefined && monthlyCOP > 0) {
-      this.triggerCOPChange('monthly', this.lastMonthlyCOP, monthlyCOP);
-      this.lastMonthlyCOP = monthlyCOP;
+      this.lastMonthlyCOP = this.triggerCOPChange('monthly', this.lastMonthlyCOP, monthlyCOP);
     }
   }
 
@@ -299,10 +292,12 @@ export class RollingCOPCalculator {
     this.previous = null;
   }
 
-  private triggerCOPChange(period: 'daily' | 'monthly', previous: number, current: number): void {
+  /** Returns the average to compare the next one with: that of the last trigger, so that a slow change adds up. */
+  private triggerCOPChange(period: 'daily' | 'monthly', previous: number, current: number): number {
     // The calculator reports COP to two decimals. Compare at that precision, including exactly 0.20.
     const change = Math.round((current - previous) * 100) / 100;
-    if (previous <= 0 || Math.abs(change) < 0.2) return;
+    if (previous <= 0) return current;
+    if (Math.abs(change) < 0.2) return previous;
     this.trigger(`${period}_cop_efficiency_changed`, {
       [`current_${period}_cop`]: current,
       [`previous_${period}_cop`]: previous,
@@ -311,6 +306,7 @@ export class RollingCOPCalculator {
       condition: change > 0 ? 'above' : 'below',
       cop_value: current,
     });
+    return current;
   }
 
   private trigger(card: string, tokens: Record<string, unknown>, state: Record<string, unknown>): void {
@@ -334,6 +330,28 @@ export class RollingCOPCalculator {
     return totals;
   }
 
+  /**
+   * Average over a period that ends now. It starts within a clock hour: that hour counts for the part that is
+   * still in the period. Its runtime counts in full for the minimum, so a run does not leave too early.
+   */
+  private averageOver(window: number): RollingCOPResult | null {
+    const now = Date.now();
+    const recent = this.hoursInWindow(window);
+    const oldest = this.hours.find((entry) => entry.hour === Math.floor(now / MS_PER_HOUR) - window);
+    if (!oldest) return averageOf(recent, MIN_RUNTIME_SECONDS);
+    if (!averageOf([oldest, ...recent], MIN_RUNTIME_SECONDS)) return null;
+
+    const share = 1 - (now % MS_PER_HOUR) / MS_PER_HOUR;
+    return averageOf([{
+      hour: oldest.hour,
+      heatWh: oldest.heatWh * share,
+      electricityWh: oldest.electricityWh * share,
+      measuredSeconds: oldest.measuredSeconds * share,
+      estimatedSeconds: oldest.estimatedSeconds * share,
+      estimatedCOPSeconds: oldest.estimatedCOPSeconds * share,
+    }, ...recent], 0);
+  }
+
   /** The current clock hour and the ones before it. */
   private hoursInWindow(window: number): HourTotals[] {
     const current = Math.floor(Date.now() / MS_PER_HOUR);
@@ -342,7 +360,7 @@ export class RollingCOPCalculator {
 
   private removeOldHours(): void {
     const oldest = Math.floor(Date.now() / MS_PER_HOUR) - MONTH_HOURS;
-    this.hours = this.hours.filter((entry) => entry.hour > oldest);
+    this.hours = this.hours.filter((entry) => entry.hour >= oldest);
   }
 
   private recordedMs(): number {

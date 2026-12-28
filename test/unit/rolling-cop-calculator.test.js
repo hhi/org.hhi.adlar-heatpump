@@ -64,6 +64,46 @@ test('standstill does not lower the average; a day without the compressor is unk
   assert.equal(calculator.getDailyCOP(), null);
 });
 
+test('a run counts in the daily COP until all of it is older than 24 hours', (context) => {
+  const { clock, calculator, run } = createCalculator(context);
+  clock.now = START + 12 * HOUR + 10 * 60 * SECOND;
+  run(40 * 60, heating(4));
+  const dayLater = (minutes) => {
+    clock.now = START + DAY + 12 * HOUR + minutes * 60 * SECOND;
+    return calculator.getDailyCOP()?.averageCOP ?? null;
+  };
+  for (const minutes of [-1 / 60, 0, 10, 30, 49]) assert.equal(dayLater(minutes), 4, `${minutes} minutes`);
+  assert.equal(dayLater(60), null);
+});
+
+test('the oldest hour fades out of the average instead of leaving at once', (context) => {
+  const { clock, calculator, run } = createCalculator(context);
+  run(3600, heating(5));
+  run(3600, heating(3));
+  const averageAfter = (hours) => {
+    clock.now = START + hours * HOUR;
+    return calculator.getDailyCOP().averageCOP;
+  };
+  assert.equal(averageAfter(24), 4);
+  assert.equal(averageAfter(24.5), 3.67); // (5 × ½ + 3) / 1½
+  assert.equal(averageAfter(25), 3);
+});
+
+test('the daily and monthly Flow cards also fire on a slow change, per 0.2 since the last time', () => {
+  const fired = [];
+  const calculator = new RollingCOPCalculator({
+    device: {
+      triggerFlowCard: async (id, { change }, { condition }) => fired.push([id.split('_')[0], change, condition]),
+      getCapabilityValue: () => null,
+    },
+  });
+  for (const cop of [4, 3.93, 3.86, 3.79, 3.72, 3.65, 3.58, undefined, 3.65, 3.72, 3.79]) calculator.checkAndTriggerCOPChanges(cop);
+  assert.deepEqual(fired, [['daily', -0.21, 'below'], ['daily', -0.21, 'below'], ['daily', 0.21, 'above']]);
+  fired.length = 0;
+  for (const cop of [3.5, 3.59, 3.45, 3.6, 3.7]) calculator.checkAndTriggerCOPChanges(undefined, cop);
+  assert.deepEqual(fired, [['monthly', 0.2, 'above']], 'going up and down within 0.2 is not a change');
+});
+
 test('less than half an hour of compressor time gives no average', (context) => {
   const { calculator, run } = createCalculator(context);
   run(29 * 60, heating(4));
@@ -172,4 +212,12 @@ test('the trend card fires once per change of direction, with the daily COP', ()
     },
     state: { trend: 'improving' },
   }]);
+});
+
+test('a COP without measured power is unknown, not infinite and not an outlier', () => {
+  const result = COPCalculator.calculateCOP({
+    waterFlowRate: 20, inletTemperature: 30, outletTemperature: 35, compressorFrequency: 50,
+  }, { forceMethod: 'power_module' });
+  assert.ok(Number.isNaN(result.cop));
+  assert.equal(result.isOutlier, false);
 });
