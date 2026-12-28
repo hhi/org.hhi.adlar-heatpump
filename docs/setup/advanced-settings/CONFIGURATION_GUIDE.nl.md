@@ -525,10 +525,11 @@ Machine learning algoritme dat de thermische eigenschappen van je woning leert.
   dan blijft het 30 min
 - **Leren**: Staat 'Gebouwmodel leren inschakelen' aan, dan kiest het model na
   ongeveer 3 dagen met verwarming zelf de vertraging die de metingen het best
-  verklaart (0–360 min). Zie "ML Afgiftevertraging"; de titel zegt of de waarde
+  verklaart (15–360 min). Past de startwaarde
+  even goed bij de metingen, dan blijft die staan. Zie "ML Afgiftevertraging"; de titel zegt of de waarde
   geleerd is of de startwaarde
-- **Wijzigen**: Werkt direct; een geleerde waarde vervalt en wordt binnen 6 uur
-  opnieuw bepaald. Verandert de vertraging 60 minuten of meer, dan begint het
+- **Wijzigen**: Werkt direct; de app beoordeelt de nieuwe startwaarde meteen met de
+  metingen van de laatste 7 dagen. Verandert de vertraging 60 minuten of meer, dan begint het
   gebouwmodel opnieuw vanaf het gekozen gebouwtype (met de helft van de samples)
 - **Bij de update naar 3.7.0**: Een model dat vastzit (thermische massa tegen
   40 kWh/°C, tijdsconstante boven 500 uur of interne winst boven 1 kW) begint
@@ -538,7 +539,7 @@ Machine learning algoritme dat de thermische eigenschappen van je woning leert.
 ### Reset Gebouwmodel Leren
 - **Standaard**: Uitgeschakeld
 - **Type**: Eenmalige actie (checkbox)
-- **Functie**: Reset alle geleerde gebouwparameters (C, UA, τ, g, P_int) en start opnieuw met het geselecteerde gebouwprofiel
+- **Functie**: Reset alle geleerde gebouwparameters (C, UA, τ, g, P_int) en de geleerde afgiftevertraging, en start opnieuw met het geselecteerde gebouwprofiel
 - **Automatische reset**: Schakelt automatisch uit na reset
 - **Wanneer gebruiken**: Diagnostics tonen corrupte state (negatieve waarden, 0% confidence met veel samples)
 

@@ -46,7 +46,7 @@ Parameter (C, UA, g, P_int) und die Zeitkonstante τ = C/UA:
 | **Zeitkonstante** | τ (tau) | Wie schnell das Gebäude heizt/kühlt (τ = C/UA) | 20-600 Stunden (Profilwerte) |
 | **Solargewinnfaktor** | g | Effektivität der Sonneneinstrahlung | 0,3-0,6 |
 | **Interne Wärmegewinne** | P_int | Wärme von Menschen, Geräten, Kochen | 0,2-0,5 kW |
-| **Wärmeabgabe-Verzögerung** | — | Zeit zwischen gelieferter Wärme und der Wärme im Raum (Pufferspeicher, Fußboden) (v3.7.0+) | 0-360 min |
+| **Wärmeabgabe-Verzögerung** | — | Zeit zwischen gelieferter Wärme und der Wärme im Raum (Pufferspeicher, Fußboden) (v3.7.0+) | 15-360 min |
 
 Das System vergleicht gelernte Werte mit:
 - **Ihrem ausgewählten Gebäudeprofil** (Leicht/Mittel/Schwer/Passiv)
@@ -415,7 +415,6 @@ DANN
   Benachrichtigung senden:
     „💰 Energieeinsparungsmöglichkeit!"
     „{{insight}}"
-    „Maßnahme: {{recommendation}}"
 ```
 
 ---
@@ -490,7 +489,7 @@ SONST
 
 - `category` (string) - Kategorie: insulation_performance / pre_heating / thermal_storage
 - `insight` (string) - Menschenlesbare Erkenntnismeldung
-- `recommendation` (string) - Empfohlene Maßnahme
+- `recommendation` (string) - Empfohlene Maßnahme; enthält denselben Text wie `insight`, verwenden Sie nur eines von beiden
 - `priority` (number 0-100) - Prioritätswert
 - `confidence` (number 0-100) - Modellzuverlässigkeit
 - `estimated_savings_eur_month` (number) - Seit 3.4.2 nicht mehr berechnet, immer 0 (bleibt bestehen, damit vorhandene Flows weiter funktionieren)

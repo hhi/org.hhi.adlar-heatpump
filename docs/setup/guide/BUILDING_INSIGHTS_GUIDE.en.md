@@ -46,7 +46,7 @@ parameters (C, UA, g, P_int) and the time constant τ = C/UA:
 | **Time Constant** | τ (tau) | How fast building heats/cools (τ = C/UA) | 20-600 hours (profile values) |
 | **Solar Gain Factor** | g | Effectiveness of solar radiation heating | 0.3-0.6 |
 | **Internal Heat Gains** | P_int | Heat from people, appliances, cooking | 0.2-0.5 kW |
-| **Emitter Delay** | — | Time between the heat delivered and the heat reaching the room (buffer tank, floor) (v3.7.0+) | 0-360 min |
+| **Emitter Delay** | — | Time between the heat delivered and the heat reaching the room (buffer tank, floor) (v3.7.0+) | 15-360 min |
 
 The system compares learned values with:
 - **Your selected building profile** (Light/Average/Heavy/Passive)
@@ -411,7 +411,6 @@ THEN
   Send notification:
     "💰 Energy Savings Opportunity!"
     "{{insight}}"
-    "Action: {{recommendation}}"
 ```
 
 ---
@@ -486,7 +485,7 @@ ELSE
 
 - `category` (string) - Category: insulation_performance / pre_heating / thermal_storage
 - `insight` (string) - Human-readable insight message
-- `recommendation` (string) - Recommended action
+- `recommendation` (string) - Recommended action; has the same text as `insight`, use one of the two
 - `priority` (number 0-100) - Priority score
 - `confidence` (number 0-100) - Model reliability
 - `estimated_savings_eur_month` (number) - No longer calculated since 3.4.2, always 0 (kept so existing flows keep working)

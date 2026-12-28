@@ -161,7 +161,7 @@ export class BuildingModelService {
       this.logger(`BuildingModelService: Model history restored — ${this.modelHistory.getHourCount()} hours`);
     }
 
-    // ADR-066: the estimator is separate from the learner and survives a model reset
+    // ADR-066: the learned emitter delay and its hours are stored separately from the learner
     await this.emitterDelay.restore();
     this.emitterDelay.refreshStart();
     await this._applyEmitterDelay();
@@ -1387,6 +1387,9 @@ export class BuildingModelService {
       const enableDynamicPInt = overrides.enableDynamicPInt ?? this.device.getSetting('enable_dynamic_pint') ?? true;
       const forgettingFactor = overrides.forgettingFactor ?? this.device.getSetting('building_model_forgetting_factor') ?? 0.999;
 
+      // ADR-066 D8: the learned emitter delay belongs to the model that is being reset
+      await this.emitterDelay.reset();
+
       // Create new learner instance with building profile defaults (no restored state)
       const learnerConfig: BuildingModelConfig = {
         forgettingFactor,
@@ -1395,7 +1398,7 @@ export class BuildingModelService {
         buildingProfile, // Will use profile defaults
         enableDynamicPInt,
         timeZone: resolveHomeyTimezone(this.device.homey), // ADR-062 F2
-        emitterDelayMinutes: this.emitterDelay.getDelayMinutes(), // ADR-066: the delay survives a reset
+        emitterDelayMinutes: this.emitterDelay.getDelayMinutes(), // ADR-066: the start value after a reset
         logger: this.logger,
       };
 

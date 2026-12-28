@@ -183,15 +183,82 @@ test('D3: an interrupted hour is not stored', () => {
   assert.strictEqual(est.getDiagnostics().usableHours, 1);
 });
 
-test('D5: a new start value drops the learned delay and keeps the hours', () => {
+/** Stored hours in which `sse` picks which delays fit: the rows are real, the residuals are given */
+function withResiduals(residuals, run) {
+  const original = EmitterDelayEstimator.fitResidual;
+  EmitterDelayEstimator.fitResidual = (_rows, i) => residuals[EmitterDelayEstimator.CANDIDATES[i]] ?? 2;
+  try {
+    return run();
+  } finally {
+    EmitterDelayEstimator.fitResidual = original;
+  }
+}
+
+test('D3: a start value that fits equally well stays, also when a shorter delay fits too', () => {
+  const est = new EmitterDelayEstimator(30);
+  withResiduals({
+    0: 1, 15: 1, 30: 1.001, 45: 1.001,
+  }, () => house({ days: 4, lagMin: 30 }).forEach((s) => est.addSample(s)));
+  assert.strictEqual(est.getDelayMinutes(), 30);
+  assert.strictEqual(est.getSource(), 'start');
+  assert.strictEqual(est.getDiagnostics().lastEvaluation.reason, 'kept');
+});
+
+test('D3: a start value between two candidates is judged by the closest one', () => {
+  const est = new EmitterDelayEstimator(100);
+  withResiduals({ 60: 1, 90: 1 }, () => house({ days: 4, lagMin: 30 }).forEach((s) => est.addSample(s)));
+  assert.strictEqual(est.getDelayMinutes(), 100);
+});
+
+test('D3: 0 minutes is never chosen, not even as the best fit', () => {
+  const est = new EmitterDelayEstimator(60);
+  withResiduals({ 0: 0.5, 15: 1 }, () => house({ days: 4, lagMin: 30 }).forEach((s) => est.addSample(s)));
+  assert.strictEqual(est.getDelayMinutes(), 15);
+  assert.strictEqual(est.getSource(), 'learned');
+  assert.strictEqual(est.getDiagnostics().lastEvaluation.sseZero, 0.5, 'the diagnostics keep the residual without a delay');
+});
+
+test('D3: a house with a short delay never ends at 0 minutes', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const est = new EmitterDelayEstimator(30);
+    for (const s of house({ days: 5, lagMin: 15, seed })) {
+      est.addSample(s);
+      assert.ok(est.getDelayMinutes() >= 15, `seed ${seed}: ${est.getDelayMinutes()}`);
+    }
+  }
+});
+
+test('D5: a new start value is judged right away with the stored hours, without a jump back', () => {
   const est = new EmitterDelayEstimator(60);
   for (const s of house({ days: 7, lagMin: 150 })) est.addSample(s);
   const hours = est.getDiagnostics().usableHours;
   assert.strictEqual(est.getSource(), 'learned');
-  est.setStartMinutes(240);
-  assert.strictEqual(est.getSource(), 'start');
-  assert.strictEqual(est.getDelayMinutes(), 240);
+  est.setStartMinutes(30);
+  const after = est.getDelayMinutes();
+  assert.ok(after >= 120 && after <= 180, `after the new start value ${after}`);
+  assert.strictEqual(est.getSource(), 'learned');
+  assert.strictEqual(est.getDiagnostics().startMinutes, 30);
   assert.strictEqual(est.getDiagnostics().usableHours, hours);
+});
+
+test('D5: with too few hours a new start value applies', () => {
+  const est = new EmitterDelayEstimator(60);
+  for (const s of house({ days: 2, lagMin: 150 })) est.addSample(s);
+  assert.strictEqual(est.setStartMinutes(240), true);
+  assert.strictEqual(est.getDelayMinutes(), 240);
+  assert.strictEqual(est.getSource(), 'start');
+});
+
+test('D3: a stored delay of 0 minutes is judged again after the update', () => {
+  const est = new EmitterDelayEstimator(30);
+  for (const s of house({ days: 5, lagMin: 30 })) est.addSample(s);
+  const stored = JSON.parse(JSON.stringify({ ...est.getState(), learnedMinutes: 0 }));
+  const restoredEst = new EmitterDelayEstimator(30);
+  assert.strictEqual(restoredEst.restoreState(stored), true);
+  assert.ok(restoredEst.getDelayMinutes() >= 15, `restored ${restoredEst.getDelayMinutes()}`);
+  const few = new EmitterDelayEstimator(30);
+  assert.strictEqual(few.restoreState({ ...stored, rows: stored.rows.slice(-10) }), true);
+  assert.strictEqual(few.getDelayMinutes(), 30, 'too few hours: the start value');
 });
 
 test('D3: state survives a save and restore; a corrupt state is ignored', () => {

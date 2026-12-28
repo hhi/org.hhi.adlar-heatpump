@@ -46,7 +46,7 @@ parameters (C, UA, g, P_int) en de tijdsconstante τ = C/UA:
 | **Tijdsconstante** | τ (tau) | Hoe snel gebouw opwarmt/afkoelt (τ = C/UA) | 20-600 uur (profielwaarden) |
 | **Zonnewinst Factor** | g | Effectiviteit van zonnestraling opwarming | 0.3-0.6 |
 | **Interne Warmtewinst** | P_int | Warmte van mensen, apparaten, koken | 0.2-0.5 kW |
-| **Afgiftevertraging** | — | Tijd tussen de geleverde warmte en de warmte in de kamer (buffervat, vloer) (v3.7.0+) | 0-360 min |
+| **Afgiftevertraging** | — | Tijd tussen de geleverde warmte en de warmte in de kamer (buffervat, vloer) (v3.7.0+) | 15-360 min |
 
 Het systeem vergelijkt geleerde waarden met:
 - **Je geselecteerde gebouwprofiel** (Licht/Gemiddeld/Zwaar/Passief)
@@ -413,7 +413,6 @@ THEN
   Stuur notificatie:
     "💰 Energiebesparing Kans!"
     "{{insight}}"
-    "Actie: {{recommendation}}"
 ```
 
 ---
@@ -488,7 +487,7 @@ ELSE
 
 - `category` (string) - Categorie: insulation_performance / pre_heating / thermal_storage
 - `insight` (string) - Mensleesbaar inzicht bericht
-- `recommendation` (string) - Aanbevolen actie
+- `recommendation` (string) - Aanbevolen actie; heeft dezelfde tekst als `insight`, gebruik er een van de twee
 - `priority` (number 0-100) - Prioriteitsscore
 - `confidence` (number 0-100) - Model betrouwbaarheid
 - `estimated_savings_eur_month` (number) - Sinds 3.4.2 niet meer berekend, altijd 0 (blijft bestaan zodat bestaande flows blijven werken)

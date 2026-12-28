@@ -528,10 +528,11 @@ Machine-Learning-Algorithmus, der die thermischen Eigenschaften Ihres Hauses ler
   Heizkörpern, bleibt es bei 30 min
 - **Lernen**: Ist „Gebäudemodell-Lernen aktivieren“ eingeschaltet, wählt das
   Modell nach etwa 3 Tagen mit Heizbetrieb selbst die Verzögerung, die die
-  Messungen am besten erklärt (0–360 min). Siehe "ML Wärmeabgabe-Verzögerung";
+  Messungen am besten erklärt (15–360 min). Passt der Startwert ebenso
+  gut zu den Messungen, bleibt er bestehen. Siehe "ML Wärmeabgabe-Verzögerung";
   der Titel zeigt, ob der Wert gelernt oder der Startwert ist
-- **Ändern**: Wirkt sofort; ein gelernter Wert entfällt und wird innerhalb von
-  6 Stunden neu bestimmt. Ändert sich die Verzögerung um 60 Minuten oder mehr,
+- **Ändern**: Wirkt sofort; die App beurteilt den neuen Startwert sofort anhand der
+  Messungen der letzten 7 Tage. Ändert sich die Verzögerung um 60 Minuten oder mehr,
   beginnt das Gebäudemodell neu beim gewählten Gebäudetyp (mit der Hälfte der
   Samples)
 - **Beim Update auf 3.7.0**: Ein festgefahrenes Modell (thermische Masse bei
@@ -542,7 +543,7 @@ Machine-Learning-Algorithmus, der die thermischen Eigenschaften Ihres Hauses ler
 ### Gebäudemodell-Lernen zurücksetzen
 - **Standard**: Deaktiviert
 - **Typ**: Einmalige Aktion (Checkbox)
-- **Funktion**: Setzt alle gelernten Gebäudeparameter zurück (C, UA, τ, g, P_int) und startet mit ausgewähltem Gebäudeprofil neu
+- **Funktion**: Setzt alle gelernten Gebäudeparameter (C, UA, τ, g, P_int) und die gelernte Wärmeabgabe-Verzögerung zurück und startet mit ausgewähltem Gebäudeprofil neu
 - **Automatisches Zurücksetzen**: Deaktiviert sich nach dem Zurücksetzen automatisch
 - **Wann verwenden**: Diagnose zeigt korrupten Status (negative Werte, 0% Vertrauen mit vielen Proben)
 
