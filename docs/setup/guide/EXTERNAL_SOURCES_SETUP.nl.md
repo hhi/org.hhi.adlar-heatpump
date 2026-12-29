@@ -33,6 +33,10 @@ elke tak de trigger rechtstreeks met de bijbehorende actie.
 | Dynamische prijsapp, bijvoorbeeld PBTH | Nieuwe prijzen ontvangen voor **Komende uren** · **Prijzen** | Stuur externe energieprijzen voor prijsoptimalisatie | [06 · Energieprijzen](external-sources/images/tuya/06-pbth-nieuwe-dynamische-uurprijzen.jpg) |
 | SolarEdge of andere omvormer | Het solar vermogen is veranderd · **Vermogen** in W | Stuur zonnepaneel vermogen in **W** | [07 · PV-vermogen](external-sources/images/tuya/07-solaredge-vermogen.jpg) |
 
+Stuurt u het vermogen van uw zonnepanelen? Vul dan in de instellingen van de
+warmtepomp ook **Zonnepaneel systeem grootte (Wp)** in. Staat die op 0, dan
+gebruikt het gebouwmodel dit vermogen niet.
+
 ## Aurora I/II Modbus
 
 Kies **Aurora I/II Modbus** bij de Dan-kaarten. De
@@ -40,10 +44,9 @@ Kies **Aurora I/II Modbus** bij de Dan-kaarten. De
 laat zien hoe u de bronnen in één Advanced Flow groepeert.
 
 > [!IMPORTANT]
-> De derde tak op het Modbus-beeld gebruikt bij SolarEdge de actie voor
-> zonnestraling. Kies voor die tak **Stuur zonnepaneel vermogen … W naar
-> warmtepomp**. Gebruik de actie voor zonnestraling bij de KNMI-tag met
-> stralingsintensiteit in **W/m²**.
+> Vermogen van zonnepanelen (**W**) en zonnestraling (**W/m²**) hebben elk een
+> eigen actie. Kies bij de omvormer **Stuur zonnepaneel vermogen … W naar
+> warmtepomp** en bij KNMI **Stuur zonnestraling … W/m² naar warmtepomp**.
 
 De Tijdlijn-kaarten in twee Tuya-voorbeelden zijn optionele meldingen. De
 warmtepomp ontvangt de meting via de Dan-kaart van het apparaat.
