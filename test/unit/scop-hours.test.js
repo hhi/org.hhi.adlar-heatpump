@@ -1,6 +1,7 @@
 /**
  * SCOP hour counting, for all three drivers: SCOP counts one measurement per UTC hour,
- * stored data is regrouped on import, and the insufficient-data status uses the 400-hour limit.
+ * with the average COP over that hour, stored data is regrouped on import, and the insufficient-data
+ * status uses the 400-hour limit.
  * The performance report tests are in performance-report.test.js.
  * Runs against the compiled services in .homeybuild.
  */
@@ -103,5 +104,46 @@ for (const driver of DRIVERS) {
     assert.strictEqual(enough.totalHours, 400);
     assert.notStrictEqual(enough.confidence, 'low');
     assert.ok(!enough.dataQuality.startsWith('Insufficient'), enough.dataQuality);
+  });
+}
+
+// ─── SCOP: the average over the hour, not the first COP after a start (v3.19.2) ───
+
+for (const driver of DRIVERS) {
+  const hourly = (entries) => new Map(entries.map(([hour, averageCOP, runtimeHours]) => [
+    START / HOUR + hour, { averageCOP, runtimeHours, measured: true },
+  ]));
+  const atStart = (hour, cop) => ({ ...measurement(START + hour * HOUR + 21 * 60_000, cop), runtimeHours: 0 });
+
+  test(`${driver}: a new hour counts once its average is known`, () => {
+    const { calc } = createScop(driver);
+    assert.strictEqual(calc.addCOPMeasurement(atStart(16, 0.87)), true);
+    assert.strictEqual(calc.calculateSCOP(), null);
+    calc.applyHourlyCOP(hourly([[16, 3.5, 0.6]]));
+    assert.strictEqual(calc.calculateSCOP().totalHours, 1);
+    assert.ok(Math.abs(calc.calculateSCOP().scop - 3.5) < 1e-9);
+    assert.deepStrictEqual(calc.exportData().dailyData[0][1].methodBreakdown, { direct_thermal: 1 });
+  });
+
+  test(`${driver}: hours count by compressor time within a day`, () => {
+    const { calc } = createScop(driver);
+    calc.addCOPMeasurement(atStart(16, 0.87));
+    calc.addCOPMeasurement(atStart(17, 2));
+    calc.applyHourlyCOP(hourly([[16, 3.6, 0.9], [17, 1.6, 0.1]]));
+    assert.ok(Math.abs(calc.calculateSCOP().scop - 3.4) < 1e-9, String(calc.calculateSCOP().scop));
+    assert.strictEqual(calc.calculateSCOP().totalHours, 2);
+  });
+
+  test(`${driver}: stored hours are corrected when their average is known, others keep their value`, () => {
+    const { calc } = createScop(driver);
+    calc.addCOPMeasurement(measurement(START + 5 * HOUR, 3)); // stored before v3.19.2
+    calc.addCOPMeasurement(measurement(START + 6 * HOUR, 0.9));
+    calc.applyHourlyCOP(hourly([[6, 4, 1]]));
+    const { scop } = calc.calculateSCOP();
+    assert.ok(Math.abs(scop - 3.5) < 1e-9, String(scop));
+
+    const again = createScop(driver).calc;
+    again.importData(JSON.parse(JSON.stringify(calc.exportData())));
+    assert.strictEqual(again.calculateSCOP().scop, scop);
   });
 }

@@ -189,6 +189,16 @@ export class RollingCOPCalculator {
     return this.averageOver(MONTH_HOURS);
   }
 
+  /** Average COP per hour since the Unix epoch, however short the compressor ran; for SCOP (v3.19.2). */
+  public getHourlyCOP(): Map<number, RollingCOPResult> {
+    const averages = new Map<number, RollingCOPResult>();
+    for (const totals of this.hours) {
+      const average = averageOf([totals], 0);
+      if (average) averages.set(totals.hour, average);
+    }
+    return averages;
+  }
+
   /**
    * Compare the first and last third of the hours with compressor time. The totals are per hour, so
    * a period below 3 hours is read as 3 hours.

@@ -30,7 +30,6 @@ interface ModbusCOPServiceOptions {
 
 const COP_CAPABILITY_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 const MIN_ROLLING_GAP_MS = 60 * 1000;
-const SCOP_MEASUREMENT_INTERVAL_MS = 60 * 60 * 1000;
 const SINGLE_PHASE_POWER_MODULE = 1;
 const THREE_PHASE_POWER_MODULE = 2;
 
@@ -58,7 +57,6 @@ export class ModbusCOPService {
     return this.diagnostic;
   }
 
-  private lastScopMeasurementMs = 0;
   private pendingWrite: Promise<void> = Promise.resolve();
 
   constructor(options: ModbusCOPServiceOptions) {
@@ -223,27 +221,24 @@ export class ModbusCOPService {
   }
 
   private addSCOPMeasurement(result: COPCalculationResult, data: COPDataSources, snap: DataSnapshot): void {
-    const now = Date.now();
     const { ambientTemperature } = data;
     const { method } = result;
 
     if (!SCOP_SUPPORTED_METHODS.has(method as COPMeasurement['method'])) return;
     // SCOP places every day in an outdoor temperature bin: without one there is nothing to place
     if (ambientTemperature === null || ambientTemperature === undefined) return;
-    if (now - this.lastScopMeasurementMs < SCOP_MEASUREMENT_INTERVAL_MS) return;
-    this.lastScopMeasurementMs = now;
 
     const compressorFrequency = snap.sensors.compRunningFreq?.value ?? 0;
     const measurement: COPMeasurement = {
       cop: result.cop,
       method: method as COPMeasurement['method'],
-      timestamp: now,
+      timestamp: Date.now(),
       ambientTemperature,
       loadRatio: Math.min(1, compressorFrequency / 60),
       confidence: result.confidence,
+      runtimeHours: 0, // Counts once the average over the hour is known
     };
-    this.scopCalc.addCOPMeasurement(measurement);
-    this.saveSCOP().catch(() => {});
+    if (this.scopCalc.addCOPMeasurement(measurement)) this.saveSCOP().catch(() => {});
   }
 
   private maybeUpdateRollingCOPCapabilities(set: CapabilitySetter): void {
@@ -263,6 +258,7 @@ export class ModbusCOPService {
     this.rollingCOP.checkAndTriggerCOPChanges(daily?.averageCOP, monthly?.averageCOP);
     if (this.rollingCOP.hasUnsavedData()) this.saveRollingCOP().catch(() => {});
 
+    this.scopCalc.applyHourlyCOP(this.rollingCOP.getHourlyCOP());
     const scopResult = this.scopCalc.calculateSCOP();
     if (scopResult) {
       set('adlar_scop', Number(scopResult.scop.toFixed(2)));

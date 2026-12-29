@@ -4,6 +4,8 @@
 /* eslint-disable import/extensions */
 import { DeviceConstants } from '../constants';
 
+const MS_PER_HOUR = 60 * 60 * 1000;
+
 /**
  * Minimal Homey interface for logging functionality
  */
@@ -41,6 +43,8 @@ export interface COPMeasurement {
   ambientTemperature: number;
   loadRatio: number;
   confidence: 'high' | 'medium' | 'low';
+  /** Compressor time behind the COP of this hour; 0: average not known yet, so it does not count. Missing before v3.19.2. */
+  runtimeHours?: number;
 }
 
 /**
@@ -117,7 +121,8 @@ export class SCOPCalculator {
   /**
    * Add a COP measurement to the seasonal data.
    * Only the first measurement of each UTC hour is kept, so every hour with data counts once,
-   * whatever the measuring interval of the driver.
+   * whatever the measuring interval of the driver. That is often the start of the compressor, so
+   * applyHourlyCOP() replaces its COP by the average over the hour.
    * @returns true if the measurement was added, false if it was ignored
    */
   public addCOPMeasurement(measurement: COPMeasurement): boolean {
@@ -140,18 +145,30 @@ export class SCOPCalculator {
 
     // Add measurement to daily summary
     dailySummary.measurements.push(measurement);
-    dailySummary.totalHours += 1; // One measurement per UTC hour
-
-    // Update method breakdown
-    const { method } = measurement;
-    dailySummary.methodBreakdown[method] = (dailySummary.methodBreakdown[method] || 0) + 1;
-
-    // Recalculate daily weighted COP and quality
     this.updateDailySummary(dailySummary);
 
     // Cleanup old data if needed
     this.cleanupOldSeasonalData();
     return true;
+  }
+
+  /**
+   * Give the stored hours the average COP over that hour (v3.19.2).
+   * @param averages per hour since the Unix epoch, from RollingCOPCalculator.getHourlyCOP()
+   */
+  public applyHourlyCOP(averages: Map<number, { averageCOP: number; runtimeHours: number }>): void {
+    for (const daily of this.dailyData.values()) {
+      let changed = false;
+      for (const measurement of daily.measurements) {
+        const average = averages.get(Math.floor(measurement.timestamp / MS_PER_HOUR));
+        if (average && (measurement.cop !== average.averageCOP || measurement.runtimeHours !== average.runtimeHours)) {
+          measurement.cop = average.averageCOP;
+          measurement.runtimeHours = average.runtimeHours;
+          changed = true;
+        }
+      }
+      if (changed) this.updateDailySummary(daily);
+    }
   }
 
   /**
@@ -227,29 +244,37 @@ export class SCOPCalculator {
    * Update daily summary with weighted calculations
    */
   private updateDailySummary(daily: DailyCOPSummary): void {
-    if (daily.measurements.length === 0) {
+    const measurements = daily.measurements.filter((m) => m.runtimeHours !== 0);
+    daily.totalHours = measurements.length; // One measurement per UTC hour
+    daily.methodBreakdown = {};
+    for (const { method } of measurements) {
+      daily.methodBreakdown[method] = (daily.methodBreakdown[method] || 0) + 1;
+    }
+    if (measurements.length === 0) {
+      daily.weightedCOP = 0;
+      daily.qualityScore = 0;
       return;
     }
 
-    // Calculate quality-weighted COP
+    // Weighted by quality and compressor time, as an hour can hold only the end of a run
     let totalWeightedCOP = 0;
     let totalWeight = 0;
 
-    for (const measurement of daily.measurements) {
-      const methodWeight = DeviceConstants.SCOP_METHOD_WEIGHTS[measurement.method] || 0.1;
-      totalWeightedCOP += measurement.cop * methodWeight;
-      totalWeight += methodWeight;
+    for (const measurement of measurements) {
+      const weight = (DeviceConstants.SCOP_METHOD_WEIGHTS[measurement.method] || 0.1) * (measurement.runtimeHours ?? 1);
+      totalWeightedCOP += measurement.cop * weight;
+      totalWeight += weight;
     }
 
     daily.weightedCOP = totalWeight > 0 ? totalWeightedCOP / totalWeight : 0;
 
     // Calculate quality score (0-1)
     const highQualityMethods = ['direct_thermal', 'power_module', 'carnot_estimation'];
-    const highQualityHours = daily.measurements.filter((m) => highQualityMethods.includes(m.method)).length;
-    daily.qualityScore = daily.totalHours > 0 ? highQualityHours / daily.totalHours : 0;
+    const highQualityHours = measurements.filter((m) => highQualityMethods.includes(m.method)).length;
+    daily.qualityScore = highQualityHours / daily.totalHours;
 
     // Calculate average ambient temperature
-    daily.ambientTempAverage = daily.measurements.reduce((sum, m) => sum + m.ambientTemperature, 0) / daily.measurements.length;
+    daily.ambientTempAverage = measurements.reduce((sum, m) => sum + m.ambientTemperature, 0) / measurements.length;
   }
 
   /**
@@ -412,6 +437,7 @@ export class SCOPCalculator {
     const currentSeason: DailyCOPSummary[] = [];
 
     for (const [date, daily] of this.dailyData.entries()) {
+      if (daily.totalHours === 0) continue;
       const dateObj = new Date(date);
       const year = dateObj.getFullYear();
 
@@ -569,17 +595,7 @@ export class SCOPCalculator {
       }
 
       daily.measurements = Array.from(byHour.values());
-      daily.totalHours = daily.measurements.length;
-      daily.methodBreakdown = {};
-      for (const measurement of daily.measurements) {
-        daily.methodBreakdown[measurement.method] = (daily.methodBreakdown[measurement.method] || 0) + 1;
-      }
-      if (daily.measurements.length === 0) {
-        daily.weightedCOP = 0;
-        daily.qualityScore = 0;
-      } else {
-        this.updateDailySummary(daily);
-      }
+      this.updateDailySummary(daily);
       hoursAfter += daily.totalHours;
     }
 

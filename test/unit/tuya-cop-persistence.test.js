@@ -224,3 +224,25 @@ test('Tuya writes overlapping snapshots in order', async (context) => {
   assert.ok(snapshots[1].hours.length > 1);
   assert.deepEqual(store.rolling_cop_data, snapshots[1]);
 });
+
+test('Tuya: SCOP follows the COP over the whole hour, not that just after a start', async (context) => {
+  const clock = mockClock(context);
+  const { device } = await makeDevice();
+  const capabilities = prepareCalculation(device);
+  const minutes = async (count, readings) => {
+    device.readings = { ...running, ...readings };
+    for (let step = 0; step < count * 2; step++) {
+      await device.calculateAndUpdateCOP();
+      clock.now += 30_000;
+    }
+  };
+  for (let cycle = 0; cycle < 8; cycle++) {
+    await minutes(1, { outletTemperature: 31 });
+    await minutes(39);
+    await minutes(50, { compressorFrequency: 0, electricalPower: 30 });
+  }
+  await device.updateSCOPCapabilities();
+  assert.ok(capabilities.adlar_cop_daily > 3, String(capabilities.adlar_cop_daily));
+  assert.ok(Math.abs(capabilities.adlar_scop - capabilities.adlar_cop_daily) < 0.1,
+    `SCOP ${capabilities.adlar_scop}, daily COP ${capabilities.adlar_cop_daily}`);
+});

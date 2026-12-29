@@ -86,6 +86,20 @@ for (const [driver, waterFlow, heatingMode, coolingMode] of [
     assert.equal(capabilities.adlar_cop_weekly, null);
   });
 
+  test(`${driver}: SCOP follows the COP over the whole hour, not that just after a start`, (context) => {
+    const { capabilities, run } = start(context);
+    capabilities.adlar_external_ambient = 5;
+    for (let cycle = 0; cycle < 8; cycle++) {
+      run(1, { outlet: 31 });
+      run(39, { outlet: 35 });
+      run(50, { frequency: 0 });
+    }
+    run(6, { frequency: 0 });
+    assert.ok(capabilities.adlar_cop_daily > 5, String(capabilities.adlar_cop_daily));
+    assert.ok(Math.abs(capabilities.adlar_scop - capabilities.adlar_cop_daily) < 0.1,
+      `SCOP ${capabilities.adlar_scop}, daily COP ${capabilities.adlar_cop_daily}`);
+  });
+
   test(`${driver}: heat output and delivered heat`, (context) => {
     const { capabilities, run, heat } = start(context);
     run(60);
