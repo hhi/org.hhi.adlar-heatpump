@@ -59,10 +59,10 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
       const { service } = createService(driver, model, lang);
       const insight = service.detectInsulationInsights(diagnostics);
       assert.ok(insight, lang);
-      assert.ok(!insight.recommendation.includes('€'), insight.recommendation);
+      assert.ok(!insight.insight.includes('€') && !insight.recommendation.includes('€'), insight.insight);
       assert.strictEqual(insight.estimatedSavings, undefined);
     }
-    assert.strictEqual(createService(driver, model, 'nl').service.detectInsulationInsights(diagnostics).recommendation,
+    assert.strictEqual(createService(driver, model, 'nl').service.detectInsulationInsights(diagnostics).insight,
       '🔴 Hoog verlies • Dak/muren/ramen');
   });
 
@@ -72,8 +72,8 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
     };
     const { service } = createService(driver, model, 'nl');
     const insight = service.detectThermalStorageInsights(diagnostics);
-    assert.ok(insight.recommendation.includes('Grote buffer • Weinig verlies'), insight.recommendation);
-    assert.ok(!insight.recommendation.includes('€'), insight.recommendation);
+    assert.ok(insight.insight.includes('Grote buffer • Weinig verlies'), insight.insight);
+    assert.ok(!insight.insight.includes('€') && !insight.recommendation.includes('€'), insight.insight);
     assert.strictEqual(insight.priority, 90);
   });
 

@@ -46,7 +46,7 @@ paramètres appris (C, UA, g, P_int) et la constante de temps τ = C/UA :
 | **Constante de temps** | τ (tau) | Vitesse de chauffage/refroidissement (τ = C/UA) | 20-600 heures (valeurs de profil) |
 | **Facteur de gain solaire** | g | Efficacité du rayonnement solaire | 0,3-0,6 |
 | **Gains thermiques internes** | P_int | Chaleur des personnes, appareils, cuisine | 0,2-0,5 kW |
-| **Retard d'émission** | — | Temps entre la chaleur fournie et la chaleur atteignant la pièce (ballon tampon, plancher) (v3.7.0+) | 15-360 min |
+| **Retard d'émission** | — | Temps entre la chaleur fournie et la chaleur atteignant la pièce (ballon tampon, plancher) (v3.7.0+) | 0-360 min |
 
 Le système compare les valeurs apprises avec :
 - **Votre profil de bâtiment sélectionné** (Léger/Moyen/Lourd/Passif)
@@ -416,6 +416,7 @@ ALORS
   Envoyer notification :
     « 💰 Opportunité d'économies d'énergie ! »
     « {{insight}} »
+    « Action : {{recommendation}} »
 ```
 
 ---
@@ -490,7 +491,7 @@ SINON
 
 - `category` (string) - Catégorie : insulation_performance / pre_heating / thermal_storage
 - `insight` (string) - Message d'aperçu lisible
-- `recommendation` (string) - Action recommandée ; contient le même texte que `insight`, utilisez l'un des deux
+- `recommendation` (string) - Action recommandée
 - `priority` (number 0-100) - Score de priorité
 - `confidence` (number 0-100) - Fiabilité du modèle
 - `estimated_savings_eur_month` (number) - Plus calculé depuis 3.4.2, toujours 0 (conservé pour que les flows existants continuent de fonctionner)
