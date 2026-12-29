@@ -66,6 +66,17 @@ test('all-in prices per quarter', () => {
   assert.deepStrictEqual(convert(asOffsets(quarters), 'quarter', 'all_in'), { 0: 0.09, 1: 0.2 });
 });
 
+test('the price limit applies to the bare price, per quarter as per hour', () => {
+  const limit = allIn(RANGE.MAX);
+  for (const price of [5.2, allIn(0.3), limit, allIn(RANGE.MIN), -0.95]) {
+    assert.deepStrictEqual(
+      convert(asOffsets(Array(4).fill(price)), 'quarter', 'all_in'), convert({ 0: price }, 'hour', 'all_in'), String(price),
+    );
+  }
+  assert.deepStrictEqual(convert(asOffsets([limit + 0.01, allIn(0.1), allIn(0.3), 90]), 'quarter', 'all_in'), { 0: 0.2 });
+  assert.deepStrictEqual(convert(asOffsets([5.2, 0.1, 0.3, 0.2]), 'quarter', 'market'), { 0: 0.2 });
+});
+
 test('the number of prices counts empty places and the highest offset', () => {
   assert.strictEqual(countSentPrices('[0.1, null, 0.2, null]'), 4);
   assert.strictEqual(countSentPrices('{"0":0.1,"23":0.2,"x":1,"-1":1}'), 24);

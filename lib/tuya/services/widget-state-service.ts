@@ -167,7 +167,7 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
   const deltaTC = outletC !== null && inletC !== null ? outletC - inletC : null;
   // During defrost or with the compressor off, ΔT does not represent delivered heat.
   const exchanging = compressorOn && !defrosting;
-  const heatOutputKw = thermalPowerKw(flowLpm, deltaTC, exchanging);
+  const heatOutputKw = thermalPowerKw(flowLpm, deltaTC, exchanging, capString(device, 'adlar_enum_mode') ?? undefined);
   const liveCopEstimate = heatOutputKw !== null
     && exchanging
     && inputPowerKw !== null

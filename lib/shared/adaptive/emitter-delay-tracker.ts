@@ -94,6 +94,12 @@ export class EmitterDelayTracker {
     return this.estimator.setStartMinutes(minutes);
   }
 
+  /** Building model reset: the learned delay and its hours go too, and learning restarts from the start value */
+  async reset(): Promise<void> {
+    this.estimator = new EmitterDelayEstimator(this.estimator.getDiagnostics().startMinutes, this.logger);
+    await this.persist();
+  }
+
   /** Feed one accepted sample (measured power); persists after a complete hour */
   async addSample(sample: EmitterDelaySample): Promise<EmitterDelayAddResult> {
     const result = this.estimator.addSample(sample);

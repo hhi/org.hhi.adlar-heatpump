@@ -16,6 +16,7 @@ for (const driver of ['modbus', 'aurora3']) {
     let fresh = true;
     let externalPower = 1420;
     const service = Object.create(ModbusCOPService.prototype);
+    service.heatMeter = { measure: () => {} };
     service.device = {
       hasCapability: () => true,
       getSetting: () => true,
@@ -51,6 +52,7 @@ for (const driver of ['modbus', 'aurora3']) {
 
   test(`${driver}: outlier becomes unknown and does not enter COP averages`, () => {
     const service = Object.create(ModbusCOPService.prototype);
+    service.heatMeter = { measure: () => {} };
     service.device = {
       hasCapability: () => true,
       getSetting: () => true,
@@ -109,6 +111,7 @@ for (const driver of ['modbus', 'aurora3']) {
 test('Aurora II applies the current device COP limit to each new measurement', () => {
   const { ModbusCOPService } = require('../../.homeybuild/lib/modbus/services/modbus-cop-service');
   const service = Object.create(ModbusCOPService.prototype);
+  service.heatMeter = { measure: () => {} };
   let limit;
   service.device = {
     getSetting: (id) => (id === 'cop_max_threshold' ? limit : null),

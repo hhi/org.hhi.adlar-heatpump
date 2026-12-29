@@ -14,6 +14,7 @@ import { BuildingInsightsService } from './building-insights-service';
 import { CategorizedError } from '../../shared/error-types';
 import { AdlarMapping } from '../definitions/adlar-mapping';
 import { type BuildingProfileType } from '../../shared/adaptive/building-model-learner';
+import { DeviceConstants } from '../constants';
 
 export interface ServiceCoordinatorOptions {
   onDashboardData?: (dps: Record<number, unknown>) => void;
@@ -480,16 +481,13 @@ export class ServiceCoordinator {
         const buildingModel = this.adaptiveControl.getBuildingModelService();
         await buildingModel.softReset(newProfile);
         this.logger('ServiceCoordinator: Building model soft-reset for new profile:', newProfile);
-
-        // Immediately re-evaluate insights so stale "switch to X" advice is replaced
-        // by the new profile-aware verification message
-        await this.buildingInsights.evaluateInsights();
-        this.logger('ServiceCoordinator: Building insights re-evaluated after profile change');
       } catch (error) {
         this.logger('ServiceCoordinator: Building model soft-reset failed (non-critical)', error);
       }
     }
 
+    // Evaluates the insights again once the settings are saved, so a stale "switch to X" advice is replaced
+    // by the verification message for the new profile
     // BuildingInsights third (optional feature - graceful degradation if it fails)
     try {
       await this.buildingInsights.onSettingsChanged(newSettings);
@@ -505,11 +503,12 @@ export class ServiceCoordinator {
       'price_optimizer_enabled',
     ];
     if (changedKeys.some((k) => reportDomainKeys.includes(k))) {
-      try {
-        await this.flowCardManager.refreshPerformanceReportSilently();
-      } catch (error) {
-        this.logger('ServiceCoordinator: Performance report refresh after settings change failed (non-critical)', error);
-      }
+      // The report reads the saved settings, and Homey saves them only after onSettings returns
+      this.device.homey.setTimeout(() => {
+        this.flowCardManager.refreshPerformanceReportSilently().catch((error) => {
+          this.logger('ServiceCoordinator: Performance report refresh after settings change failed (non-critical)', error);
+        });
+      }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
     }
   }
 

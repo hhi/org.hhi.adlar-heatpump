@@ -538,10 +538,11 @@ Algorithme d'apprentissage automatique qui apprend les propriétés thermiques d
   reste à 30 min
 - **Apprentissage** : Si « Activer l'apprentissage du modèle de bâtiment » est
   activé, après environ 3 jours de chauffage, le modèle choisit le retard qui
-  explique le mieux les mesures (0–360 min). Voir « ML Retard d'Émission » ; le
+  explique le mieux les mesures (15–360 min). Si la valeur
+  initiale correspond aussi bien aux mesures, elle est conservée. Voir « ML Retard d'Émission » ; le
   titre indique si la valeur est apprise ou la valeur initiale
-- **Modification** : Prend effet immédiatement ; une valeur apprise est
-  abandonnée et déterminée à nouveau dans les 6 heures. Si le retard change de
+- **Modification** : Prend effet immédiatement ; l'application évalue
+  aussitôt la nouvelle valeur initiale avec les mesures des 7 derniers jours. Si le retard change de
   60 minutes ou plus, le modèle du bâtiment repart du type de bâtiment choisi (en
   gardant la moitié des échantillons)
 - **Lors de la mise à jour vers 3.7.0** : Un modèle bloqué (masse thermique à
@@ -552,7 +553,7 @@ Algorithme d'apprentissage automatique qui apprend les propriétés thermiques d
 ### Réinitialiser l'Apprentissage du Modèle de Bâtiment
 - **Par défaut** : Désactivé
 - **Type** : Action unique (case à cocher)
-- **Fonction** : Réinitialise tous les paramètres de bâtiment appris (C, UA, τ, g, P_int) et redémarre avec le profil de bâtiment sélectionné
+- **Fonction** : Réinitialise tous les paramètres de bâtiment appris (C, UA, τ, g, P_int) ainsi que le retard d'émission appris, et redémarre avec le profil de bâtiment sélectionné
 - **Réinitialisation automatique** : Se désactive automatiquement après la réinitialisation
 - **Quand utiliser** : Les diagnostics montrent un état corrompu (valeurs négatives, 0% de confiance avec beaucoup d'échantillons)
 

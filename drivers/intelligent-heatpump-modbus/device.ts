@@ -347,6 +347,23 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       this.logger.setLevel(logLevelMap[(newSettings.log_level as string) ?? 'error'] ?? LogLevel.ERROR);
     }
 
+    // Restart connection if connection settings changed. Before the services handle the other changes: the new
+    // coordinator starts with the saved settings, and Homey saves these only after onSettings returns.
+    const connectionKeys = [
+      'modbus_host',
+      'modbus_port',
+      'modbus_unit_id',
+      'poll_superfast_s',
+      'poll_superfast_adaptive',
+      'poll_fast_s',
+      'poll_medium_s',
+      'poll_slow_s',
+    ];
+    if (changedKeys.some((k) => connectionKeys.includes(k))) {
+      this.logger.info('Connection settings changed — restarting coordinator');
+      await this._restartCoordinator(newSettings as DeviceSettings);
+    }
+
     if (this.coordinator) {
       const { coordinator } = this;
       await withWriteOrigin('settings', () => coordinator.onSettings({}, newSettings as Record<string, unknown>, changedKeys));
@@ -367,22 +384,6 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       this.homey.setTimeout(() => {
         this._ensureAccessCode(true).catch(() => {});
       }, DeviceConstants.SETTINGS_DEFER_DELAY_MS);
-    }
-
-    // Restart connection if connection settings changed
-    const connectionKeys = [
-      'modbus_host',
-      'modbus_port',
-      'modbus_unit_id',
-      'poll_superfast_s',
-      'poll_superfast_adaptive',
-      'poll_fast_s',
-      'poll_medium_s',
-      'poll_slow_s',
-    ];
-    if (changedKeys.some((k) => connectionKeys.includes(k))) {
-      this.logger.info('Connection settings changed — restarting coordinator');
-      await this._restartCoordinator(newSettings as DeviceSettings);
     }
 
     this.compressorTracker.settingsChanged(changedKeys);

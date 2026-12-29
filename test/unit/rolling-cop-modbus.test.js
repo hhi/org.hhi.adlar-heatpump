@@ -15,10 +15,10 @@ for (const [driver, waterFlow, heatingMode, coolingMode] of [
 ]) {
   const { ModbusCOPService } = require(`../../.homeybuild/lib/${driver}/services/modbus-cop-service`);
 
-  const start = (context, settings = {}) => {
+  const start = (context, settings = {}, externalPower = 1200) => {
     const clock = { now: START };
     context.mock.method(Date, 'now', () => clock.now);
-    const capabilities = { adlar_external_power: 1200 };
+    const capabilities = { adlar_external_power: externalPower };
     const store = {};
     const heat = { wh: 0 };
     const service = new ModbusCOPService({
@@ -104,8 +104,28 @@ for (const [driver, waterFlow, heatingMode, coolingMode] of [
     assert.equal(capabilities.adlar_thermal_power, 7);
     run(5, { flow: null });
     assert.equal(capabilities.adlar_thermal_power, null);
-    assert.equal(heat.wh, net); // neither cooling nor a COP estimate counts
+    assert.equal(heat.wh, net); // cooling does not count, nor does a missing flow
   });
+
+  // The counter must follow the heat output sensor, whatever happens to the COP
+  for (const [name, settings, externalPower] of [
+    ['with the defaults', {}, 1200],
+    ['with the COP calculation off', { cop_calculation_enabled: false }, 1200],
+    ['without a power measurement', {}, null],
+    ['with a power meter that reports 0 W', {}, 0],
+    ['with a COP above the maximum', { cop_max_threshold: 4 }, 500],
+  ]) {
+    test(`${driver}: delivered heat follows the heat output ${name}`, (context) => {
+      const { capabilities, run, heat } = start(context, settings, externalPower);
+      let expected = 0;
+      for (const [minutes, outlet] of [[60, 35], [30, 32], [90, 36]]) {
+        run(minutes, { outlet });
+        expected += (capabilities.adlar_thermal_power * 1000 * minutes) / 60;
+      }
+      assert.ok(expected > 15000, String(expected));
+      assert.ok(Math.abs(heat.wh - expected) < expected * 0.01, `${heat.wh} instead of ${expected}`);
+    });
+  }
 
   test(`${driver}: a gap in the measurements adds at most one minute of heat`, (context) => {
     const { run, heat } = start(context);

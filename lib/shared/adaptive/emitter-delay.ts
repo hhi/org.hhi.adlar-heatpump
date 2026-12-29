@@ -9,8 +9,9 @@
  * The estimator keeps one filter per candidate delay and one row per complete clock hour. Every
  * six hours it fits `ΔT_indoor per hour = a·P_filtered + b·(T_out − T_in) + c·solar + e·m + d` per
  * candidate by least squares. Candidates within TOLERANCE of the smallest residual explain the data
- * equally well; of those the shortest delay is chosen, and the active delay only changes when it
- * falls outside that set.
+ * equally well. The active delay, learned or start value, only changes when it falls outside that
+ * set; then the shortest of the set is chosen. No delay at all (0) is fitted for the diagnostics
+ * but never chosen: heat always needs time to reach the room.
  *
  * @module lib/shared/adaptive/emitter-delay
  */
@@ -172,15 +173,28 @@ export class EmitterDelayEstimator {
   }
 
   /**
-   * New start value from the settings (ADR-066 D5): the learned choice is dropped, the hourly rows
-   * stay and the next complete hour is evaluated. Returns true when the active delay changed.
+   * New start value from the settings (ADR-066 D5): the learned choice is dropped and the stored
+   * hours judge the start value right away, so the delay does not jump back an hour later. With too
+   * few hours the start value applies. Returns true when the active delay changed.
    */
   setStartMinutes(minutes: number): boolean {
     const before = this.getDelayMinutes();
     this.startMinutes = EmitterDelayEstimator.clampMinutes(minutes);
     this.learnedMinutes = null;
     this.evaluationPending = true;
+    this.evaluateStored();
     return this.getDelayMinutes() !== before;
+  }
+
+  /** Judge the stored hours now; without any hour there is nothing to judge */
+  private evaluateStored(): void {
+    if (this.rows.length > 0) this.evaluate(this.last?.timestamp ?? 0);
+  }
+
+  /** Index of the candidate closest to a delay; the shorter one when two are equally close */
+  private static nearestCandidate(minutes: number): number {
+    const distance = (i: number): number => Math.abs(EmitterDelayEstimator.CANDIDATES[i] - minutes);
+    return EmitterDelayEstimator.CANDIDATES.reduce((best, _, i) => (distance(i) < distance(best) ? i : best), 0);
   }
 
   /** A sample that did not reach the learner breaks the current hour */
@@ -267,7 +281,7 @@ export class EmitterDelayEstimator {
   }
 
   /**
-   * Least-squares fit per candidate; adopt the best one (with hysteresis against the current one).
+   * Least-squares fit per candidate; keep the active delay as long as it explains the data equally well.
    */
   private evaluate(now: number): void {
     const { rows } = this;
@@ -298,7 +312,7 @@ export class EmitterDelayEstimator {
     const sse = EmitterDelayEstimator.CANDIDATES.map((_, i) => EmitterDelayEstimator.fitResidual(rows, i));
     let best = -1;
     sse.forEach((value, i) => {
-      if (Number.isFinite(value) && (best < 0 || value < sse[best])) best = i;
+      if (EmitterDelayEstimator.CANDIDATES[i] > 0 && Number.isFinite(value) && (best < 0 || value < sse[best])) best = i;
     });
     evaluation.sseZero = Number.isFinite(sse[0]) ? sse[0] : null;
     if (best < 0) {
@@ -309,15 +323,14 @@ export class EmitterDelayEstimator {
     evaluation.bestMinutes = bestMinutes;
     evaluation.sseBest = sse[best];
 
-    // Candidates that explain the data equally well; the shortest one is the target
+    // Candidates that explain the data equally well; the shortest one is the target when the active one is not among them
     const limit = sse[best] * (1 + EmitterDelayEstimator.TOLERANCE);
-    const good = EmitterDelayEstimator.CANDIDATES.filter((_, i) => sse[i] <= limit);
+    const good = EmitterDelayEstimator.CANDIDATES.filter((minutes, i) => minutes > 0 && sse[i] <= limit);
     const target = good[0];
     evaluation.shortestGoodMinutes = target;
-    if (this.learnedMinutes === null || !good.includes(this.learnedMinutes)) {
-      if (this.learnedMinutes !== target) {
-        this.logger(`EmitterDelayEstimator: delay ${this.getDelayMinutes()} → ${target} min (${rows.length} hours)`);
-      }
+    const active = EmitterDelayEstimator.CANDIDATES[EmitterDelayEstimator.nearestCandidate(this.getDelayMinutes())];
+    if (!good.includes(active)) {
+      this.logger(`EmitterDelayEstimator: delay ${this.getDelayMinutes()} → ${target} min (${rows.length} hours)`);
       this.learnedMinutes = target;
       evaluation.adopted = true;
       evaluation.reason = 'adopted';
@@ -431,6 +444,12 @@ export class EmitterDelayEstimator {
     this.hoursSinceEvaluation = s.hoursSinceEvaluation ?? 0;
     this.evaluationPending = s.evaluationPending ?? false;
     this.lastEvaluation = s.lastEvaluation ?? null;
+    if (this.learnedMinutes === 0) {
+      // Learned before 3.19.1, when 0 could still be chosen: judge the stored hours again
+      this.learnedMinutes = null;
+      this.evaluationPending = true;
+      this.evaluateStored();
+    }
     return true;
   }
 }

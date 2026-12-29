@@ -46,7 +46,7 @@ import {
   validateRefrigerant,
 } from './adlar-modbus-registers';
 import { plausibleHeatingLimits, type WaterTempLimits } from '../../shared/adaptive/setpoint-range';
-import { MAX_PLAUSIBLE_THERMAL_KW } from '../../shared/water-heat';
+import { MAX_PLAUSIBLE_THERMAL_KW, mayBeCooling } from '../../shared/water-heat';
 
 interface CalibrationPoint {
   raw: number;
@@ -906,7 +906,10 @@ export class Adlar2ModbusService extends EventEmitter {
     // During defrost or with the compressor off, ΔT does not represent delivered heat.
     const compressorOn = this.readScaledValue(SENSOR_REGISTERS.compressorRunningFreq) > 0;
     const defrosting = !!(this.tcp.u16(STATUS_REGISTER_MAP.runningStatus1.address) & STATUS_1_BITS.SYSTEM_DEFROST);
-    const thermalPowerKw = compressorOn && !defrosting ? Math.abs(deltaT) * flow * WATER_THERMAL_FACTOR : 0;
+    // Nor does colder water in a mode that cannot cool, as just after a start.
+    const cooling = mayBeCooling(modeName(this.tcp.u16(CONTROL_REGISTERS.mode.address)));
+    const exchanging = compressorOn && !defrosting && (deltaT >= 0 || cooling);
+    const thermalPowerKw = exchanging ? Math.abs(deltaT) * flow * WATER_THERMAL_FACTOR : 0;
     const plausible = thermalPowerKw <= MAX_PLAUSIBLE_THERMAL_KW;
 
     const power = this.buildPower();

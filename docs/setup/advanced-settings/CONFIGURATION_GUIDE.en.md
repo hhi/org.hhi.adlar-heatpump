@@ -520,11 +520,11 @@ Machine learning algorithm that learns the thermal properties of your home.
   first: 30 + 120 = 150 min. If the water goes to the radiators first, it stays
   30 min
 - **Learning**: If 'Enable building model learning' is on, after about 3 days of
-  heating the model chooses the delay that explains the measurements best (0–360
-  min). See "ML Emitter Delay"; the title says whether the value is learned or
+  heating the model chooses the delay that explains the measurements best (15–360
+  min). If the start value fits the measurements equally well, it stays. See "ML Emitter Delay"; the title says whether the value is learned or
   the start value
-- **Changing**: Takes effect immediately; a learned value is dropped and
-  determined again within 6 hours. If the delay changes by 60 minutes or more,
+- **Changing**: Takes effect immediately; the app judges the new start value right
+  away with the measurements of the last 7 days. If the delay changes by 60 minutes or more,
   the building model starts again from the selected building type (keeping half
   of the samples)
 - **On the update to 3.7.0**: A model that is stuck (thermal mass at 40 kWh/°C,
@@ -535,7 +535,7 @@ Machine learning algorithm that learns the thermal properties of your home.
 ### Reset Building Model Learning
 - **Default**: Disabled
 - **Type**: One-time action (checkbox)
-- **Function**: Resets all learned building parameters (C, UA, τ, g, P_int) and restarts with selected building profile
+- **Function**: Resets all learned building parameters (C, UA, τ, g, P_int) and the learned emitter delay, and restarts with selected building profile
 - **Automatic reset**: Automatically disables after reset
 - **When to use**: Diagnostics show corrupt state (negative values, 0% confidence with many samples)
 

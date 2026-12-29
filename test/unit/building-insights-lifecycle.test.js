@@ -18,6 +18,7 @@ Module._load = function load(request, parent, isMain) {
 function createService(driver) {
   const { BuildingInsightsService } = require(`../../.homeybuild/lib/${driver}/services/building-insights-service`);
   const active = new Set();
+  const postponed = [];
   const settings = { building_insights_enabled: true, insights_min_confidence: 70 };
   const device = {
     homey: {
@@ -31,6 +32,13 @@ function createService(driver) {
       clearInterval: (handle) => {
         active.delete(handle);
       },
+      setTimeout: (run) => {
+        postponed.push(run);
+        return run;
+      },
+      clearTimeout: (run) => {
+        postponed.splice(postponed.indexOf(run), 1);
+      },
     },
     getSetting: (key) => settings[key],
   };
@@ -41,7 +49,7 @@ function createService(driver) {
   service.restoreState = async () => {};
   service.persistState = async () => {};
   service.evaluateInsights = async () => {};
-  return { service, active };
+  return { service, active, postponed };
 }
 
 for (const driver of ['tuya', 'modbus', 'aurora3']) {
@@ -73,6 +81,24 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
     assert.strictEqual(active.size, 1);
     await service.onSettingsChanged({ building_insights_enabled: false });
     assert.strictEqual(active.size, 0);
+  });
+
+  test(`${driver}: changed settings are evaluated once, after Homey has saved them`, async () => {
+    const { service, postponed } = createService(driver);
+    let evaluations = 0;
+    await service.initialize();
+    service.evaluateInsights = async () => {
+      evaluations += 1;
+    };
+    await service.onSettingsChanged({ building_insights_enabled: true, insights_min_confidence: 60 });
+    await service.onSettingsChanged({ building_insights_enabled: true, insights_min_confidence: 50 });
+    assert.strictEqual(evaluations, 0);
+    assert.strictEqual(postponed.length, 1);
+    postponed.pop()();
+    assert.strictEqual(evaluations, 1);
+    await service.onSettingsChanged({ building_insights_enabled: true });
+    await service.destroy();
+    assert.strictEqual(postponed.length, 0);
   });
 
   test(`${driver}: a ten-point change relative to the last notification bypasses the cooldown`, () => {

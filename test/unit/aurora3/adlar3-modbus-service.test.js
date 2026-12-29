@@ -195,3 +195,14 @@ test('an impossible heat output is left empty in the live monitoring table, toge
   assert.strictEqual(impossible.valid, false);
   assert.match(impossible.reason, /40 kW/);
 });
+
+test('the live monitoring table shows no heat output for cold water, except in a mode that can cool', () => {
+  const copIn = (mode) => createService({
+    42: 300, 43: 280, 64: 12, 74: 230, 75: 50, 79: 50, 2100: mode,
+  }).service.getSnapshot().cop;
+  const heating = copIn(2);
+  assert.deepStrictEqual([heating.thermalMode, heating.thermalPowerKw], ['idle', 0]);
+  const cooling = copIn(1);
+  assert.strictEqual(cooling.thermalMode, 'cooling');
+  assert.ok(cooling.thermalPowerKw > 2.7);
+});

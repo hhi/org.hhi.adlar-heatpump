@@ -151,8 +151,16 @@ gedrag van de kamer blijken.
   - gemiddeld vermogen ≥ 0,3 kW (stookseizoen);
   - a > 0, anders is de uitkomst niet fysisch.
 - **Keuze:** kandidaten met een restfout binnen 0,2% van de beste verklaren de
-  metingen even goed. Daarvan neemt hij de **kortste**. De actieve vertraging
-  wisselt pas als hij buiten die groep valt.
+  metingen even goed. De actieve vertraging, geleerd of startwaarde, blijft
+  staan zolang hij in die groep valt. Valt hij erbuiten, dan neemt de schatter de
+  **kortste** uit de groep.
+  - Een startwaarde tussen twee kandidaten telt als de dichtstbijzijnde.
+  - **0 minuten** wordt sinds 3.19.1 niet meer gekozen: warmte heeft altijd tijd
+    nodig om in de kamer te komen. De restfout van 0 blijft in de diagnose. Een
+    eerder geleerde 0 wordt bij de start van 3.19.1 opnieuw beoordeeld.
+  - Tot 3.19.1 verving de kortste uit de groep ook een startwaarde die even goed
+    paste. In een simulatie met een werkelijke vertraging van 30 minuten stond de
+    vertraging na 4 dagen in 7 van de 16 reeksen op 0.
   - Bij korte vertragingen (0–90 min) zijn de restfouten bijna gelijk. Een
     hysterese van 1% hield daar de eerste keuze vast, ook als die 120 min was.
   - De kortste uit de groep is de voorzichtige keuze: een te kort filter wijkt
@@ -171,8 +179,10 @@ vergeetfactor (geheugen ~3,5 dagen bij 0,999). Bij een grote sprong geldt D7.
 
 - Wijzigt de gebruiker het afgiftesysteem of het buffervat, dan geldt meteen de
   nieuwe startwaarde.
-- De geleerde keuze vervalt, maar de uurrijen blijven. Bij de volgende ronde
-  (binnen 6 uur) volgt een nieuw oordeel.
+- De geleerde keuze vervalt, maar de uurrijen blijven. Zijn er minstens 72, dan
+  beoordeelt de schatter de nieuwe startwaarde meteen (sinds 3.19.1). Eerder kwam
+  dat oordeel pas na het volgende volle uur: de vertraging sprong dan een uur lang
+  naar de startwaarde en weer terug, bij 60 minuten verschil met twee soft resets.
 
 ### D6 — Inzicht
 
@@ -201,11 +211,17 @@ vergeetfactor (geheugen ~3,5 dagen bij 0,999). Bij een grote sprong geldt D7.
   snelst, met een slechte even traag als doorleren (§3.4). Voor de
   testinstallatie ligt C volgens de uurdata tussen 10 en 19; dat is te onzeker.
 
+### D8 — Volledige reset (3.19.1)
+
+"Reset gebouwmodel leren" wist ook de geleerde vertraging en de uurrijen; het
+leren begint weer bij de startwaarde. Tot 3.19.1 bleef de vertraging bij een reset
+staan. Een soft reset, bijvoorbeeld bij een ander gebouwprofiel, laat haar staan.
+
 ## 3. Onderbouwing
 
 ### 3.1 Schatter in de simulatie
 
-Opzet: 1R1C-huis (C 20, UA 0,14), een modulerende warmtepomp met een eerste-orde
+Uitkomsten met de keuzeregel van 3.19.1 en startwaarde 60. Opzet: 1R1C-huis (C 20, UA 0,14), een modulerende warmtepomp met een eerste-orde
 afgifte, en buiten van 13 naar 7 °C. 6 seeds.
 
 Gekozen vertraging (min) per seed; P_int heeft een ander dagritme dan het
@@ -213,8 +229,8 @@ profiel (nacht ×0,5, avond ×1,6):
 
 | Werkelijk, scenario | 3 dagen | 7 dagen | 14 dagen |
 | --- | --- | --- | --- |
-| 30, constant kamerdoel | 0–45 | 0–90 | 0–60 |
-| 90, constant | 45–90 | 60–90 | 60–90 |
+| 30, constant kamerdoel | 15–60 | 15–90 | 15–60 |
+| 90, constant | 60–90 | 60–90 | 60–90 |
 | 150, constant | 90–180 | 120–180 | 150 (alle) |
 | 240, constant | 180–240 | 240 (alle) | 240 (alle) |
 | 150, nachtverlaging | 120–150 | 150 (alle) | 120–180 |

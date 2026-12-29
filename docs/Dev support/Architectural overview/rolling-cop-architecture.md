@@ -63,15 +63,15 @@ The store key is `rolling_cop_data`:
 ```
 
 An hour holds: hours since 1970 (UTC), heat (Wh), electricity (Wh), measured seconds, estimated seconds, and estimated
-COP times seconds. There are at most 720 hours, which is below 40 kB. The data is written every 5 minutes when something
+COP times seconds. There are at most 721 hours, which is below 40 kB. The data is written every 5 minutes when something
 was added, and on shutdown. Data of versions before 3.18.0 (`dataPoints`) is ignored.
 
 ## Flow cards
 
 | Card | Fires or checks |
 |---|---|
-| `daily_cop_efficiency_changed` | Daily COP changed by 0.2 or more; tokens: current and previous daily COP, change |
-| `monthly_cop_efficiency_changed` | Monthly COP changed by 0.2 or more; tokens: current and previous monthly COP, change |
+| `daily_cop_efficiency_changed` | Daily COP changed by 0.2 or more since the last time the card fired; tokens: current and previous daily COP, change |
+| `monthly_cop_efficiency_changed` | Monthly COP changed by 0.2 or more since the last time the card fired; tokens: current and previous monthly COP, change |
 | `cop_trend_detected` | 24-hour trend changed direction |
 | `daily_cop_above_threshold`, `monthly_cop_above_threshold` | The capability value against a threshold |
 | `cop_trend_analysis` | `getTrendAnalysis()` over 1 to 168 hours |

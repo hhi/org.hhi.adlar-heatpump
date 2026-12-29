@@ -160,9 +160,11 @@ export class WeatherForecastService {
 
   /**
    * Fetch forecast from Open-Meteo API
+   * @param settings - The new settings when called from onSettings(): Homey saves them only afterwards
    */
-  public async updateForecast(): Promise<WeatherForecast | null> {
-    const settings = this.device.getSettings();
+  public async updateForecast(
+    settings: Record<string, unknown> = this.device.getSettings(),
+  ): Promise<WeatherForecast | null> {
     const lat = settings.forecast_location_lat ?? WeatherForecastService.DEFAULT_LAT;
     const lon = settings.forecast_location_lon ?? WeatherForecastService.DEFAULT_LON;
 

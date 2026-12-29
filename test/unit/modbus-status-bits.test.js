@@ -81,3 +81,16 @@ test('an impossible heat output is left empty in the live monitoring table, toge
   assert.strictEqual(impossible.valid, false);
   assert.match(impossible.reason, /40 kW/);
 });
+
+test('the live monitoring table shows no heat output for cold water, except in a mode that can cool', () => {
+  const heatOutput = (mode) => {
+    const service = new Adlar2ModbusService({ transport: { host: '127.0.0.1' } });
+    const registers = {
+      0x0000: 0, 0x0040: 45, 0x004F: 30, 0x0050: 28, 0x0058: 20, 0x0304: mode,
+    };
+    for (const [address, value] of Object.entries(registers)) service.tcp.cache.set(Number(address), value);
+    return service.getSnapshot().cop.thermalPowerKw;
+  };
+  for (const heating of [1, 2, 3, 5, 7]) assert.strictEqual(heatOutput(heating), 0, String(heating));
+  for (const cooling of [0, 4]) assert.ok(heatOutput(cooling) > 2.7, String(cooling));
+});

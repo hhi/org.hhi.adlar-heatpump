@@ -49,6 +49,7 @@ function createDevice(store, extraSettings = {}) {
     target_temperature: 42,
     'target_temperature.indoor': 20,
     'measure_temperature.outlet': 43.5,
+    'measure_temperature.temp_bottom': 43.5,
     'measure_frequency.compressor_strength': 60,
     'measure_frequency.compressor_freq': 60,
     adlar_cop: 4.02,
@@ -108,6 +109,34 @@ for (const driver of DRIVERS) {
     const restarted = await startService(driver, store);
     assert.strictEqual(restarted.getCOPOptimizer().getDiagnostics().samplesCollected, 2);
     assert.strictEqual(store.cop_optimizer_state.history[0].cop, 4.02);
+  });
+
+  test(`${driver}: the COP optimizer learns on the measured supply temperature`, async () => {
+    const store = {};
+    const service = await startService(driver, store);
+    await service.executeControlCycle();
+    assert.strictEqual(store.cop_optimizer_state.history[0].supplyTemp, 43.5);
+
+    // Without a measurement the setpoint is the best estimate
+    service.device.capabilities['measure_temperature.outlet'] = null;
+    service.device.capabilities['measure_temperature.temp_bottom'] = null;
+    await service.executeControlCycle();
+    assert.strictEqual(store.cop_optimizer_state.history[1].supplyTemp, 42);
+  });
+
+  test(`${driver}: without an outdoor temperature the cycle advises, but learns and corrects nothing with it`, async () => {
+    const store = {};
+    const service = await startService(driver, store, { indoor: 18.5, settings: { wind_correction_enabled: true } });
+    service.device.getOutdoorTemperatureWithFallback = () => null;
+    const used = [];
+    service.buildingModel.calculateThermalAdjustment = () => used.push('thermal');
+    service.windCorrection.calculateCorrection = () => used.push('wind');
+    service.copOptimizer.calculateAction = () => used.push('cop');
+    service.device.capabilities.adlar_simulated_target = null;
+    await service.executeControlCycle();
+    assert.deepStrictEqual(used, []);
+    assert.strictEqual(store.cop_optimizer_state, undefined);
+    assert.ok(service.device.capabilities.adlar_simulated_target > 0);
   });
 
   test(`${driver}: a defrost event survives a stop without onUninit`, async () => {

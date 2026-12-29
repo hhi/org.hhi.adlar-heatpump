@@ -258,7 +258,7 @@ export function buildLiveOperationWidgetState(context: WidgetStateContext): Live
     ?? false;
   // During defrost or with the compressor off, ΔT does not represent delivered heat.
   const exchanging = compressorOn && !defrosting;
-  const heatOutputKw = thermalPowerKw(flowLpm, deltaTC, exchanging);
+  const heatOutputKw = thermalPowerKw(flowLpm, deltaTC, exchanging, snapshot?.control.modeName);
   const liveCopEstimate = heatOutputKw !== null
     && exchanging
     && inputPowerKw !== null

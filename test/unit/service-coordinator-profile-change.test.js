@@ -39,19 +39,16 @@ function createCoordinator(driver) {
       onSettingsChanged: async () => {
         calls.push('insights.onSettingsChanged');
       },
-      evaluateInsights: async () => {
-        calls.push('insights.evaluateInsights');
-      },
     },
   });
   return { coordinator, calls };
 }
 
 for (const driver of ['tuya', 'modbus', 'aurora3']) {
-  test(`${driver}: a building_profile change soft-resets after adaptiveControl.onSettings and re-evaluates insights`, async () => {
+  test(`${driver}: a building_profile change soft-resets after adaptiveControl.onSettings and before the insights`, async () => {
     const { coordinator, calls } = createCoordinator(driver);
     await coordinator.onSettings({ building_profile: 'average' }, { building_profile: 'heavy' }, ['building_profile']);
-    assert.deepStrictEqual(calls.slice(0, 3), ['adaptiveControl.onSettings', 'softReset:heavy', 'insights.evaluateInsights']);
+    assert.deepStrictEqual(calls.slice(0, 3), ['adaptiveControl.onSettings', 'softReset:heavy', 'insights.onSettingsChanged']);
     assert.strictEqual(calls.filter((c) => c.startsWith('softReset')).length, 1);
   });
 
