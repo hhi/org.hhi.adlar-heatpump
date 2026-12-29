@@ -58,7 +58,10 @@ De dag-, week- en maand-COP waren een gemiddelde van losse COP-waarden.
   losse COP-waarden in `rolling_cop_data` bevatten geen bruikbare totalen en worden genegeerd.
 - Bij een onverwachte stop gaat hooguit 5 minuten aan metingen verloren.
 - De opslag blijft onder 40 kB per warmtepomp.
-- Gelijk gebleven: de actuele COP, de SCOP, en de ID's van capabilities, flowkaarten en de store-sleutel.
+- De SCOP gebruikt sinds 3.19.2 dezelfde warmte en stroom: per uur de gemiddelde COP, gewogen naar draaitijd. Daarvoor
+  telde de eerste COP van het uur, na een stilstand die van vlak na de start. Uren waarvan het gemiddelde nog bekend is
+  (30 dagen), worden gecorrigeerd; oudere uren blijven zoals ze waren.
+- Gelijk gebleven: de actuele COP en de ID's van capabilities, flowkaarten en de store-sleutel.
 - De adaptieve regeling en het prestatierapport lezen `adlar_cop_daily` en krijgen dus de nieuwe waarde. Zonder
   dag-COP gebruikt de regeling de actuele COP, zoals voorheen.
 

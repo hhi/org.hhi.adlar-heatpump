@@ -173,12 +173,12 @@ test('Tuya: heat output from the last reported values, only while connected', ()
   values.measure_water = null;
   update(true);
   assert.equal(values[POWER], null);
-  // Unknown state, running (twice), defrosting, standstill, flow from a Flow card, no connection, no flow
-  assert.deepEqual(measured, [null, 5340, 5340, 5340, null, 6282, null, null]);
+  // Running (twice), defrosting, standstill, flow from a Flow card, no flow; nothing for an unknown state or without a connection
+  assert.deepEqual(measured, [5340, 5340, 5340, null, 6282, null]);
 });
 
 /** A heat pump that delivers 3.5 kW, measured and calculated every 30 seconds as in the driver. */
-async function runTuya(context, { copSettings, power = 900 }) {
+async function runTuya(context, { copSettings, power = 900, connected = () => true }) {
   const clock = { now: Date.UTC(2026, 11, 20, 11) };
   context.mock.method(Date, 'now', () => clock.now);
   const values = {
@@ -194,6 +194,7 @@ async function runTuya(context, { copSettings, power = 900 }) {
     [POWER]: null,
   };
   const heat = { wh: 0 };
+  let step = 0;
   const device = Object.assign(new TuyaDevice(), {
     homey: { __: (key) => key },
     log: () => {},
@@ -211,14 +212,14 @@ async function runTuya(context, { copSettings, power = 900 }) {
     lastCompressorState: true,
     lastDefrostState: false,
   });
-  device.serviceCoordinator = { getTuyaConnection: () => ({ isDeviceConnected: () => true }) };
+  device.serviceCoordinator = { getTuyaConnection: () => ({ isDeviceConnected: () => connected(step) }) };
   await device.initializeRollingCOP();
   device.compressorTracker = {
     addHeat: (wh) => {
       heat.wh += wh;
     },
   };
-  for (let passed = 0; passed <= 120; passed++) {
+  for (; step <= 120; step++) {
     device.updateThermalPower();
     await device.calculateAndUpdateCOP();
     clock.now += 30 * 1000;
@@ -240,6 +241,17 @@ for (const [name, options] of [
     assert.ok(Math.abs(heat.wh - 3490) < 5, String(heat.wh));
   });
 }
+
+test('Tuya: a short loss of the connection costs no heat, a long one counts for at most a minute', async (context) => {
+  const copSettings = { enableCOP: true, calculationMethod: 'auto' };
+  const short = await runTuya(context, { copSettings, connected: (step) => step % 5 !== 3 });
+  assert.ok(Math.abs(short.heat.wh - 3490) < 5, String(short.heat.wh));
+
+  // Without a connection from minute 20 to 40
+  context.mock.restoreAll();
+  const long = await runTuya(context, { copSettings, connected: (step) => step <= 40 || step >= 80 });
+  assert.ok(Math.abs(long.heat.wh - (3490 * 41) / 60) < 5, String(long.heat.wh));
+});
 
 /** Outlet colder than inlet while the compressor runs, as just after a start: no heat, unless the heat pump may be cooling. */
 const COLD_OUTLET = { waterFlowRate: 20, inletTemperature: 30, outletTemperature: 29 };

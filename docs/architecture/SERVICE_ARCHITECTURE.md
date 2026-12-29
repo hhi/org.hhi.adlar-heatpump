@@ -134,7 +134,7 @@ The service descriptions below use the Tuya paths; the Modbus variants follow th
 **Responsibilities**:
 - Seasonal COP per EN 14825 European standard
 - Temperature bin method (6 bins: -10°C to +20°C)
-- Quality-weighted averaging
+- Average COP per hour from `RollingCOPCalculator.getHourlyCOP()`, weighted by method quality and running time
 - Seasonal coverage tracking (Oct 1 - May 15)
 - Method contribution analysis
 

@@ -791,12 +791,14 @@ class MyDevice extends BufferedStoreDevice {
         ambientTemperature,
         loadRatio: this.estimateLoadRatio(combinedData),
         confidence: copResult.confidence,
+        runtimeHours: 0, // Counts once the average over the hour is known
       };
 
       // Add measurement to SCOP calculator: the COP runs every 30 s, SCOP keeps the first valid
       // measurement of each UTC hour. Recalculate only when a new hour was added.
       const added = this.scopCalculator.addCOPMeasurement(scopMeasurement);
       if (!added) return;
+      this.applyHourlyCOPToSCOP();
       this.scheduleCOPDataSave('scop_daily_data');
 
       // Calculate current SCOP
@@ -818,6 +820,11 @@ class MyDevice extends BufferedStoreDevice {
     } catch (error) {
       this.error('Failed to add COP measurement to SCOP calculator:', error);
     }
+  }
+
+  /** SCOP keeps the first COP of each hour, often just after a start; the average over the hour replaces it. */
+  private applyHourlyCOPToSCOP(): void {
+    if (this.rollingCOPCalculator) this.scopCalculator?.applyHourlyCOP(this.rollingCOPCalculator.getHourlyCOP());
   }
 
   /**
@@ -1664,6 +1671,7 @@ class MyDevice extends BufferedStoreDevice {
     }
 
     try {
+      this.applyHourlyCOPToSCOP();
       const scopResult = this.scopCalculator.calculateSCOP();
 
       if (scopResult) {
@@ -3051,10 +3059,8 @@ class MyDevice extends BufferedStoreDevice {
    */
   private updateThermalPower(): void {
     if (this.stopping || !this.hasCapability(THERMAL_POWER)) return;
-    if (this.lastCompressorState === null || !this.isDeviceConnected()) {
-      this.heatMeter.measure(null);
-      return;
-    }
+    // Tuya often loses the connection for a few seconds: the next measurement fills in at most a minute
+    if (this.lastCompressorState === null || !this.isDeviceConnected()) return;
     const data = this.gatherDeviceDataSources();
     const externalFlow = this.hasCapability('adlar_external_flow') ? this.getCapabilityValue('adlar_external_flow') : null;
     if (typeof externalFlow === 'number' && Number.isFinite(externalFlow)) data.waterFlowRate = externalFlow;
