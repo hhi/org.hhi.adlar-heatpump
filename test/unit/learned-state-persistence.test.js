@@ -96,32 +96,55 @@ async function startService(driver, store, { indoor = 20, settings = {} } = {}) 
   return service;
 }
 
+/** Standstill, a run of the given minutes in 5-minute cycles, and standstill again; advances the mocked clock */
+async function compressorRun(service, clock, minutes = 30) {
+  const { capabilities } = service.device;
+  const cycle = async (frequency) => {
+    capabilities['measure_frequency.compressor_strength'] = frequency;
+    capabilities['measure_frequency.compressor_freq'] = frequency;
+    capabilities.adlar_cop = frequency > 0 ? 4.02 : 0;
+    await service.executeControlCycle();
+    clock.now += 5 * 60 * 1000;
+  };
+  await cycle(0);
+  for (let minute = 0; minute <= minutes; minute += 5) await cycle(60);
+  await cycle(0);
+}
+
+function mockClock(context) {
+  const clock = { now: Date.UTC(2026, 11, 20, 11) };
+  context.mock.method(Date, 'now', () => clock.now);
+  return clock;
+}
+
 for (const driver of DRIVERS) {
-  test(`${driver}: a COP measurement survives a stop without onUninit`, async () => {
+  test(`${driver}: a compressor run survives a stop without onUninit`, async (context) => {
+    const clock = mockClock(context);
     const store = {};
     const service = await startService(driver, store);
-    await service.executeControlCycle();
-    await service.executeControlCycle();
-    const learned = service.getCOPOptimizer().getDiagnostics().samplesCollected;
-    assert.strictEqual(learned, 2);
+    await compressorRun(service, clock);
+    await compressorRun(service, clock);
+    assert.strictEqual(service.getCOPOptimizer().getDiagnostics().samplesCollected, 2);
 
     // The process is gone: no destroy(), a new service reads the same store
     const restarted = await startService(driver, store);
     assert.strictEqual(restarted.getCOPOptimizer().getDiagnostics().samplesCollected, 2);
     assert.strictEqual(store.cop_optimizer_state.history[0].cop, 4.02);
+    assert.strictEqual(store.cop_optimizer_state.history[0].minutes, 30);
   });
 
-  test(`${driver}: the COP optimizer learns on the measured supply temperature`, async () => {
+  test(`${driver}: the COP optimizer learns on the set temperature, not on the measured supply`, async (context) => {
+    const clock = mockClock(context);
     const store = {};
     const service = await startService(driver, store);
-    await service.executeControlCycle();
-    assert.strictEqual(store.cop_optimizer_state.history[0].supplyTemp, 43.5);
+    await compressorRun(service, clock); // Set to 42 °C, the supply is 43.5 °C
+    assert.strictEqual(store.cop_optimizer_state.history[0].setpoint, 42);
 
-    // Without a measurement the setpoint is the best estimate
-    service.device.capabilities['measure_temperature.outlet'] = null;
-    service.device.capabilities['measure_temperature.temp_bottom'] = null;
-    await service.executeControlCycle();
-    assert.strictEqual(store.cop_optimizer_state.history[1].supplyTemp, 42);
+    // A supply far above the set temperature is hot water
+    service.device.capabilities['measure_temperature.outlet'] = 55;
+    service.device.capabilities['measure_temperature.temp_bottom'] = 55;
+    await compressorRun(service, clock);
+    assert.strictEqual(store.cop_optimizer_state.history.length, 1);
   });
 
   test(`${driver}: without an outdoor temperature the cycle advises, but learns and corrects nothing with it`, async () => {
@@ -148,10 +171,11 @@ for (const driver of DRIVERS) {
     assert.strictEqual(restarted.defrostLearner.getEventCount(), 1);
   });
 
-  test(`${driver}: work that ends after destroy() does not replace the stored data`, async () => {
+  test(`${driver}: work that ends after destroy() does not replace the stored data`, async (context) => {
+    const clock = mockClock(context);
     const store = {};
     const service = await startService(driver, store);
-    await service.executeControlCycle();
+    await compressorRun(service, clock);
     await service.onDefrostComplete(1.5, 240);
     await service.destroy();
 
@@ -169,7 +193,8 @@ for (const driver of DRIVERS) {
     assert.deepStrictEqual(store.cop_optimizer_state, saved);
   });
 
-  test(`${driver}: a failed write does not stop the control cycle`, async () => {
+  test(`${driver}: a failed write does not stop the control cycle`, async (context) => {
+    const clock = mockClock(context);
     const store = {};
     const service = await startService(driver, store);
     const { setStoreValue } = service.device;
@@ -177,9 +202,9 @@ for (const driver of DRIVERS) {
       if (key === 'cop_optimizer_state') throw new Error('store unavailable');
       await setStoreValue(key, value);
     };
-    await service.executeControlCycle();
+    await compressorRun(service, clock);
     service.device.setStoreValue = setStoreValue;
-    await service.executeControlCycle();
+    await compressorRun(service, clock);
     assert.strictEqual(store.cop_optimizer_state.history.length, 2);
   });
 }

@@ -406,7 +406,9 @@ Optimizes heating based on **dynamic day-ahead energy prices** from EnergyZero A
 - Respects comfort boundaries (never sacrifices user comfort)
 
 **Cost Tracking**:
-- **Hourly Cost**: `(measure_power / 1000) × current_price` in €/h
+- **Hourly Cost**: cost of the current clock hour so far, in €; starts at zero every hour
+- **Savings potential** (v3.19.2, [ADR-072](ADR-072-BEREKENDE-WAARDEN.md)): 20% of the electricity of the past 24 hours ×
+  (average price − price of the cheapest block), in € per day
 - **Daily Cost**: `daily_consumption × average_price` in €
 - Integration with Homey system flow cards (power/energy triggers)
 - Custom flow card: `daily_cost_threshold` with configurable limit
@@ -416,6 +418,7 @@ Optimizes heating based on **dynamic day-ahead energy prices** from EnergyZero A
 - Contains: price data array, last fetch timestamp, ended hours of the last 12
   hours (`recentPrices`, v3.11.0)
 - Survives app restarts with 7-day expiration
+- `energy_last_24h`: one meter reading per hour (v3.19.2)
 
 **Flow Card Integration**:
 - **Trigger**: `price_threshold_crossed` when category changes
@@ -426,7 +429,7 @@ Optimizes heating based on **dynamic day-ahead energy prices** from EnergyZero A
 - `adlar_energy_price_current` (€/kWh, 3 decimals)
 - `adlar_energy_price_next` (€/kWh, 3 decimals)
 - `adlar_energy_price_category` (string: very_low/low/normal/high/very_high)
-- `adlar_energy_cost_hourly` (€/h, 2 decimals)
+- `adlar_energy_cost_hourly` (€, 4 decimals)
 - `adlar_energy_cost_daily` (€, 2 decimals)
 
 #### Component 4: COP Optimizer (v1.4.0+)
@@ -434,14 +437,17 @@ Optimizes heating based on **dynamic day-ahead energy prices** from EnergyZero A
 **Location**: `lib/tuya/adaptive/cop-optimizer.ts`
 **Status**: ✅ Complete
 
-Optimizes **Coefficient of Performance (COP)** by learning historical relationships between outdoor temperature, supply temperature, and achieved COP.
+Optimizes **Coefficient of Performance (COP)** by learning from whole compressor runs which set water temperature gave the highest COP at each outdoor temperature (v3.19.2, [ADR-072](ADR-072-BEREKENDE-WAARDEN.md)).
 
 **Learning Strategy**:
-- Historical database: 1000 data points (FIFO circular buffer)
+- Historical database: 500 runs (oldest dropped first); one run = heat ÷ electricity of at least 20 minutes
+- A run counts only when its start was seen; hot water runs and runs with a gap do not count
+- Runs longer than 4 hours are split, so a heat pump that never stops is learned from as well
 - Outdoor temperature bucketing: ±2°C groups (e.g., -2°C, 0°C, 2°C, ...)
-- Supply temperature bucketing: ±2°C groups
-- Finds optimal supply temp for each outdoor temp bucket
-- Minimum 5 samples per bucket before optimization
+- Set temperature bucketing: ±2°C groups (the setpoint, because that is what the advice changes)
+- Finds the optimal set temperature for each outdoor temp bucket
+- Minimum 5 runs per outdoor bucket and per set temperature
+- Never advises a higher temperature
 
 **Optimization Thresholds**:
 - Minimum acceptable COP: 2.5 (triggers high-priority action)
@@ -459,7 +465,7 @@ Optimizes **Coefficient of Performance (COP)** by learning historical relationsh
 - Reuses existing capabilities: `adlar_cop`, `adlar_cop_daily`, `adlar_cop_weekly`
 - No duplicate COP calculations (leverages existing COPCalculator service)
 - Collection frequency: Every 5 minutes (during control cycle)
-- Compressor validation: Only logs when compressor > 0 Hz
+- Compressor at 0 Hz ends the run
 
 **Action Logic**:
 ```typescript
@@ -482,8 +488,9 @@ if (currentCOP < minAcceptableCOP) {
 
 **State Persistence**:
 - `cop_optimizer_state` in device store
-- Contains: history array, optimal settings map
-- Stored after every COP measurement and in `destroy()`, because Homey can stop the app without calling `onUninit`
+- Contains: runs (`outdoorTemp`, `setpoint`, `cop`, `minutes`), optimal settings map; single measurements from before
+  v3.19.2 are dropped
+- Stored after every completed run and in `destroy()`, because Homey can stop the app without calling `onUninit`
 - Survives app restarts and updates
 
 **Integration**: Called during adaptive control cycle when COP optimizer enabled in settings

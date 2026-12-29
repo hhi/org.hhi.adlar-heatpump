@@ -579,9 +579,11 @@ export class PerformanceReportService {
     const scop = this.getCapNum('adlar_scop');
 
     const parts: string[] = [];
-    if (cop !== null) parts.push(fill(t.detail.cop, { value: cop.toFixed(1) }));
-    if (copDaily !== null) parts.push(fill(t.detail.cop_daily, { value: copDaily.toFixed(1) }));
-    if (scop !== null) parts.push(fill(t.detail.scop, { value: scop.toFixed(1) }));
+    // v3.19.2: 0 means that nothing was measured, for instance with the compressor off
+    const compressorOff = this.getCapNum(CAPS.compressorFreq) === 0;
+    if (cop !== null && cop > 0 && !compressorOff) parts.push(fill(t.detail.cop, { value: cop.toFixed(1) }));
+    if (copDaily !== null && copDaily > 0) parts.push(fill(t.detail.cop_daily, { value: copDaily.toFixed(1) }));
+    if (scop !== null && scop > 0) parts.push(fill(t.detail.scop, { value: scop.toFixed(1) }));
 
     const ratios = this.samples.map((s) => s.carnot).filter((r): r is number => typeof r === 'number');
     if (ratios.length === 0) {

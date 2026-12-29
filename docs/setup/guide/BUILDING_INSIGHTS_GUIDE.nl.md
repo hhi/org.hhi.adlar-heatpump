@@ -219,8 +219,9 @@ Bij een τ boven 250 uur (bijv. een passiefhuis) verschijnt geen voorverwarmings
 
 **Met gemeten vermogen (vanaf 3.6.0):** na een dag met vermogensmetingen rekent de app ook
 met de buitentemperatuur en het hoogste uurgemiddelde vermogen van de warmtepomp in de
-afgelopen week. Het inzicht noemt dan de tijd voor 2 °C bij het weer van nu, bijvoorbeeld
-`Zeer langzaam (~24 uur voor 2°C) · bij 5°C buiten nu ~14 uur`.
+afgelopen week. Vanaf 3.19.2 noemt het inzicht dan alleen de berekende tijd voor 2 °C bij het
+weer van nu, bijvoorbeeld `Ongeveer 14 uur voor 2°C (bij 5°C buiten)`. De tabel hierboven geldt
+alleen zolang die tijd nog niet te berekenen is.
 
 - Dezelfde berekening geldt voor de trigger "Voorverwarmen tijd aanbeveling" en de
   actiekaart "Bereken voorverwarmen duur".

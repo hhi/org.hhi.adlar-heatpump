@@ -66,7 +66,8 @@ Gebaseerd op ADR-037. Bijgewerkt na implementatie van fase 1, 3 en 4 (release 1.
 | Store-key | Eigenaar | Semantiek | Auth. source | Capability-herstel | Status |
 |---|---|---|---|---|---|
 | `energy_optimizer_state` | `AdaptiveControlService` / `EnergyPriceOptimizer` | `engine-state` | `store` | Indirect via cost capabilities | ✅ Correct |
-| `cop_optimizer_state` | `AdaptiveControlService` / `COPOptimizer` | `engine-state` | `store` | Nee — opgeslagen na elke COP-meting en bij het afsluiten | ✅ Correct |
+| `energy_last_24h` | `AdaptiveControlService` / `EnergyLast24h` | `engine-state` | `store` | Nee — één meterstand per uur, voor het besparingspotentieel | ✅ Correct |
+| `cop_optimizer_state` | `AdaptiveControlService` / `COPOptimizer` | `engine-state` | `store` | Nee — opgeslagen na elke voltooide compressorrun en bij het afsluiten | ✅ Correct |
 | `defrost_learning_state` | `AdaptiveControlService` / `DefrostLearner` | `engine-state` | `store` | Nee — opgeslagen na elke ontdooiing en bij het afsluiten | ✅ Correct |
 | `building_model_state` | `AdaptiveControlService` / `BuildingModelLearner` | `engine-state` | `store` | Capabilities via `updateModelCapabilities()` | ✅ Correct |
 | `building_insights_state` | `BuildingInsightsService` | `engine-state` | `store` | Nee — inzichten herberekend bij `initialize()` | ✅ Correct |

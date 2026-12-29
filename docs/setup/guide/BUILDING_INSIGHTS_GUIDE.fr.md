@@ -204,24 +204,25 @@ Le système fournit **4 capteurs spécifiques par catégorie** (v2.5.10+) :
 
 ### 2. ⏱️ Aperçus de Stratégie de Préchauffage
 
-**Ce qui est détecté :** six classes de réponse, selon τ (l'aperçu s'affiche en anglais) :
+**Ce qui est détecté :** six classes de réponse, selon τ :
 
 | Réponse | τ | Exemple d'aperçu |
 |---|---|---|
-| Très rapide | <5h | Very fast (~2 hours for 2°C) |
-| Rapide | 5–10h | Fast (~4 hours for 2°C) |
-| Normale | 10–20h | Normal (~8 hours for 2°C) |
-| Lente | 20–40h | Slow (~16 hours for 2°C) |
-| Très lente | 40–80h | Very slow (~24 hours for 2°C) |
-| Extrêmement lente | ≥80h | Extremely slow (~32 hours for 2°C) |
+| Très rapide | <5h | Très rapide (~2 h pour 2°C) |
+| Rapide | 5–10h | Rapide (~4 h pour 2°C) |
+| Normale | 10–20h | Normal (~8 h pour 2°C) |
+| Lente | 20–40h | Lent (~16 h pour 2°C) |
+| Très lente | 40–80h | Très lent (~24 h pour 2°C) |
+| Extrêmement lente | ≥80h | Extrêmement lent (~32 h pour 2°C) |
 
 Aucun aperçu de préchauffage n'apparaît lorsque τ dépasse 250 heures (par ex. maison passive).
 
 **Avec la puissance mesurée (à partir de 3.6.0) :** après une journée de mesures de puissance,
 l'app tient aussi compte de la température extérieure et de la puissance moyenne horaire la
-plus élevée de la pompe à chaleur au cours de la semaine passée. L'aperçu indique alors le
-temps pour 2 °C avec la météo actuelle, par exemple
-`Very slow (~24 hours for 2°C) · at 5°C outside now ~14 hours`.
+plus élevée de la pompe à chaleur au cours de la semaine passée. À partir de 3.19.2, l'aperçu
+indique alors uniquement le temps calculé pour 2 °C avec la météo actuelle, par exemple
+`Environ 14 h pour 2°C (à 5°C dehors)`. Le tableau ci-dessus ne s'applique que tant que ce temps
+ne peut pas encore être calculé.
 
 - Le déclencheur « Recommandation d'heure de préchauffage » et la carte d'action « Calculer
   durée préchauffage » utilisent le même calcul.

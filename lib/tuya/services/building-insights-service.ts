@@ -348,7 +348,7 @@ export class BuildingInsightsService {
    * - Always returns an insight (learning/poor/good/average)
    */
   private detectInsulationInsights(diagnostics: BuildingModelDiagnostics): Insight | null {
-    const model = this.buildingModel.getLearner().getModel();
+    const model = this.buildingModel.getStableModel();
     const texts = this.getTexts();
 
     // v2.8.1: Guard rail - show blocked status if external data source not connected
@@ -446,7 +446,7 @@ export class BuildingInsightsService {
    * - Always returns an insight (learning/fast/medium/slow)
    */
   private detectPreHeatingInsights(diagnostics: BuildingModelDiagnostics): Insight | null {
-    const model = this.buildingModel.getPreHeatModel(); // G19: mean over the past day
+    const model = this.buildingModel.getStableModel();
     const texts = this.getTexts();
 
     // v2.8.1: Guard rail - show blocked status if external data source not connected
@@ -501,10 +501,12 @@ export class BuildingInsightsService {
     // Use central helper for pre-heat category
     const { category, hoursFor2DegC, priority } = getPreHeatCategory(tau);
 
+    // The table by building type, only while the time cannot be calculated
     let insight = texts.preHeat[category] ?? texts.preHeatOther(hoursFor2DegC);
     let recommendation = texts.advice.startPreHeating(hoursFor2DegC);
 
-    // G14 (ADR-062 B7): the time for 2 °C at the current weather and the measured heating power
+    // G14 (ADR-062 B7): the time for 2 °C at the current weather and the measured heating power.
+    // v3.19.2: instead of the table, which could name three times as many hours in the same sentence
     const conditions = this.buildingModel.getPreHeatConditions?.() ?? null;
     const targetTemp = this.device.getCapabilityValue('target_temperature.indoor') as number | null;
     if (conditions && typeof targetTemp === 'number') {
@@ -512,11 +514,11 @@ export class BuildingInsightsService {
       const outdoor = Math.round(conditions.outdoorTemp);
       if (hoursNow < 48) {
         const hours = Math.max(1, Math.round(hoursNow));
-        insight += texts.preHeatNow(outdoor, hours);
+        insight = texts.preHeatNow(outdoor, hours);
         recommendation = texts.advice.startPreHeating(hours);
       } else {
         // Not within 48 hours in this weather: a number of hours would be a false promise
-        insight += texts.preHeatNowLong(outdoor);
+        insight = texts.preHeatNowLong(outdoor);
         recommendation = texts.advice.startPreHeatingEarly;
       }
     }
@@ -541,7 +543,7 @@ export class BuildingInsightsService {
    * - Always returns an insight (learning/active/potential/not-suitable)
    */
   private detectThermalStorageInsights(diagnostics: BuildingModelDiagnostics): Insight | null {
-    const model = this.buildingModel.getLearner().getModel();
+    const model = this.buildingModel.getStableModel();
     const texts = this.getTexts();
 
     // v2.8.1: Guard rail - show blocked status if external data source not connected
@@ -680,7 +682,7 @@ export class BuildingInsightsService {
    * - Uses 50% confidence threshold (lower for rough detection)
    */
   private detectProfileMismatch(diagnostics: BuildingModelDiagnostics): Insight | null {
-    const model = this.buildingModel.getLearner().getModel();
+    const model = this.buildingModel.getStableModel();
     const texts = this.getTexts();
 
     // v2.8.1: Guard rail - show blocked status if external data source not connected
@@ -838,7 +840,7 @@ export class BuildingInsightsService {
     try {
       if (insight.category === 'profile_mismatch') {
         // Trigger building_profile_mismatch
-        const model = this.buildingModel.getLearner().getModel();
+        const model = this.buildingModel.getStableModel();
         const currentProfile = this.device.getSetting('building_profile') || 'average';
         const currentProfileParams = BUILDING_PROFILES[currentProfile as BuildingProfileType];
         const learnedTau = model.C / model.UA;
@@ -1003,7 +1005,7 @@ export class BuildingInsightsService {
       return;
     }
 
-    const model = this.buildingModel.getPreHeatModel(); // G19: mean over the past day
+    const model = this.buildingModel.getStableModel();
     const diagnostics = await this.buildingModel.getDiagnosticStatus();
 
     if (diagnostics.confidence < this.minConfidence) {

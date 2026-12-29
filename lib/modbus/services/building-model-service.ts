@@ -15,13 +15,15 @@ import Homey from 'homey';
 import {
   BuildingModelLearner,
   getPIntMultiplier,
+  type BuildingModel,
   type BuildingModelConfig,
   type MeasurementData,
   type BuildingProfileType,
 } from '../../shared/adaptive/building-model-learner';
 import { isTransientBlockingKey, shouldShowBlocked } from '../../shared/adaptive/building-model-blocking';
 import { HeatingPowerHistory } from '../../shared/adaptive/heating-power-history';
-import { ModelHistory, type ModelParameters } from '../../shared/adaptive/model-history';
+import { ModelHistory } from '../../shared/adaptive/model-history';
+import { limitToClearSky } from '../../shared/utils/clear-sky';
 import { EmitterDelayTracker, EMITTER_DELAY_SETTING_KEYS } from '../../shared/adaptive/emitter-delay-tracker';
 import type { PreHeatConditions } from '../../shared/utils/preheat-calculator';
 import { DeviceConstants } from '../constants';
@@ -86,7 +88,7 @@ export class BuildingModelService {
   private static readonly POWER_HISTORY_STORE_KEY = 'preheat_power_history';
   private powerHistory = new HeatingPowerHistory();
   private static readonly MODEL_HISTORY_STORE_KEY = 'preheat_model_history';
-  private modelHistory = new ModelHistory(); // G19: day mean of the model for the pre-heat estimate
+  private modelHistory = new ModelHistory(); // G19: the learned model per hour, for the median over a week
   /** ADR-066: emitter delay (start value from the settings, learned from the samples) */
   private emitterDelay: EmitterDelayTracker;
 
@@ -167,7 +169,7 @@ export class BuildingModelService {
     await this._applyEmitterDelay();
 
     // ADR-062 A6: a restored model above 70% does not fire the milestone again
-    this.lastConfidence = this.learner.getModel().confidence;
+    this.lastConfidence = this.getStableModel().confidence;
 
     // Update capabilities with current model
     await this.updateModelCapabilities();
@@ -401,7 +403,7 @@ export class BuildingModelService {
    * Update device capabilities with current building model
    */
   private async updateModelCapabilities(): Promise<void> {
-    const model = this.learner.getModel();
+    const model = this.getStableModel();
     const state = this.learner.getState();
 
     // v2.8.1: 3-state status model: BLOCKED → LEARNING → learned
@@ -594,7 +596,7 @@ export class BuildingModelService {
 
   /** ADR-062 A6: a reset or soft reset makes the 70% milestone fire again on the next crossing. */
   private async _clearMilestone(): Promise<void> {
-    this.lastConfidence = this.learner.getModel().confidence;
+    this.lastConfidence = this.getStableModel().confidence;
     await this.device.setStoreValue(BuildingModelService.MILESTONE_STORE_KEY, false);
   }
 
@@ -622,7 +624,10 @@ export class BuildingModelService {
       const ownReset = !changedKeys.includes('building_profile');
       if (this.learner.setDynamicPInt(enabled, profile, ownReset)) {
         this.logger(`BuildingModelService: dynamic P_int ${enabled ? 'on' : 'off'}${ownReset ? ' — soft reset' : ''}`);
-        if (ownReset) await this._clearMilestone();
+        if (ownReset) {
+          await this._clearMilestone();
+          await this._clearModelHistory();
+        }
         await this.persistState();
         await this.updateModelCapabilities();
       }
@@ -642,6 +647,7 @@ export class BuildingModelService {
       + ` — soft reset to profile '${profileType}'`,
     );
     await this._clearMilestone();
+    await this._clearModelHistory();
     await this.persistState();
     await this.updateModelCapabilities();
   }
@@ -676,15 +682,29 @@ export class BuildingModelService {
     }
   }
 
+  /** After a reset the old hours describe another model */
+  private async _clearModelHistory(): Promise<void> {
+    this.modelHistory.clear();
+    await this.persistModelHistory();
+  }
+
   /**
-   * G19: the model for the pre-heat estimate. The mean over the past day, so the outcome does not
-   * follow the daily pattern of the learned values; the momentary model while the day is not full.
+   * The model that the app shows and uses: the median over the past week (G19, 3.19.2). The momentary
+   * values of the learner sway too much to base advice on. While less than a day is known, the
+   * momentary model. The confidence is lowered by the uncertainty that remains.
    */
-  public getPreHeatModel(): ModelParameters {
-    const mean = this.modelHistory.getMean(Date.now());
-    if (mean) return mean;
-    const { C, UA, pInt } = this.learner.getModel();
-    return { C, UA, pInt };
+  public getStableModel(): BuildingModel {
+    const model = this.learner.getModel();
+    const median = this.modelHistory.getMedian(Date.now());
+    if (!median) return model;
+    return {
+      C: median.C,
+      UA: median.UA,
+      g: median.g ?? model.g,
+      pInt: median.pInt,
+      tau: median.C / median.UA,
+      confidence: model.confidence * (1 - median.uncertainty),
+    };
   }
 
   /**
@@ -697,7 +717,7 @@ export class BuildingModelService {
     // @ts-expect-error - Accessing MyDevice.getOutdoorTemperatureWithFallback() (not in Homey.Device base type)
     const outdoorTemp = this.device.getOutdoorTemperatureWithFallback() as number | null;
     if (outdoorTemp === null || outdoorTemp === undefined) return null;
-    const model = this.getPreHeatModel();
+    const model = this.getStableModel();
     return {
       UA: model.UA, pInt: model.pInt, outdoorTemp, maxHeatingPowerKw,
     };
@@ -734,7 +754,7 @@ export class BuildingModelService {
     targetIndoorTemp: number;
     outdoorTemp: number;
   }): { adjustment: number; reason: string; priority: 'low' | 'medium' | 'high' } {
-    const model = this.learner.getModel();
+    const model = this.getStableModel();
 
     // Check confidence - if too low, return no adjustment
     if (model.confidence < 50) {
@@ -886,6 +906,26 @@ export class BuildingModelService {
   }
 
   /**
+   * Limit radiation to what a clear sky gives at this moment. A Flow can deliver a wrong or old value,
+   * such as 500 W/m² at sunrise.
+   */
+  private _limitToClearSky(radiation: number, surface: 'horizontal' | 'tilted'): number {
+    const limited = limitToClearSky(
+      radiation,
+      surface,
+      new Date(),
+      this.device.getSetting('forecast_location_lat') as number | null,
+      this.device.getSetting('forecast_location_lon') as number | null,
+    );
+    if (limited < radiation) {
+      this.logger('Solar radiation above the clear sky maximum — limited', {
+        received: radiation.toFixed(0), limitedTo: limited.toFixed(0),
+      });
+    }
+    return limited;
+  }
+
+  /**
    * Get solar radiation with priority cascade
    *
    * Priority order:
@@ -910,7 +950,7 @@ export class BuildingModelService {
       if (power !== null && power > 0 && wp > 0) {
         // At STC: 1000 W/m² → Wp output
         // radiation = power / (Wp / 1000) / efficiency
-        const radiation = Math.min((power / (wp / 1000)) / eff, 1200);
+        const radiation = this._limitToClearSky((power / (wp / 1000)) / eff, 'tilted');
         this.logger('Solar radiation from panels', {
           power,
           wp,
@@ -927,7 +967,7 @@ export class BuildingModelService {
       const radiation = this.device.getCapabilityValue('adlar_external_solar_radiation') as number | null;
       if (radiation !== null && radiation >= 0) {
         this.logger('Solar radiation from flow card / KNMI', { radiation });
-        return { radiation, source: 'knmi_radiation' };
+        return { radiation: this._limitToClearSky(radiation, 'horizontal'), source: 'knmi_radiation' };
       }
     }
 
@@ -936,7 +976,7 @@ export class BuildingModelService {
       const radiation = this.weatherForecast.getCurrentSolarRadiation();
       if (radiation !== null && radiation >= 0) {
         this.logger('Solar radiation from Open Meteo', { radiation: radiation.toFixed(0) });
-        return { radiation, source: 'open_meteo' };
+        return { radiation: this._limitToClearSky(radiation, 'horizontal'), source: 'open_meteo' };
       }
     }
 
@@ -994,7 +1034,7 @@ export class BuildingModelService {
     const outdoorTemp = this.device.getOutdoorTemperatureWithFallback();
 
     // Get model state
-    const model = this.learner.getModel();
+    const model = this.getStableModel();
     const state = this.learner.getState();
 
     // Determine blocking reason
@@ -1048,7 +1088,7 @@ export class BuildingModelService {
   public async getDiagnostics(): Promise<object> {
     const status = await this.getDiagnosticStatus();
     const state = this.learner.getState();
-    const model = this.learner.getModel();
+    const model = this.getStableModel();
 
     // Determine learning status
     // v3.4.3: a blocking reason counts only when insights would show it (transient reasons
@@ -1250,7 +1290,7 @@ export class BuildingModelService {
 
     // Physical building parameters
     this.logger('');
-    this.logger('🏠 Learned Building Parameters:');
+    this.logger('🏠 Learned Building Parameters (momentary):');
     const cStatus = model.C > 0 && model.C < 100 ? '✅' : '⚠️ UNREALISTIC';
     const uaStatus = model.UA > 0 && model.UA < 2 ? '✅' : '⚠️ UNREALISTIC';
     let tauStatus = '⚠️ UNREALISTIC';
@@ -1319,8 +1359,7 @@ export class BuildingModelService {
       // Perform soft reset on learner
       this.learner.softReset(newProfile);
       await this._clearMilestone(); // ADR-062 A6
-      this.modelHistory.clear(); // G19: the old hours describe the previous profile
-      await this.persistModelHistory();
+      await this._clearModelHistory(); // G19: the old hours describe the previous profile
 
       // Log new values after soft reset
       const newModel = this.learner.getModel();
@@ -1395,8 +1434,7 @@ export class BuildingModelService {
 
       this.learner = new BuildingModelLearner(learnerConfig);
       await this._clearMilestone(); // ADR-062 A6
-      this.modelHistory.clear(); // G19: the old hours describe the model that was reset
-      await this.persistModelHistory();
+      await this._clearModelHistory(); // G19: the old hours describe the model that was reset
 
       // Log new default values
       const newModel = this.learner.getModel();

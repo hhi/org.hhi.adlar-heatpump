@@ -243,7 +243,7 @@ for (const [name, Service] of [['Tuya', TuyaBuildingModel], ['Aurora II', Modbus
     const ctx = {
       powerHistory,
       device: mockDevice({}, -2),
-      getPreHeatModel: () => ({ C: 15, UA: 0.25, pInt: 0.4 }), // G19: the model averaged over the past day
+      getStableModel: () => ({ C: 15, UA: 0.25, pInt: 0.4 }), // G19: the median model over the past week
     };
     assert.deepStrictEqual(Service.prototype.getPreHeatConditions.call(ctx), {
       UA: 0.25, pInt: 0.4, outdoorTemp: -2, maxHeatingPowerKw: 7,

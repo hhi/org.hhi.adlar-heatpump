@@ -47,8 +47,7 @@ interface DeviceServiceCoordinator {
       } | null;
     } | null;
     getBuildingModelService?: () => {
-      getLearner: () => { getModel: () => { C: number; UA: number; confidence: number } };
-      getPreHeatModel: () => { C: number; UA: number };
+      getStableModel: () => { C: number; UA: number; confidence: number };
       getPreHeatConditions?: () => PreHeatConditions | null;
     } | null;
     getExternalTemperatureService?: () => {
@@ -740,8 +739,8 @@ export class FlowCardManagerService {
           throw new Error('Building model service not available');
         }
 
-        const { confidence } = buildingModelService.getLearner().getModel();
-        const model = buildingModelService.getPreHeatModel(); // G19: mean over the past day
+        const { confidence } = buildingModelService.getStableModel();
+        const model = buildingModelService.getStableModel();
         const tau = model.C / model.UA; // Time constant in hours
 
         // Get current indoor temperature

@@ -1201,8 +1201,8 @@ export class FlowCardManagerService {
           throw new Error('Building model service not available');
         }
 
-        const { confidence } = buildingModelService.getLearner().getModel();
-        const model = buildingModelService.getPreHeatModel(); // G19: mean over the past day
+        const { confidence } = buildingModelService.getStableModel();
+        const model = buildingModelService.getStableModel();
         const tau = model.C / model.UA; // Time constant in hours
 
         // Get current indoor temperature

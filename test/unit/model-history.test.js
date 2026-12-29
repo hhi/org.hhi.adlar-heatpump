@@ -1,6 +1,6 @@
 /**
- * G19: the pre-heat estimate uses the mean of the learned model (C, UA, P_int) over the past day,
- * so its outcome does not follow the daily pattern of the learned values.
+ * G19 and 3.19.2: the app shows and uses the median of the learned model over the past week. The learned
+ * values sway for days, while the house stays the same.
  */
 
 'use strict';
@@ -32,50 +32,88 @@ function fillHours(history, startMs, hours, modelAt, samplesPerHour = 12) {
 
 // ==================== ModelHistory ====================
 
-test('the mean covers C, UA and P_int over the completed hours', () => {
+test('a house of 0.16 kW/K stays 0.16 while the learned heat loss sways between 0.08 and 0.24', () => {
   const history = new ModelHistory();
-  // Afternoon dip: three hours with a higher UA and a lower P_int
-  fillHours(history, START, 25, (h) => (h >= 15 && h < 18 ? { C: 12, UA: 0.2, pInt: 0.2 } : { C: 12, UA: 0.16, pInt: 0.3 }));
-  const mean = history.getMean(START + 24 * HOUR);
-  assert.ok(close(mean.C, 12));
-  assert.ok(close(mean.UA, (21 * 0.16 + 3 * 0.2) / 24));
-  assert.ok(close(mean.pInt, (21 * 0.3 + 3 * 0.2) / 24));
+  // A sway that lasts almost two days, and one day on which a window stood open
+  const learned = (h) => (h >= 126 && h < 150 ? 0.32 : 0.16 + 0.08 * Math.sin((2 * Math.PI * h) / 42));
+  fillHours(history, START, 169, (h) => ({
+    C: 12, UA: learned(h), pInt: 0.3, g: 0.9,
+  }));
+  const median = history.getMedian(START + 168 * HOUR);
+  assert.ok(Math.abs(median.UA - 0.16) < 0.016, `within 10% of the real value, is ${median.UA}`);
+  assert.ok(close(median.C, 12) && close(median.pInt, 0.3) && close(median.g, 0.9));
+  // The average is pulled up by the open window
+  const mean = Array.from({ length: 168 }, (_, h) => learned(h)).reduce((a, b) => a + b) / 168;
+  assert.ok(Math.abs(median.UA - 0.16) < Math.abs(mean - 0.16));
+});
+
+test('the uncertainty follows from the spread and the number of days', () => {
+  // UA evenly from 0.100 to 0.200: median 0.150, 10% point 0.110, 90% point 0.190
+  const fill = (days) => {
+    const history = new ModelHistory();
+    fillHours(history, START, days * 24 + 1, (h) => ({ C: 12, UA: 0.1 + (0.1 * ((h * 5) % 24)) / 23, pInt: 0.3 }));
+    return history.getMedian(START + days * 24 * HOUR).uncertainty;
+  };
+  const spread = 0.04 / 0.15;
+  assert.ok(Math.abs(fill(1) - spread) < 0.01, `one day: ${fill(1)}`);
+  assert.ok(Math.abs(fill(4) - spread / 2) < 0.01, `four days: ${fill(4)}`);
+
+  const steady = new ModelHistory();
+  fillHours(steady, START, 100, () => ({ C: 12, UA: 0.16, pInt: 0.3 }));
+  assert.strictEqual(steady.getMedian(START + 99 * HOUR).uncertainty, 0);
 });
 
 test('an hour holds the mean of its samples', () => {
   const history = new ModelHistory();
   fillHours(history, START, 19, (h, i) => ({ C: 10 + (i % 2) * 2, UA: 0.2, pInt: 0.3 }));
-  assert.ok(close(history.getMean(START + 18 * HOUR).C, 11));
+  assert.ok(close(history.getMedian(START + 18 * HOUR).C, 11));
 });
 
 test('fewer than 18 hours gives null', () => {
   const history = new ModelHistory();
   fillHours(history, START, 18, () => ({ C: 12, UA: 0.16, pInt: 0.3 })); // 17 completed, the 18th still runs
-  assert.strictEqual(history.getMean(START + 17 * HOUR), null);
+  assert.strictEqual(history.getMedian(START + 17 * HOUR), null);
   history.addSample(START + 18 * HOUR, { C: 12, UA: 0.16, pInt: 0.3 });
-  assert.ok(history.getMean(START + 18 * HOUR));
+  assert.ok(history.getMedian(START + 18 * HOUR));
 });
 
 test('an hour with fewer than 6 samples does not count', () => {
   const history = new ModelHistory();
   fillHours(history, START, 30, () => ({ C: 12, UA: 0.16, pInt: 0.3 }), 5);
   assert.strictEqual(history.getHourCount(), 0);
-  assert.strictEqual(history.getMean(START + 30 * HOUR), null);
+  assert.strictEqual(history.getMedian(START + 30 * HOUR), null);
 });
 
-test('hours older than a day drop out', () => {
+test('hours older than a week drop out', () => {
   const history = new ModelHistory();
-  fillHours(history, START, 24, () => ({ C: 20, UA: 0.5, pInt: 1 }));
-  fillHours(history, START + 24 * HOUR, 26, () => ({ C: 12, UA: 0.16, pInt: 0.3 }));
-  assert.ok(history.getHourCount() <= 25);
-  const mean = history.getMean(START + 49 * HOUR);
-  assert.ok(close(mean.C, 12) && close(mean.UA, 0.16) && close(mean.pInt, 0.3));
+  fillHours(history, START, 168, () => ({ C: 20, UA: 0.5, pInt: 1 }));
+  fillHours(history, START + 168 * HOUR, 170, () => ({ C: 12, UA: 0.16, pInt: 0.3 }));
+  assert.ok(history.getHourCount() <= 169);
+  const median = history.getMedian(START + 337 * HOUR);
+  assert.ok(close(median.C, 12) && close(median.UA, 0.16) && close(median.pInt, 0.3));
+  assert.strictEqual(median.uncertainty, 0);
+  assert.ok(JSON.stringify(history.getState()).length < 12000, 'a week stays small in the store');
 });
 
-test('after a gap the old hours no longer give a mean', () => {
+test('after a gap of more than a week the old hours no longer give a model', () => {
   const history = new ModelHistory();
   fillHours(history, START, 25, () => ({ C: 12, UA: 0.16, pInt: 0.3 }));
-  assert.strictEqual(history.getMean(START + 60 * HOUR), null);
+  assert.ok(history.getMedian(START + 100 * HOUR));
+  assert.strictEqual(history.getMedian(START + 200 * HOUR), null);
+});
+
+test('hours stored before 3.19.2 have no solar gain and still count for the rest', () => {
+  const history = new ModelHistory();
+  const first = Math.floor(START / HOUR);
+  history.restoreState({
+    hours: Array.from({ length: 24 }, (_, i) => ({
+      hour: first + i, C: 12, UA: 0.16, pInt: 0.3,
+    })),
+    current: null,
+  });
+  const median = history.getMedian(START + 24 * HOUR);
+  assert.ok(close(median.UA, 0.16));
+  assert.strictEqual('g' in median, false);
 });
 
 test('addSample reports a completed hour and ignores an invalid model', () => {
@@ -102,7 +140,7 @@ test('state survives a round trip and invalid state is rejected', () => {
   fillHours(history, START, 25, (h) => ({ C: 12 + h / 10, UA: 0.16, pInt: 0.3 }));
   const copy = new ModelHistory();
   assert.strictEqual(copy.restoreState(JSON.parse(JSON.stringify(history.getState()))), true);
-  assert.deepStrictEqual(copy.getMean(START + 24 * HOUR), history.getMean(START + 24 * HOUR));
+  assert.deepStrictEqual(copy.getMedian(START + 24 * HOUR), history.getMedian(START + 24 * HOUR));
   assert.deepStrictEqual(copy.getState(), history.getState());
 
   const empty = new ModelHistory();
@@ -156,21 +194,17 @@ const DRIVERS = [['Tuya', TuyaBuildingModel], ['Aurora II', ModbusBuildingModel]
 for (const [name, Service] of DRIVERS) {
   const newService = (store) => new Service({ device: mockDevice(store), buildingProfile: 'average', logger: () => {} });
 
-  test(`${name}: the pre-heat model is the momentary model until the day fills, then the day mean`, async () => {
+  test(`${name}: the app uses the momentary model until the day fills, then the median`, async () => {
     const store = {};
     mock.timers.enable({ apis: ['Date'], now: START });
     try {
       const service = newService(store);
-      const momentary = () => {
-        const { C, UA, pInt } = service.getLearner().getModel();
-        return { C, UA, pInt };
-      };
       for (let i = 0; i <= 12 * 12; i++) {
         mock.timers.setTime(START + i * 5 * 60 * 1000);
         // eslint-disable-next-line no-await-in-loop
         await service.collectAndLearn();
       }
-      assert.deepStrictEqual(service.getPreHeatModel(), momentary(), '12 hours: not enough for a mean');
+      assert.deepStrictEqual(service.getStableModel(), service.getLearner().getModel(), '12 hours: not enough');
 
       for (let i = 12 * 12 + 1; i <= 24 * 12; i++) {
         mock.timers.setTime(START + i * 5 * 60 * 1000);
@@ -179,15 +213,23 @@ for (const [name, Service] of DRIVERS) {
       }
       const { hours } = store.preheat_model_history;
       assert.strictEqual(hours.length, 24);
-      const mean = (key) => hours.reduce((sum, h) => sum + h[key], 0) / hours.length;
-      const model = service.getPreHeatModel();
-      assert.ok(close(model.C, mean('C')) && close(model.UA, mean('UA')) && close(model.pInt, mean('pInt')));
+      const median = (key) => {
+        const values = hours.map((h) => h[key]).sort((a, b) => a - b);
+        return (values[11] + values[12]) / 2;
+      };
+      const model = service.getStableModel();
+      for (const key of ['C', 'UA', 'pInt', 'g']) assert.ok(close(model[key], median(key)), key);
+      assert.ok(close(model.tau, median('C') / median('UA')));
+      assert.ok(model.confidence <= service.getLearner().getModel().confidence, 'swaying values lower the confidence');
+      const status = await service.getDiagnosticStatus();
+      assert.ok(close(status.confidence, model.confidence) && close(status.tau, model.tau), 'the shown values are the same');
       const conditions = service.getPreHeatConditions();
       assert.ok(close(conditions.UA, model.UA) && close(conditions.pInt, model.pInt), 'conditions use the same model');
 
       const restarted = newService(store);
       await restarted.initialize();
-      assert.deepStrictEqual(restarted.getPreHeatModel(), model, 'the history survives a restart');
+      const restored = { ...restarted.getStableModel(), confidence: model.confidence };
+      assert.deepStrictEqual(restored, model, 'the history survives a restart');
     } finally {
       mock.timers.reset();
     }
@@ -208,8 +250,7 @@ for (const [name, Service] of DRIVERS) {
         // eslint-disable-next-line no-await-in-loop
         await act(service);
         assert.deepStrictEqual(store.preheat_model_history, { hours: [], current: null });
-        const { C, UA, pInt } = service.getLearner().getModel();
-        assert.deepStrictEqual(service.getPreHeatModel(), { C, UA, pInt });
+        assert.deepStrictEqual(service.getStableModel(), service.getLearner().getModel());
       } finally {
         mock.timers.reset();
       }

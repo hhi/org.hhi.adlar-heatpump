@@ -118,10 +118,8 @@ function prepareCycle(service, enabled) {
   };
   service.buildingModel = {
     getDiagnosticStatus: async () => ({ enabled, confidence: 80 }),
-    getLearner: () => ({
-      getModel: () => ({
-        C: 15, UA: 0.19, g: 0.5, pInt: 0.3, tau: 79, confidence: 80,
-      }),
+    getStableModel: () => ({
+      C: 15, UA: 0.19, g: 0.5, pInt: 0.3, tau: 79, confidence: 80,
     }),
     calculateThermalAdjustment: () => ({ adjustment: 0, reason: 'test thermal', priority: 'low' }),
     applyLearningSettings: async () => {},
@@ -134,7 +132,8 @@ function prepareCycle(service, enabled) {
   };
   service.copOptimizer = {
     calculateAction: () => null,
-    addMeasurement: () => {},
+    addMeasurement: () => false,
+    compressorStopped: () => false,
     getDiagnostics: () => ({
       samplesCollected: 0,
       historyCapacity: 1000,

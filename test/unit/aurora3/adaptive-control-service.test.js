@@ -101,10 +101,8 @@ function createService(device, adjustments = []) {
   };
   service.buildingModel = {
     getDiagnosticStatus: async () => ({ confidence: 0 }),
-    getLearner: () => ({
-      getModel: () => ({
-        C: 15, UA: 0.3, g: 0.5, pInt: 0.3, tau: 50, confidence: 0,
-      }),
+    getStableModel: () => ({
+      C: 15, UA: 0.3, g: 0.5, pInt: 0.3, tau: 50, confidence: 0,
     }),
     calculateThermalAdjustment: () => ({ adjustment: 0, reason: 'test thermal', priority: 'low' }),
   };
@@ -120,7 +118,8 @@ function createService(device, adjustments = []) {
   };
   service.copOptimizer = {
     calculateAction: () => null,
-    addMeasurement: () => {},
+    addMeasurement: () => false,
+    compressorStopped: () => false,
     getDiagnostics: () => ({
       samplesCollected: 0,
       historyCapacity: 1000,

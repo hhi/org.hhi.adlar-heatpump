@@ -27694,22 +27694,22 @@
       "id": "adlar_energy_cost_hourly",
       "type": "number",
       "title": {
-        "en": "Hourly Energy Cost",
-        "nl": "Uurlijkse Energiekosten",
-        "de": "Stündliche Energiekosten",
-        "fr": "Coût Énergétique Horaire"
+        "en": "Energy Cost This Hour",
+        "nl": "Energiekosten dit uur",
+        "de": "Energiekosten dieser Stunde",
+        "fr": "Coût énergétique de cette heure"
       },
       "units": {
-        "en": "€/h",
-        "nl": "€/u",
-        "de": "€/h",
-        "fr": "€/h"
+        "en": "€",
+        "nl": "€",
+        "de": "€",
+        "fr": "€"
       },
       "desc": {
-        "en": "Current energy cost per hour (power × price)",
-        "nl": "Huidige energiekosten per uur (vermogen × prijs)",
-        "de": "Aktuelle Energiekosten pro Stunde (Leistung × Preis)",
-        "fr": "Coût énergétique actuel par heure (puissance × prix)"
+        "en": "Cost of this hour so far",
+        "nl": "Kosten van dit uur tot nu toe",
+        "de": "Kosten dieser Stunde bis jetzt",
+        "fr": "Coût de cette heure jusqu'à présent"
       },
       "decimals": 4,
       "getable": true,

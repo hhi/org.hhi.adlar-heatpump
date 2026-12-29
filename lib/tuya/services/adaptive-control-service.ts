@@ -17,6 +17,7 @@ import {
   resolveCopTarget,
   resolveMaxPreHeatOffset,
 } from '../../shared/adaptive/optimizer-settings';
+import { EnergyLast24h } from '../../shared/energy-last-24h';
 import { resolvePiControllerSettings } from '../../shared/adaptive/pi-controller-settings';
 import { DefrostLearner } from '../../shared/adaptive/defrost-learner';
 import {
@@ -122,6 +123,7 @@ export class AdaptiveControlService {
 
   // Component 4: COP Optimizer
   private copOptimizer: COPOptimizer;
+  private readonly energyLast24h = new EnergyLast24h(); // v3.19.2: use of the past day, for the savings potential
 
   // Integration: Weighted Decision Maker
   private decisionMaker: WeightedDecisionMaker;
@@ -251,7 +253,7 @@ export class AdaptiveControlService {
       ...resolveCopOptimizerSettings((key) => this.device.getSetting(key)),
       minSupplyTemp: this._getMinSetpoint(),
       maxSupplyTemp: Math.min(55, this._getMaxSetpoint()),
-      historySize: 1000,
+      historySize: 500,
       logger: this.logger,
       // v2.6.1: Callback to update cop_optimizer_diagnostics capability
       onDiagnosticsUpdate: async (diagnosticsJson: string) => {
@@ -376,6 +378,7 @@ export class AdaptiveControlService {
       await this.loadPriceSettings();
 
       // Restore Component 3: Energy Price Optimizer state
+      this.energyLast24h.restoreState(await this.device.getStoreValue('energy_last_24h'));
       const energyState = await this.device.getStoreValue('energy_optimizer_state');
       if (energyState) {
         this.energyOptimizer.restoreState(energyState);
@@ -1144,6 +1147,12 @@ export class AdaptiveControlService {
           // Get outdoor temperature with TTL-based source priority (v2.10.0): flow card → Open-Meteo → heat pump sensor
           const outdoorTemp = await this.getEffectiveOutdoorTemp();
 
+          // Standstill ends the run from which the optimizer learns (v3.19.2)
+          const compressorFreq = this.device.getCapabilityValue('measure_frequency.compressor_strength') as number | null;
+          if (compressorFreq === 0 && this.copOptimizer.compressorStopped(Date.now())) {
+            await this.saveLearnedState('cop_optimizer_state');
+          }
+
           // ADR-058: without an outdoor temperature the COP step is skipped, not calculated with a made-up 0 °C
           if (outdoorTemp === null) {
             this.logger('AdaptiveControlService: No outdoor temperature available — skipping COP optimizer this cycle');
@@ -1157,22 +1166,17 @@ export class AdaptiveControlService {
               this.logger('AdaptiveControlService: No valid COP measurement — skipping COP optimizer this cycle');
             }
 
-            // Collect COP measurement for learning
-            const compressorFreq = (this.device.getCapabilityValue('measure_frequency.compressor_strength') as number) || 0;
-            if (currentCOP > 0 && compressorFreq > 0) {
-              // ADR-058: learn on the measured supply temperature; the setpoint only without a measurement
-              const measuredOutlet = this.device.getCapabilityValue('measure_temperature.temp_bottom') as number | null;
-              if (measuredOutlet === null) {
-                this.logger('AdaptiveControlService: No outlet temperature — COP measurement uses setpoint as supply temp (fallback)');
-              }
-              this.copOptimizer.addMeasurement({
+            // Collect COP measurement for learning, on the setpoint: that is what the advice changes (v3.19.2)
+            if (currentCOP > 0 && compressorFreq !== null && compressorFreq > 0) {
+              const runAdded = this.copOptimizer.addMeasurement({
                 timestamp: Date.now(),
                 outdoorTemp,
-                supplyTemp: measuredOutlet ?? currentSetpoint,
+                setpoint: currentSetpoint,
+                supplyTemp: this.device.getCapabilityValue('measure_temperature.temp_bottom') as number | null,
                 cop: currentCOP,
-                compressorFreq,
+                electricPower: this.device.getCapabilityValue('measure_power') as number | null,
               });
-              await this.saveLearnedState('cop_optimizer_state');
+              if (runAdded) await this.saveLearnedState('cop_optimizer_state');
             }
           }
         } catch (err) {
@@ -1211,7 +1215,7 @@ export class AdaptiveControlService {
 
         // Step 5B: Building Model Integration
         // ADR-062 A4: the learned parameters only from 50% confidence, below that the profile values
-        const learned = this.buildingModel.getLearner().getModel();
+        const learned = this.buildingModel.getStableModel();
         const profileKey = (this.device.getSetting('building_profile') || 'average') as BuildingProfileType;
         const buildingModel = buildingDiagnostics.confidence >= 50
           ? learned
@@ -2415,7 +2419,7 @@ export class AdaptiveControlService {
         return null;
       }
       const status = await this.buildingModel.getDiagnosticStatus();
-      const model = this.buildingModel.getLearner().getModel();
+      const model = this.buildingModel.getStableModel();
 
       return {
         enabled: status.enabled,
@@ -2435,9 +2439,9 @@ export class AdaptiveControlService {
    * Calculate COP optimizer confidence score (0.0-1.0)
    *
    * Confidence based on bucket quality distribution:
-   * - High confidence buckets (30+ samples): 1.0 weight
-   * - Medium confidence buckets (10-29 samples): 0.5 weight
-   * - Low confidence buckets (<10 samples): 0.0 weight
+   * - High confidence buckets (20+ runs): 1.0 weight
+   * - Medium confidence buckets (10-19 runs): 0.5 weight
+   * - Low confidence buckets (<10 runs): 0.0 weight
    *
    * Overall confidence = weighted average across all buckets
    *
@@ -2461,11 +2465,11 @@ export class AdaptiveControlService {
     bucketDetails.forEach((bucket) => {
       let weight: number;
       if (bucket.confidence === 'high') {
-        weight = 1.0; // 30+ samples = full confidence
+        weight = 1.0; // 20+ runs = full confidence
       } else if (bucket.confidence === 'medium') {
-        weight = 0.5; // 10-29 samples = partial confidence
+        weight = 0.5; // 10-19 runs = partial confidence
       } else {
-        weight = 0.0; // <10 samples = no confidence
+        weight = 0.0; // <10 runs = no confidence
       }
 
       totalWeight += 1.0;
@@ -2688,7 +2692,7 @@ export class AdaptiveControlService {
 
       // Calculate and update daily savings potential
       if (this.device.hasCapability('adlar_price_savings_potential')) {
-        const savingsPotential = this.calculateDailySavingsPotential();
+        const savingsPotential = await this.calculateDailySavingsPotential();
         await this.device.setCapabilityValue('adlar_price_savings_potential',
           Math.round(savingsPotential * 100) / 100);
       }
@@ -2743,56 +2747,57 @@ export class AdaptiveControlService {
   }
 
   /**
-   * Calculate daily savings potential using price optimization
-   * Conservative estimate based on load shifting opportunities
+   * Savings per day when a fifth of the electricity is used in the cheapest block instead of spread
+   * over the day: 20% of the use of the past 24 hours × (average price − price of the cheapest block).
+   *
+   * v3.19.2: with the real prices instead of a fixed 30%, and over 24 hours instead of since midnight.
    *
    * @returns Estimated savings in € per day
    * @since v2.5.0
    */
-  private calculateDailySavingsPotential(): number {
+  private async calculateDailySavingsPotential(): Promise<number> {
     try {
+      const kwh = await this.getEnergyLast24h();
+
       // Get price statistics (require 6+ hours of data)
       const priceStats = this.energyOptimizer.getPriceStatistics();
       if (!priceStats || priceStats.sampleSize < 6) {
         this.logger('EnergyPriceOptimizer: Insufficient price data for savings calculation');
         return 0;
       }
+      const cheapest = this.energyOptimizer.findCheapestBlock(
+        ((await this.device.getSetting('adaptive_price_block_hours')) as number | null) || 4,
+      );
+      if (!cheapest) return 0;
 
-      // Get daily consumption
-      const dailyKWh = (this.device.getCapabilityValue('adlar_external_energy_daily') as number) || 0;
-      if (dailyKWh === 0) {
-        return 0; // No consumption data
-      }
-
-      // Calculate always-on cost (baseline)
-      const alwaysOnCost = dailyKWh * priceStats.avg;
-
-      // Conservative assumptions:
-      // - Only 20% of load is shiftable (thermal storage, pre-heating)
-      // - Shifted load pays 30% less (avg price → cheapest period)
-      const shiftableLoad = dailyKWh * 0.20;
-      const priceReduction = 0.30; // 30% savings on shifted load
-
-      const optimizedCost = ((dailyKWh - shiftableLoad) * priceStats.avg)
-        + (shiftableLoad * priceStats.avg * (1 - priceReduction));
-
-      const savings = alwaysOnCost - optimizedCost;
-
-      // Sanity check: savings must be positive and < 50% of always-on cost
-      if (savings < 0 || savings > alwaysOnCost * 0.50) {
-        this.logger('EnergyPriceOptimizer: Sanity check failed', {
-          savings: `€${savings.toFixed(2)}`,
-          alwaysOnCost: `€${alwaysOnCost.toFixed(2)}`,
-        });
-        return 0;
-      }
-
-      this.logger(`EnergyPriceOptimizer: Daily savings potential: €${savings.toFixed(2)} (${dailyKWh.toFixed(1)} kWh × 20% shifted × 30% cheaper)`);
+      const SHIFTABLE_SHARE = 0.20; // Conservative: thermal storage and pre-heating
+      const savings = Math.max(0, kwh * SHIFTABLE_SHARE * (priceStats.avg - cheapest.avgPrice));
+      this.logger(
+        `EnergyPriceOptimizer: Daily savings potential: €${savings.toFixed(2)} (${kwh.toFixed(1)} kWh × 20% × `
+        + `(€${priceStats.avg.toFixed(3)} − €${cheapest.avgPrice.toFixed(3)}))`,
+      );
       return savings;
     } catch (error) {
       this.device.error('EnergyPriceOptimizer: Error calculating savings potential:', error);
       return 0;
     }
+  }
+
+  /**
+   * Electricity used during the past 24 hours (kWh). The counter of today only while less than
+   * six hours are known.
+   */
+  private async getEnergyLast24h(): Promise<number> {
+    const now = Date.now();
+    const total = this.device.getCapabilityValue('adlar_external_energy_total') as number | null;
+    if (typeof total === 'number') {
+      if (this.energyLast24h.add(now, total)) {
+        await this.device.setStoreValue('energy_last_24h', this.energyLast24h.getState());
+      }
+      const kwh = this.energyLast24h.getKwh(now, total);
+      if (kwh !== null) return kwh;
+    }
+    return (this.device.getCapabilityValue('adlar_external_energy_daily') as number | null) ?? 0;
   }
 
   /**

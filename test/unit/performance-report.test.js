@@ -200,6 +200,15 @@ for (const driver of DRIVERS) {
     assert.ok(report.summary.includes('Niet beoordeeld: Efficiëntie, Telemetrie'), report.summary);
   });
 
+  test(`${driver}: with the compressor off the report names no COP of this moment`, () => {
+    // Modbus and Aurora III write 0 at standstill, Tuya keeps the last value for a while
+    for (const cop of [0, 4.4]) {
+      const { detail } = createReport(driver, idleCaps(driver, { adlar_cop: cop, adlar_cop_daily: 3.2, adlar_scop: 0 })).scores.efficiency;
+      assert.strictEqual(detail, 'dag-COP 3.2');
+    }
+    assert.match(createReport(driver, heatingCaps(driver)).scores.efficiency.detail, /(^|, )COP 4\.4/);
+  });
+
   test(`${driver}: defrosting gives no sample`, () => {
     const report = createReport(driver, heatingCaps(driver, { adlar_state_defrost_state: true }));
     assert.strictEqual(report.scores.efficiency.status, 'unavailable');
