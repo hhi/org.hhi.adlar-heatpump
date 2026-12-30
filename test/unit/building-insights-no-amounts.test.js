@@ -41,7 +41,7 @@ function createService(driver, model, lang = 'nl') {
   };
   const service = new BuildingInsightsService({
     device,
-    buildingModelService: { getStableModel: () => model },
+    buildingModelService: { getLearner: () => ({ getModel: () => model }), getDisplayModel: () => model, getPreHeatModel: () => model },
     adaptiveControlService: { hasDynamicPricing: () => true },
     logger: () => {},
   });

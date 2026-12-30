@@ -1,6 +1,7 @@
 /**
- * G19 and 3.19.2: the app shows and uses the median of the learned model over the past week. The learned
- * values sway for days, while the house stays the same.
+ * G19 and 3.19.3: the app shows the median of the learned model over the past week, because the learned
+ * values sway for days while the house stays the same. The pre-heat estimate uses the mean over the past
+ * day; learning and heating control use the learner itself.
  */
 
 'use strict';
@@ -47,20 +48,36 @@ test('a house of 0.16 kW/K stays 0.16 while the learned heat loss sways between 
   assert.ok(Math.abs(median.UA - 0.16) < Math.abs(mean - 0.16));
 });
 
-test('the uncertainty follows from the spread and the number of days', () => {
-  // UA evenly from 0.100 to 0.200: median 0.150, 10% point 0.110, 90% point 0.190
-  const fill = (days) => {
-    const history = new ModelHistory();
-    fillHours(history, START, days * 24 + 1, (h) => ({ C: 12, UA: 0.1 + (0.1 * ((h * 5) % 24)) / 23, pInt: 0.3 }));
-    return history.getMedian(START + days * 24 * HOUR).uncertainty;
-  };
-  const spread = 0.04 / 0.15;
-  assert.ok(Math.abs(fill(1) - spread) < 0.01, `one day: ${fill(1)}`);
-  assert.ok(Math.abs(fill(4) - spread / 2) < 0.01, `four days: ${fill(4)}`);
+test('the mean covers the past day only, the median the past week', () => {
+  const history = new ModelHistory();
+  // Six days of 0.16, then a day with an afternoon dip: three hours with a higher UA and a lower P_int
+  fillHours(history, START, 6 * 24, () => ({ C: 14, UA: 0.16, pInt: 0.3 }));
+  const lastDay = START + 6 * 24 * HOUR;
+  fillHours(history, lastDay, 25, (h) => (h >= 15 && h < 18 ? { C: 12, UA: 0.3, pInt: 0.2 } : { C: 12, UA: 0.2, pInt: 0.3 }));
+  const mean = history.getMean(lastDay + 24 * HOUR);
+  assert.ok(close(mean.C, 12));
+  assert.ok(close(mean.UA, (21 * 0.2 + 3 * 0.3) / 24));
+  assert.ok(close(mean.pInt, (21 * 0.3 + 3 * 0.2) / 24));
+  const median = history.getMedian(lastDay + 24 * HOUR);
+  assert.ok(close(median.C, 14) && close(median.UA, 0.16) && close(median.pInt, 0.3));
+});
 
-  const steady = new ModelHistory();
-  fillHours(steady, START, 100, () => ({ C: 12, UA: 0.16, pInt: 0.3 }));
-  assert.strictEqual(steady.getMedian(START + 99 * HOUR).uncertainty, 0);
+test('nine real days: the shown heat loss stays within 10% of the heat balance of the house', () => {
+  // Heat loss per hour as learned on 21–29 December 2026: the daily lowest, mean and highest value (kW/K).
+  // The heat balance over the same days (heat / hours / temperature difference) gives 0.150.
+  const days = [[0.10, 0.15, 0.20], [0.15, 0.16, 0.18], [0.11, 0.14, 0.16], [0.10, 0.17, 0.23], [0.09, 0.19, 0.28],
+    [0.06, 0.08, 0.11], [0.12, 0.16, 0.23], [0.13, 0.16, 0.21], [0.12, 0.15, 0.19]];
+  const history = new ModelHistory();
+  const learned = (h) => {
+    const [low, mean, high] = days[Math.min(8, Math.floor(h / 24))];
+    const part = h % 24;
+    return part < 6 ? low : (part >= 18 && high) || mean;
+  };
+  fillHours(history, START, days.length * 24 + 1, (h) => ({ C: 14, UA: learned(h), pInt: 0.3 }));
+  for (const day of [7, 8, 9]) {
+    const { UA } = history.getMedian(START + day * 24 * HOUR);
+    assert.ok(Math.abs(UA - 0.15) <= 0.015, `day ${day}: ${UA}`);
+  }
 });
 
 test('an hour holds the mean of its samples', () => {
@@ -91,7 +108,6 @@ test('hours older than a week drop out', () => {
   assert.ok(history.getHourCount() <= 169);
   const median = history.getMedian(START + 337 * HOUR);
   assert.ok(close(median.C, 12) && close(median.UA, 0.16) && close(median.pInt, 0.3));
-  assert.strictEqual(median.uncertainty, 0);
   assert.ok(JSON.stringify(history.getState()).length < 12000, 'a week stays small in the store');
 });
 
@@ -102,7 +118,7 @@ test('after a gap of more than a week the old hours no longer give a model', () 
   assert.strictEqual(history.getMedian(START + 200 * HOUR), null);
 });
 
-test('hours stored before 3.19.2 have no solar gain and still count for the rest', () => {
+test('hours stored before 3.19.3 have no solar gain and still count for the rest', () => {
   const history = new ModelHistory();
   const first = Math.floor(START / HOUR);
   history.restoreState({
@@ -194,7 +210,7 @@ const DRIVERS = [['Tuya', TuyaBuildingModel], ['Aurora II', ModbusBuildingModel]
 for (const [name, Service] of DRIVERS) {
   const newService = (store) => new Service({ device: mockDevice(store), buildingProfile: 'average', logger: () => {} });
 
-  test(`${name}: the app uses the momentary model until the day fills, then the median`, async () => {
+  test(`${name}: the app shows the momentary model until the day fills, then the median`, async () => {
     const store = {};
     mock.timers.enable({ apis: ['Date'], now: START });
     try {
@@ -204,7 +220,7 @@ for (const [name, Service] of DRIVERS) {
         // eslint-disable-next-line no-await-in-loop
         await service.collectAndLearn();
       }
-      assert.deepStrictEqual(service.getStableModel(), service.getLearner().getModel(), '12 hours: not enough');
+      assert.deepStrictEqual(service.getDisplayModel(), service.getLearner().getModel(), '12 hours: not enough');
 
       for (let i = 12 * 12 + 1; i <= 24 * 12; i++) {
         mock.timers.setTime(START + i * 5 * 60 * 1000);
@@ -217,18 +233,24 @@ for (const [name, Service] of DRIVERS) {
         const values = hours.map((h) => h[key]).sort((a, b) => a - b);
         return (values[11] + values[12]) / 2;
       };
-      const model = service.getStableModel();
+      const model = service.getDisplayModel();
       for (const key of ['C', 'UA', 'pInt', 'g']) assert.ok(close(model[key], median(key)), key);
       assert.ok(close(model.tau, median('C') / median('UA')));
-      assert.ok(model.confidence <= service.getLearner().getModel().confidence, 'swaying values lower the confidence');
+      const momentary = service.getLearner().getModel();
+      assert.strictEqual(model.confidence, momentary.confidence);
       const status = await service.getDiagnosticStatus();
       assert.ok(close(status.confidence, model.confidence) && close(status.tau, model.tau), 'the shown values are the same');
+
+      // The pre-heat estimate: the mean over the day
+      const mean = (key) => hours.reduce((sum, h) => sum + h[key], 0) / 24;
+      const preHeat = service.getPreHeatModel();
+      for (const key of ['C', 'UA', 'pInt']) assert.ok(close(preHeat[key], mean(key)), key);
       const conditions = service.getPreHeatConditions();
-      assert.ok(close(conditions.UA, model.UA) && close(conditions.pInt, model.pInt), 'conditions use the same model');
+      assert.ok(close(conditions.UA, preHeat.UA) && close(conditions.pInt, preHeat.pInt), 'conditions use the same model');
 
       const restarted = newService(store);
       await restarted.initialize();
-      const restored = { ...restarted.getStableModel(), confidence: model.confidence };
+      const restored = { ...restarted.getDisplayModel(), confidence: model.confidence };
       assert.deepStrictEqual(restored, model, 'the history survives a restart');
     } finally {
       mock.timers.reset();
@@ -250,10 +272,28 @@ for (const [name, Service] of DRIVERS) {
         // eslint-disable-next-line no-await-in-loop
         await act(service);
         assert.deepStrictEqual(store.preheat_model_history, { hours: [], current: null });
-        assert.deepStrictEqual(service.getStableModel(), service.getLearner().getModel());
+        assert.deepStrictEqual(service.getDisplayModel(), service.getLearner().getModel());
       } finally {
         mock.timers.reset();
       }
     }
+  });
+}
+
+for (const [name, Service] of DRIVERS) {
+  test(`${name}: the thermal correction of the control uses the learner, not the shown model`, () => {
+    const momentary = {
+      C: 30, UA: 0.1, g: 0.5, pInt: 0, tau: 300, confidence: 90,
+    };
+    const calculate = (shown) => Service.prototype.calculateThermalAdjustment.call({
+      learner: { getModel: () => momentary },
+      getDisplayModel: () => shown,
+      getSolarRadiationWithPriority: () => ({ radiation: 0, source: 'test' }),
+      device: { homey: { clock: { getTimezone: () => 'Europe/Amsterdam' } } },
+      logger: () => {},
+    }, { indoorTemp: 19, targetIndoorTemp: 21, outdoorTemp: 5 });
+    const result = calculate({ ...momentary, C: 1, tau: 10 });
+    assert.strictEqual(result.adjustment, 0.5);
+    assert.match(result.reason, /τ=300h/);
   });
 }

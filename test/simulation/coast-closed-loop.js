@@ -15,6 +15,7 @@
  *   O14=1 node test/simulation/coast-closed-loop.js   (ADR-065 O14/O16: optimizers through the room target, 3.6.0)
  *   O16=1 node test/simulation/coast-closed-loop.js   (ADR-065 O16: the basis follows the user's room target, night setback)
  *   O16=1 O16_WEEK=1 node test/simulation/coast-closed-loop.js   (O16 with a thermostat week program, soft transitions)
+ *   COP=1 [COP_WEATHER=mild|koud] node test/simulation/coast-closed-loop.js radiator   (ADR-072: COP optimizer per run, both control modes)
  *   G14=1 node test/simulation/coast-closed-loop.js   (ADR-062 B7 as pre-heat duration: which observed power predicts warm-up)
  *   WIND=1 [EMS=radiator] [BETAS=0.01] node test/simulation/coast-closed-loop.js   (ADR-070: wind correction variants)
  *   WINDREF=1 node test/simulation/coast-closed-loop.js   (ADR-070: reference wind 10–25 km/h)
@@ -282,7 +283,7 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
   // opts (gevoeligheid): Kp, Ti (uren), bias (stooklijnafwijking K), toutShift (K op de buitenreeks)
   // opts (P4): house, setback (nachtverlaging), shape (stooklijnvorm), flatBasis (vlakke basis)
   // opts (protocol): appCurve { atMinus15, atPlus15 } (basis = de app-stooklijn), shadow (niemand voert
-  // het advies uit; de warmtepomp volgt { atMinus15, atPlus15 } of houdt { fixed }), copGuard (3.5.1),
+  // het advies uit; de warmtepomp volgt { atMinus15, atPlus15 } of houdt { fixed }),
   // restartAtH (herstart van de app op dat uur)
   // opts (O16): o16Ref = 'ideal' (21, the curve's own room temperature) | 'fixed20' | 'median' (7 days);
   // o16Hold: the integral pauses while the target differs from the 7-day median and until the house is back;
@@ -318,7 +319,7 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
   const metrics = { copConfidence: 0, priceDataAvailable: false, buildingModelConfidence: 0 };
   const noop = () => {};
   const copOpt = optim?.cop ? new COPOptimizer({
-    minAcceptableCOP: 2.5, targetCOP: 3.5, strategy: 'balanced', minSupplyTemp: SP_MIN, maxSupplyTemp: Math.min(55, SP_MAX), historySize: 1000, logger: noop,
+    minAcceptableCOP: 2.5, targetCOP: 3.5, strategy: optim.strategy ?? 'balanced', minSupplyTemp: SP_MIN, maxSupplyTemp: Math.min(55, SP_MAX), historySize: 1000, logger: noop,
   }) : null;
   const priceOpt = optim?.price ? new EnergyPriceOptimizer({
     thresholds: {
@@ -393,7 +394,8 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
     maxGap: 0,
     coldRunMaxH: 0,
     limitRunMaxH: 0,
-    copDecreaseOff: 0, // cycles in which the COP optimizer lowered the setpoint with the compressor off
+    copActions: { increase: 0, decrease: 0, maintain: 0 }, // advice of the COP optimizer per cycle
+    tInSum: 0,
     iEnd: 0,
     restart: null, // { iBefore, iAfter, spBefore, maxStep2h, maxDev2h }
     rmseWindow: NaN,
@@ -414,6 +416,8 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
     samples: [], hourly: [], hourSum: 0, hourN: 0, prevTarget: null, open: null, events: [],
   } : null;
 
+  // COP: qMin (lowest heat output; higher = shorter runs), cw (water volume), startLoss (the COP is low in the first 15 minutes)
+  const qMin = opts.qMin ?? HP.Qmin; const cw = opts.cw ?? em.Cw;
   const steps = (DAYS * 86400) / DT;
   for (let i = 0; i < steps; i++) {
     const tS = i * DT; const h = tS / 3600; const day = Math.floor(h / 24); const hod = h % 24;
@@ -426,18 +430,19 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
     const k2 = 2 * HP.flowK;
     let q = 0;
     if (on) {
-      q = Math.max(HP.Qmin, Math.min(HP.Qmax, k2 * (sp - tw)));
+      q = Math.max(qMin, Math.min(HP.Qmax, k2 * (sp - tw)));
       const outlet = tw + q / k2;
-      if (onS >= HP.minOnS && k2 * (sp - tw) <= HP.Qmin && outlet > sp + HP.stopAbove) {
+      if (onS >= HP.minOnS && k2 * (sp - tw) <= qMin && outlet > sp + HP.stopAbove) {
         on = false; offS = 0; q = 0;
       }
     } else if (offS >= HP.minOffS && tw < sp - HP.startBelow) {
       on = true; onS = 0; st.starts++;
-      q = Math.max(HP.Qmin, Math.min(HP.Qmax, k2 * (sp - tw)));
+      q = Math.max(qMin, Math.min(HP.Qmax, k2 * (sp - tw)));
     }
     if (on) onS += DT; else offS += DT;
     const outletTrue = tw + q / k2;
-    const cop = Math.max(1.5, Math.min(7, (0.45 * (outletTrue + 273.15)) / Math.max(5, outletTrue - tOut + 5)));
+    const startFactor = opts.startLoss ? 0.7 + 0.3 * Math.min(1, onS / 900) : 1;
+    const cop = startFactor * Math.max(1.5, Math.min(7, ((opts.carnot ?? 0.45) * (outletTrue + 273.15)) / Math.max(5, outletTrue - tOut + 5)));
     st.heatKwh += (q * DT) / 3600; st.elKwh += ((q > 0 ? q / cop : 0) * DT) / 3600;
     if (optim) {
       const el = ((q > 0 ? q / cop : 0) * DT) / 3600;
@@ -453,7 +458,7 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
 
     // --- Water loop and house ---
     const qEm = em.He * (tw - tIn);
-    tw += ((q - qEm) / em.Cw) * (DT / 3600);
+    tw += ((q - qEm) / cw) * (DT / 3600);
     tIn += ((qEm - uaEff * (tIn - tOut) + house.pInt + sun) / house.C) * (DT / 3600);
 
     // --- Comfort statistics (true temperature, against the target of the moment) ---
@@ -476,7 +481,7 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
         ev.actual = Infinity; ev.window = (tS - ev.startS) / 3600; g14.events.push(ev); g14.open = null;
       }
     }
-    st.sumSq += e * e; st.n++;
+    st.sumSq += e * e; st.n++; st.tInSum += tIn;
     if (e > 0.5) st.over05 += DT / 3600;
     if (e < -0.5) st.under05 += DT / 3600;
     if (e > 0.5) {
@@ -623,16 +628,19 @@ async function simulate(variantName, emitterName, seed, flow = 'direct', opts = 
           metrics.priceDataAvailable = priceOpt.getPriceData().length > 0;
         }
         if (copOpt) {
-          const currentCop = on ? Math.round(cop * 10) / 10 : 0;
-          // 3.5.1: without a valid COP measurement (0) the optimizer is skipped
-          if (!opts.copGuard || currentCop > 0) {
-            const daily = opts.copGuard && !(copDay.prevRatio > 0) ? currentCop : copDay.prevRatio;
-            copAction = copOpt.calculateAction(currentCop, daily, Math.round(tOut * 10) / 10, sp);
-            if (!on && copAction.action === 'decrease') st.copDecreaseOff++;
-          }
+          // As the service: the COP of the day, the advice from the last complete run
+          const outdoor = Math.round(tOut * 10) / 10;
+          if (!on) copOpt.compressorStopped(Date.now());
+          copAction = copOpt.calculateAction(copDay.prevRatio, outdoor, sp, Date.now());
+          if (copAction) st.copActions[copAction.action]++;
           if (on) {
             copOpt.addMeasurement({
-              timestamp: Date.now(), outdoorTemp: Math.round(tOut * 10) / 10, supplyTemp: outletM, cop: currentCop, compressorFreq: 50,
+              timestamp: Date.now(),
+              outdoorTemp: outdoor,
+              setpoint: sp,
+              supplyTemp: outletM,
+              cop: Math.round(cop * 10) / 10,
+              electricPower: (q / cop) * 1000,
             });
           }
           // calculateCOPConfidence(): high buckets 1, medium 0,5, low 0
@@ -1035,7 +1043,7 @@ async function o4() {
  * without optimizers unless stated:
  *   1. shadow: the app advises, the heat pump keeps its own curve or setpoint
  *   2. closed loop with an app curve from the transfer table (HH/HL) or the floor preset 35/27
- *   3. compressor off with the COP optimizer on: before (COP 0 counts as too low) and after 3.5.1
+ *   3. COP optimizer off and on
  *   4. restart of the app halfway through the closed loop, against the same run without a restart
  */
 async function protocol() {
@@ -1121,22 +1129,22 @@ async function protocol() {
     row('Klassiek (referentie)', classic);
   }
 
-  // 3. COP 0 with the compressor off
+  // 3. COP optimizer off and on
   for (const [wName, shift] of WEATHER) {
-    console.log(`\n## 3. COP-optimalisatie aan, compressor uit; ${wName}; flow direct\n`);
-    console.log('app-stooklijn | versie | RMSE (°C) | uren < −0,5 /dag | verlaging bij compressor uit (cycli/dag) | setpoint min–max | starts/dag | kWh el/dag');
+    console.log(`\n## 3. COP-optimalisatie uit en aan; ${wName}; flow direct\n`);
+    console.log('app-stooklijn | COP-optimizer | RMSE (°C) | uren < −0,5 /dag | advies omlaag (cycli/dag) | setpoint min–max | starts/dag | kWh el/dag');
     console.log('--- | --- | --- | --- | --- | --- | --- | ---');
     for (const label of ['voorinstelling 35/27', 'HL5 33/28']) {
-      for (const [ver, guard] of [['3.5.0', false], ['3.5.1', true]]) {
+      for (const cop of [false, true]) {
         const runs = await runAll(variant, {
-          appCurve: CURVES[label], toutShift: shift, optim: { cop: true }, copGuard: guard,
+          appCurve: CURVES[label], toutShift: shift, optim: { cop },
         });
         const a = (fn) => avg(runs.map(fn));
         console.log([
-          label, ver,
+          label, cop ? 'aan' : 'uit',
           f(a((s) => Math.sqrt(s.sumSq / s.n)), 3),
           f(a((s) => s.under05 / DAYS)),
-          f(a((s) => s.copDecreaseOff / DAYS), 0),
+          f(a((s) => s.copActions.decrease / DAYS), 0),
           range(runs, (s) => s.spMin, (s) => s.spMax),
           f(a((s) => s.starts / DAYS), 1),
           f(a((s) => s.elKwh / DAYS)),
@@ -1169,6 +1177,59 @@ async function protocol() {
       `${Math.max(...rows.map((x) => x.d2))} / ${Math.max(...rows.map((x) => x.d24))}`,
       `${f(avg(rows.map((x) => x.r.rmseWindow)), 3)} / ${f(avg(rows.map((x) => x.ref.rmseWindow)), 3)}`,
     ].join(' | '));
+  }
+}
+
+/**
+ * ADR-072: the COP optimizer per compressor run against no COP optimizer, for the incremental ("klassiek")
+ * and the positional mode, with a good and a poor heat pump (share of Carnot) and per strategy.
+ * What counts: is the house colder than without the optimizer, and does the COP go up?
+ */
+async function copRuns() {
+  const WEATHER = { mild: 0, koud: -8 };
+  const names = process.env.COP_WEATHER ? [process.env.COP_WEATHER] : Object.keys(WEATHER);
+  for (const em of (process.argv[2] && process.argv[2] !== 'all' ? [process.argv[2]] : ['radiator', 'vloer'])) {
+    const preset = EMITTER_PRESETS[em === 'radiator' ? 'radiator' : 'floor'];
+    for (const wName of names) {
+      // The third case has short runs with a low COP at the start, as measured on a real heat pump
+      const CASES = [{ carnot: 0.45 }, { carnot: 0.35 }, {
+        carnot: 0.45, qMin: 4, cw: em === 'radiator' ? 0.15 : 1, startLoss: true,
+      }];
+      for (const heatPump of (process.env.COP_CASE ? [CASES[process.env.COP_CASE]] : CASES)) {
+        console.log([
+          `\n### COP-optimizer; ${EMITTERS[em].label}`,
+          `${wName}`,
+          `${f(100 * heatPump.carnot, 0)}% van Carnot${heatPump.startLoss ? ', korte runs met lage begin-COP' : ''}`,
+          `${DAYS} dagen, ${SEEDS.length} seeds\n`,
+        ].join('; '));
+        console.log('regeling | COP-optimizer | omlaag / omhoog (cycli/dag) | gem. binnen (°C) | RMSE (°C)'
+          + ' | uren < −0,5 /dag | koudste | starts/dag | kWh el/dag | COP | setpoint min–max');
+        console.log('--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---');
+        for (const [mode, name] of [['klassiek', 'incr. PI + coast (huidig)'], ['positioneel', 'pos. app O14']]) {
+          for (const strategy of [null, 'conservative', 'balanced', 'aggressive']) {
+            const runs = [];
+            for (const seed of SEEDS) {
+              runs.push(await simulate(name, em, seed, 'direct', {
+                Kp: preset.kp, Ti: preset.tiHours, bias: EMITTERS[em].curveBias, toutShift: WEATHER[wName], optim: { cop: !!strategy, strategy }, ...heatPump,
+              }));
+            }
+            const a = (fn) => avg(runs.map(fn));
+            console.log([
+              mode, strategy ?? 'uit',
+              `${f(a((s) => s.copActions.decrease / DAYS), 0)} / ${f(a((s) => s.copActions.increase / DAYS), 0)}`,
+              f(a((s) => s.tInSum / s.n)),
+              f(a((s) => Math.sqrt(s.sumSq / s.n)), 3),
+              f(a((s) => s.under05 / DAYS)),
+              f(Math.min(...runs.flatMap((s) => s.minUnder.slice(2)))),
+              f(a((s) => s.starts / DAYS), 1),
+              f(a((s) => s.elKwh / DAYS)),
+              f(a((s) => s.heatKwh / s.elKwh)),
+              `${Math.min(...runs.map((s) => s.spMin))}–${Math.max(...runs.map((s) => s.spMax))}`,
+            ].join(' | '));
+          }
+        }
+      }
+    }
   }
 }
 
@@ -1375,7 +1436,7 @@ async function o23() {
         const runs = [];
         for (const seed of SEEDS) {
           runs.push(await simulate('pos. app O14', em, seed, flow, {
-            Kp: preset.kp, Ti: preset.tiHours, bias: EMITTERS[em].curveBias, toutShift: shift, setback: false, roundHyst: 0.75, copGuard: true, optim, priorities, shiftRate,
+            Kp: preset.kp, Ti: preset.tiHours, bias: EMITTERS[em].curveBias, toutShift: shift, setback: false, roundHyst: 0.75, optim, priorities, shiftRate,
           }));
         }
         const a = (fn) => avg(runs.map(fn));
@@ -1680,6 +1741,8 @@ if (process.env.WINDDAYS) {
   o14();
 } else if (process.env.PROTOCOL) {
   protocol();
+} else if (process.env.COP) {
+  copRuns();
 } else if (process.env.O4) {
   o4();
 } else if (process.env.P4) {

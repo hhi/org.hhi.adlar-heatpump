@@ -26,6 +26,8 @@ export interface BuildingInsightTexts {
     nothingToDo: string;
     checkInsulation: string;
     startPreHeating: (hours: number) => string;
+    /** With a calculated time, which holds at the highest measured heating power */
+    startPreHeatingFullPower: (hours: number) => string;
     startPreHeatingEarly: string;
     storageUseless: string;
     storageLimited: string;
@@ -52,8 +54,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       extremely_slow_response: 'Extreem langzaam (~32 uur voor 2°C)',
     },
     preHeatOther: (hours) => `~${hours} uur voor 2°C`,
-    preHeatNow: (outdoor, hours) => `Ongeveer ${hours} uur voor 2°C (bij ${outdoor}°C buiten)`,
-    preHeatNowLong: (outdoor) => `2 dagen of langer voor 2°C (bij ${outdoor}°C buiten)`,
+    preHeatNow: (outdoor, hours) => `Ongeveer ${hours} uur voor 2°C, bij ${outdoor}°C buiten en vol vermogen`,
+    preHeatNowLong: (outdoor) => `2 dagen of langer voor 2°C, bij ${outdoor}°C buiten en vol vermogen`,
     buffer: { small: 'Kleine buffer', medium: 'Gem. buffer', large: 'Grote buffer' },
     loss: { high: 'Veel verlies', medium: 'Gem. verlies', low: 'Weinig verlies' },
     addDynamicPricing: ' • Voeg dynamische prijzen toe',
@@ -65,6 +67,7 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       nothingToDo: 'Je hoeft niets te doen.',
       checkInsulation: 'Laat de isolatie van dak, muren en ramen controleren.',
       startPreHeating: (hours) => `Begin ongeveer ${hours} uur van tevoren met verwarmen voor 2 °C warmer.`,
+      startPreHeatingFullPower: (hours) => `Begin ongeveer ${hours} uur van tevoren met verwarmen op vol vermogen voor 2 °C warmer.`,
       startPreHeatingEarly: 'Begin ruim op tijd met verwarmen: 2 °C warmer duurt bij dit weer 2 dagen of langer.',
       storageUseless: 'Warmte vooraf opslaan heeft weinig zin.',
       storageLimited: 'Warmte vooraf opslaan levert weinig op.',
@@ -89,8 +92,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       extremely_slow_response: 'Extremely slow (~32 hours for 2°C)',
     },
     preHeatOther: (hours) => `~${hours} hours for 2°C`,
-    preHeatNow: (outdoor, hours) => `About ${hours} ${hours === 1 ? 'hour' : 'hours'} for 2°C (at ${outdoor}°C outside)`,
-    preHeatNowLong: (outdoor) => `2 days or more for 2°C (at ${outdoor}°C outside)`,
+    preHeatNow: (outdoor, hours) => `About ${hours} ${hours === 1 ? 'hour' : 'hours'} for 2°C, at ${outdoor}°C outside and full power`,
+    preHeatNowLong: (outdoor) => `2 days or more for 2°C, at ${outdoor}°C outside and full power`,
     buffer: { small: 'Small buffer', medium: 'Med. buffer', large: 'Large buffer' },
     loss: { high: 'High loss', medium: 'Med. loss', low: 'Low loss' },
     addDynamicPricing: ' • Add dynamic pricing',
@@ -102,6 +105,7 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       nothingToDo: 'You do not need to do anything.',
       checkInsulation: 'Have the insulation of the roof, walls and windows checked.',
       startPreHeating: (hours) => `Start heating about ${hours} ${hours === 1 ? 'hour' : 'hours'} ahead to get 2 °C warmer.`,
+      startPreHeatingFullPower: (hours) => `Start heating at full power about ${hours} ${hours === 1 ? 'hour' : 'hours'} ahead to get 2 °C warmer.`,
       startPreHeatingEarly: 'Start heating well ahead: getting 2 °C warmer takes 2 days or more in this weather.',
       storageUseless: 'Storing heat in advance is of little use.',
       storageLimited: 'Storing heat in advance gains little.',
@@ -126,8 +130,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       extremely_slow_response: 'Extrem langsam (~32 Std. für 2°C)',
     },
     preHeatOther: (hours) => `~${hours} Std. für 2°C`,
-    preHeatNow: (outdoor, hours) => `Etwa ${hours} Std. für 2°C (bei ${outdoor}°C außen)`,
-    preHeatNowLong: (outdoor) => `2 Tage oder länger für 2°C (bei ${outdoor}°C außen)`,
+    preHeatNow: (outdoor, hours) => `Etwa ${hours} Std. für 2°C, bei ${outdoor}°C außen und voller Leistung`,
+    preHeatNowLong: (outdoor) => `2 Tage oder länger für 2°C, bei ${outdoor}°C außen und voller Leistung`,
     buffer: { small: 'Kleiner Puffer', medium: 'Mittl. Puffer', large: 'Großer Puffer' },
     loss: { high: 'Hoher Verlust', medium: 'Mittl. Verlust', low: 'Geringer Verlust' },
     addDynamicPricing: ' • Dynamische Preise hinzufügen',
@@ -139,6 +143,7 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       nothingToDo: 'Sie müssen nichts tun.',
       checkInsulation: 'Lassen Sie die Dämmung von Dach, Wänden und Fenstern prüfen.',
       startPreHeating: (hours) => `Beginnen Sie etwa ${hours} ${hours === 1 ? 'Stunde' : 'Stunden'} vorher mit dem Heizen, um 2 °C wärmer zu werden.`,
+      startPreHeatingFullPower: (hours) => `Beginnen Sie etwa ${hours} ${hours === 1 ? 'Stunde' : 'Stunden'} vorher, mit voller Leistung zu heizen, um 2 °C wärmer zu werden.`,
       startPreHeatingEarly: 'Beginnen Sie frühzeitig mit dem Heizen: 2 °C wärmer dauert bei diesem Wetter 2 Tage oder länger.',
       storageUseless: 'Wärme im Voraus zu speichern ist kaum sinnvoll.',
       storageLimited: 'Wärme im Voraus zu speichern bringt wenig.',
@@ -163,8 +168,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       extremely_slow_response: 'Extrêmement lent (~32 h pour 2°C)',
     },
     preHeatOther: (hours) => `~${hours} h pour 2°C`,
-    preHeatNow: (outdoor, hours) => `Environ ${hours} h pour 2°C (à ${outdoor}°C dehors)`,
-    preHeatNowLong: (outdoor) => `2 jours ou plus pour 2°C (à ${outdoor}°C dehors)`,
+    preHeatNow: (outdoor, hours) => `Environ ${hours} h pour 2°C, à ${outdoor}°C dehors et à pleine puissance`,
+    preHeatNowLong: (outdoor) => `2 jours ou plus pour 2°C, à ${outdoor}°C dehors et à pleine puissance`,
     buffer: { small: 'Petit tampon', medium: 'Tampon moyen', large: 'Grand tampon' },
     loss: { high: 'Pertes élevées', medium: 'Pertes moyennes', low: 'Pertes faibles' },
     addDynamicPricing: ' • Ajoutez des prix dynamiques',
@@ -176,6 +181,7 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
       nothingToDo: 'Vous n\'avez rien à faire.',
       checkInsulation: 'Faites contrôler l\'isolation du toit, des murs et des fenêtres.',
       startPreHeating: (hours) => `Commencez à chauffer environ ${hours} ${hours === 1 ? 'heure' : 'heures'} à l'avance pour gagner 2 °C.`,
+      startPreHeatingFullPower: (hours) => `Commencez à chauffer à pleine puissance environ ${hours} ${hours === 1 ? 'heure' : 'heures'} à l'avance pour gagner 2 °C.`,
       startPreHeatingEarly: 'Commencez à chauffer bien à l\'avance : gagner 2 °C prend 2 jours ou plus par ce temps.',
       storageUseless: 'Stocker de la chaleur à l\'avance n\'est guère utile.',
       storageLimited: 'Stocker de la chaleur à l\'avance rapporte peu.',

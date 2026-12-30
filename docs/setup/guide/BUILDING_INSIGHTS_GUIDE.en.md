@@ -219,8 +219,8 @@ No pre-heating insight is shown when τ is above 250 hours (e.g. a passive house
 
 **With measured power (from 3.6.0):** after one day of power measurements the app also uses
 the outdoor temperature and the heat pump's highest hourly mean power of the past week. From
-3.19.2 the insight then names only the calculated time for 2 °C at the current weather, for
-example `About 14 hours for 2°C (at 5°C outside)`. The table above applies only while that time
+3.19.3 the insight then names only the calculated time for 2 °C at the current weather, for
+example `About 14 hours for 2°C, at 5°C outside and full power`. The table above applies only while that time
 cannot be calculated yet.
 
 - The trigger "Pre-heating time recommendation" and the action card "Calculate pre-heat

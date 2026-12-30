@@ -1,5 +1,5 @@
 /**
- * 3.19.2: radiation from a Flow or weather service is limited to what a clear sky gives. The expected
+ * 3.19.3: radiation from a Flow or weather service is limited to what a clear sky gives. The expected
  * values come from the sun's height in an almanac and the usual clear sky values for the Netherlands.
  */
 

@@ -219,8 +219,8 @@ Bei τ über 250 Stunden (z. B. Passivhaus) erscheint keine Vorheiz-Erkenntnis.
 
 **Mit gemessener Leistung (ab 3.6.0):** nach einem Tag mit Leistungsmessungen rechnet die App
 auch mit der Außentemperatur und der höchsten stündlichen Durchschnittsleistung der
-Wärmepumpe in der vergangenen Woche. Ab 3.19.2 nennt die Erkenntnis dann nur die berechnete
-Zeit für 2 °C beim aktuellen Wetter, zum Beispiel `Etwa 14 Std. für 2°C (bei 5°C außen)`. Die
+Wärmepumpe in der vergangenen Woche. Ab 3.19.3 nennt die Erkenntnis dann nur die berechnete
+Zeit für 2 °C beim aktuellen Wetter, zum Beispiel `Etwa 14 Std. für 2°C, bei 5°C außen und voller Leistung`. Die
 Tabelle oben gilt nur, solange sich diese Zeit noch nicht berechnen lässt.
 
 - Der Trigger „Vorheizzeit-Empfehlung" und die Aktionskarte „Vorheiz-Dauer berechnen"

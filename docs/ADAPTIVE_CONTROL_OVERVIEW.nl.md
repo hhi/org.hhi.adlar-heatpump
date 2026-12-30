@@ -30,7 +30,7 @@ De Adlar app leert nu **zelf** hoe jouw woning zich gedraagt en past automatisch
 - **Oplossing**: PI-controller met voorspelling → binnentemperatuur blijft binnen ±0.3°C
 
 ### 2. Lagere Energierekening
-- **COP Optimalisatie**: Leert optimale aanvoertemperatuur per buitentemperatuur → €200-300/jaar
+- **COP Optimalisatie**: Leert optimale aanvoertemperatuur per buitentemperatuur
 - **Prijsoptimalisatie**: Verwarmt vooraf tijdens goedkope uren → €400-600/jaar
 
 ### 3. Slimmer Gebouwmodel (v2.6.0+)

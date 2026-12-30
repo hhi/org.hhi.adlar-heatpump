@@ -219,9 +219,9 @@ Aucun aperçu de préchauffage n'apparaît lorsque τ dépasse 250 heures (par e
 
 **Avec la puissance mesurée (à partir de 3.6.0) :** après une journée de mesures de puissance,
 l'app tient aussi compte de la température extérieure et de la puissance moyenne horaire la
-plus élevée de la pompe à chaleur au cours de la semaine passée. À partir de 3.19.2, l'aperçu
+plus élevée de la pompe à chaleur au cours de la semaine passée. À partir de 3.19.3, l'aperçu
 indique alors uniquement le temps calculé pour 2 °C avec la météo actuelle, par exemple
-`Environ 14 h pour 2°C (à 5°C dehors)`. Le tableau ci-dessus ne s'applique que tant que ce temps
+`Environ 14 h pour 2°C, à 5°C dehors et à pleine puissance`. Le tableau ci-dessus ne s'applique que tant que ce temps
 ne peut pas encore être calculé.
 
 - Le déclencheur « Recommandation d'heure de préchauffage » et la carte d'action « Calculer

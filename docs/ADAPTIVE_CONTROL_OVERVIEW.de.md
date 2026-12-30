@@ -30,7 +30,7 @@ Die Adlar App **lernt** jetzt, wie sich Ihr Zuhause verhält und passt die Wärm
 - **Lösung**: PI-Regler mit Vorhersage → Raumtemperatur bleibt innerhalb ±0.3°C
 
 ### 2. Niedrigere Energierechnungen
-- **COP-Optimierung**: Lernt optimale Vorlauftemperatur pro Außentemperatur → €200-300/Jahr
+- **COP-Optimierung**: Lernt optimale Vorlauftemperatur pro Außentemperatur
 - **Preisoptimierung**: Heizt vor während günstiger Stunden → €400-600/Jahr
 
 ### 3. Intelligenteres Gebäudemodell (v2.6.0+)

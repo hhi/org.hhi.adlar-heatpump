@@ -130,10 +130,16 @@ for (const [name, Service] of DRIVERS) {
 
   test(`${name}: the strategy sets the step below the minimum COP`, async () => {
     const service = new Service({ device: createDevice({ cop_strategy: 'aggressive' }), logger: () => {} });
-    const action = await service.copOptimizer.calculateAction(2.0, 2.0, 5, 40);
+    const now = Date.UTC(2026, 11, 1);
+    service.copOptimizer.restoreState({
+      history: [{
+        timestamp: now, outdoorTemp: 5, setpoint: 40, cop: 2, minutes: 40,
+      }],
+    });
+    const action = service.copOptimizer.calculateAction(2.0, 5, 40, now);
     assert.strictEqual(action.magnitude, 3, 'aggressive: 3 °C lower');
     await service.onSettings({}, { cop_strategy: 'balanced' }, ['cop_strategy']);
-    const balanced = await service.copOptimizer.calculateAction(2.0, 2.0, 5, 40);
+    const balanced = service.copOptimizer.calculateAction(2.0, 5, 40, now);
     assert.strictEqual(balanced.magnitude, 2, 'balanced: 2 °C lower');
   });
 }

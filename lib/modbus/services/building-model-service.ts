@@ -22,7 +22,7 @@ import {
 } from '../../shared/adaptive/building-model-learner';
 import { isTransientBlockingKey, shouldShowBlocked } from '../../shared/adaptive/building-model-blocking';
 import { HeatingPowerHistory } from '../../shared/adaptive/heating-power-history';
-import { ModelHistory } from '../../shared/adaptive/model-history';
+import { ModelHistory, type ModelParameters } from '../../shared/adaptive/model-history';
 import { limitToClearSky } from '../../shared/utils/clear-sky';
 import { EmitterDelayTracker, EMITTER_DELAY_SETTING_KEYS } from '../../shared/adaptive/emitter-delay-tracker';
 import type { PreHeatConditions } from '../../shared/utils/preheat-calculator';
@@ -88,7 +88,7 @@ export class BuildingModelService {
   private static readonly POWER_HISTORY_STORE_KEY = 'preheat_power_history';
   private powerHistory = new HeatingPowerHistory();
   private static readonly MODEL_HISTORY_STORE_KEY = 'preheat_model_history';
-  private modelHistory = new ModelHistory(); // G19: the learned model per hour, for the median over a week
+  private modelHistory = new ModelHistory(); // G19: the learned model per hour, for the mean over a day and the median over a week
   /** ADR-066: emitter delay (start value from the settings, learned from the samples) */
   private emitterDelay: EmitterDelayTracker;
 
@@ -169,7 +169,7 @@ export class BuildingModelService {
     await this._applyEmitterDelay();
 
     // ADR-062 A6: a restored model above 70% does not fire the milestone again
-    this.lastConfidence = this.getStableModel().confidence;
+    this.lastConfidence = this.learner.getModel().confidence;
 
     // Update capabilities with current model
     await this.updateModelCapabilities();
@@ -403,7 +403,7 @@ export class BuildingModelService {
    * Update device capabilities with current building model
    */
   private async updateModelCapabilities(): Promise<void> {
-    const model = this.getStableModel();
+    const model = this.getDisplayModel();
     const state = this.learner.getState();
 
     // v2.8.1: 3-state status model: BLOCKED → LEARNING → learned
@@ -596,7 +596,7 @@ export class BuildingModelService {
 
   /** ADR-062 A6: a reset or soft reset makes the 70% milestone fire again on the next crossing. */
   private async _clearMilestone(): Promise<void> {
-    this.lastConfidence = this.getStableModel().confidence;
+    this.lastConfidence = this.learner.getModel().confidence;
     await this.device.setStoreValue(BuildingModelService.MILESTONE_STORE_KEY, false);
   }
 
@@ -689,22 +689,33 @@ export class BuildingModelService {
   }
 
   /**
-   * The model that the app shows and uses: the median over the past week (G19, 3.19.2). The momentary
-   * values of the learner sway too much to base advice on. While less than a day is known, the
-   * momentary model. The confidence is lowered by the uncertainty that remains.
+   * The model that the app shows: the median over the past week. The momentary values of the learner
+   * sway too much to show. While less than a day is known, the momentary model. Learning and heating
+   * control use the learner itself.
    */
-  public getStableModel(): BuildingModel {
+  public getDisplayModel(): BuildingModel {
     const model = this.learner.getModel();
     const median = this.modelHistory.getMedian(Date.now());
     if (!median) return model;
     return {
+      ...model,
       C: median.C,
       UA: median.UA,
       g: median.g ?? model.g,
       pInt: median.pInt,
       tau: median.C / median.UA,
-      confidence: model.confidence * (1 - median.uncertainty),
     };
+  }
+
+  /**
+   * G19: the model for the pre-heat estimate. The mean over the past day, so the outcome does not
+   * follow the daily pattern of the learned values; the momentary model while the day is not full.
+   */
+  public getPreHeatModel(): ModelParameters {
+    const mean = this.modelHistory.getMean(Date.now());
+    if (mean) return mean;
+    const { C, UA, pInt } = this.learner.getModel();
+    return { C, UA, pInt };
   }
 
   /**
@@ -717,7 +728,7 @@ export class BuildingModelService {
     // @ts-expect-error - Accessing MyDevice.getOutdoorTemperatureWithFallback() (not in Homey.Device base type)
     const outdoorTemp = this.device.getOutdoorTemperatureWithFallback() as number | null;
     if (outdoorTemp === null || outdoorTemp === undefined) return null;
-    const model = this.getStableModel();
+    const model = this.getPreHeatModel();
     return {
       UA: model.UA, pInt: model.pInt, outdoorTemp, maxHeatingPowerKw,
     };
@@ -754,7 +765,7 @@ export class BuildingModelService {
     targetIndoorTemp: number;
     outdoorTemp: number;
   }): { adjustment: number; reason: string; priority: 'low' | 'medium' | 'high' } {
-    const model = this.getStableModel();
+    const model = this.learner.getModel();
 
     // Check confidence - if too low, return no adjustment
     if (model.confidence < 50) {
@@ -1034,7 +1045,7 @@ export class BuildingModelService {
     const outdoorTemp = this.device.getOutdoorTemperatureWithFallback();
 
     // Get model state
-    const model = this.getStableModel();
+    const model = this.getDisplayModel();
     const state = this.learner.getState();
 
     // Determine blocking reason
@@ -1088,7 +1099,7 @@ export class BuildingModelService {
   public async getDiagnostics(): Promise<object> {
     const status = await this.getDiagnosticStatus();
     const state = this.learner.getState();
-    const model = this.getStableModel();
+    const model = this.getDisplayModel();
 
     // Determine learning status
     // v3.4.3: a blocking reason counts only when insights would show it (transient reasons

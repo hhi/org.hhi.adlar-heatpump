@@ -10,7 +10,7 @@
  * - Find the set temperature with the best COP for each outdoor temperature
  * - Recommend a lower set temperature when that was more efficient, never a higher one
  *
- * v3.19.2: whole runs instead of single measurements. The COP is low during the first minutes of a
+ * v3.19.3: whole runs instead of single measurements. The COP is low during the first minutes of a
  * run, when the water is still cool, so single measurements made a high temperature look efficient.
  * The runs are grouped by the set temperature, because that is what the advice changes; the measured
  * supply temperature rises several degrees above it.
@@ -99,6 +99,10 @@ export class COPOptimizer {
   static readonly MIN_RUNS = 5;
   static readonly MEDIUM_CONFIDENCE_RUNS = 10;
   static readonly HIGH_CONFIDENCE_RUNS = 20;
+  /** An older run says nothing about today */
+  static readonly MAX_ADVICE_AGE_HOURS = 24;
+  /** With a larger difference in outdoor temperature (°C) the last run is not comparable */
+  static readonly SAME_WEATHER = 2;
 
   private history: COPRun[] = [];
   private openRun: OpenRun | null = null;
@@ -284,99 +288,72 @@ export class COPOptimizer {
   }
 
   /**
-   * Calculate recommended action based on current COP performance
+   * Advice from the COP of the last complete run: a lower set temperature, or nothing.
+   *
+   * The COP of a single moment is low at the start and the end of every run, so it says nothing about the
+   * set temperature. The advice has a fixed goal, at most one step below the set temperature of that run:
+   * it is reached once and does not grow with every control cycle until the next run is known.
+   *
+   * @returns null without a recent run
    */
   public calculateAction(
-    currentCOP: number,
     dailyCOP: number,
     outdoorTemp: number,
-    currentSupplyTemp: number,
-  ): COPAction {
-    // Check if COP is below minimum acceptable
-    if (currentCOP < this.config.minAcceptableCOP) {
-      // COP too low - try to improve
-      const optimalSupply = this.getOptimalSupplyTemp(outdoorTemp);
+    currentSetpoint: number,
+    now: number,
+  ): COPAction | null {
+    const run = this.history[this.history.length - 1];
+    if (!run || now - run.timestamp > COPOptimizer.MAX_ADVICE_AGE_HOURS * 3600000) return null;
 
-      if (optimalSupply && currentSupplyTemp - optimalSupply > 2) {
-        // Earlier runs with a lower temperature were more efficient
-        const adjustment = this.calculateAdjustment(currentSupplyTemp, optimalSupply, this.config.strategy);
+    const { minAcceptableCOP, targetCOP, strategy } = this.config;
+    const cop = run.cop.toFixed(1);
+    const maintain = (reason: string): COPAction => ({
+      action: 'maintain', magnitude: 0, priority: 'low', reason, currentCOP: run.cop, targetCOP,
+    });
 
-        return {
-          action: 'decrease',
-          magnitude: Math.abs(adjustment),
-          priority: 'high',
-          reason:
-            `COP ${currentCOP.toFixed(1)} below minimum ${this.config.minAcceptableCOP}. `
-            + `Historical optimal at ${outdoorTemp}°C is ${optimalSupply}°C supply`,
-          currentCOP,
-          targetCOP: this.config.targetCOP,
-        };
-      }
-
-      // No historical data, use heuristic: lower supply = higher COP
-      const adjustment = this.config.strategy === 'aggressive' ? -3 : -2;
-
-      return {
-        action: 'decrease',
-        magnitude: Math.abs(adjustment),
-        priority: 'high',
-        reason: `COP ${currentCOP.toFixed(1)} below minimum. Reducing supply temp to improve efficiency`,
-        currentCOP,
-        targetCOP: this.config.targetCOP,
-      };
+    const daily = dailyCOP > 0 ? dailyCOP : run.cop;
+    const belowMinimum = run.cop < minAcceptableCOP;
+    if (!belowMinimum && (run.cop >= targetCOP || daily >= targetCOP)) {
+      return maintain(`COP ${cop} of the last run is acceptable (target: ${targetCOP})`);
     }
 
-    // COP acceptable but check if we can do better
-    if (currentCOP < this.config.targetCOP && dailyCOP < this.config.targetCOP) {
-      // Calculate normalized position within medium zone (0 = at minimum, 1 = at target)
-      const range = this.config.targetCOP - this.config.minAcceptableCOP;
-      const position = (currentCOP - this.config.minAcceptableCOP) / range;
-
-      // Determine sub-priority: closer to minimum = higher priority
-      let subPriority: 'medium-high' | 'medium' | 'medium-low';
+    // The closer to the minimum, the higher the priority and the smaller the difference that counts
+    let priority: COPAction['priority'] = 'high';
+    let threshold = 2;
+    if (!belowMinimum) {
+      const position = (run.cop - minAcceptableCOP) / (targetCOP - minAcceptableCOP);
       if (position < 0.33) {
-        subPriority = 'medium-high';
+        priority = 'medium-high';
       } else if (position < 0.67) {
-        subPriority = 'medium';
+        priority = 'medium';
+        threshold = 2.5;
       } else {
-        subPriority = 'medium-low';
-      }
-
-      const optimalSupply = this.getOptimalSupplyTemp(outdoorTemp);
-
-      // Lower threshold for higher sub-priority (medium-high: 2°C, medium: 2.5°C, medium-low: 3°C)
-      const thresholdMap: Record<'medium-high' | 'medium' | 'medium-low', number> = {
-        'medium-high': 2,
-        medium: 2.5,
-        'medium-low': 3,
-      };
-      const threshold = thresholdMap[subPriority];
-
-      // v3.19.2: only downwards; a higher temperature costs efficiency and is up to the room control
-      if (optimalSupply && currentSupplyTemp - optimalSupply > threshold) {
-        const adjustment = this.calculateAdjustment(currentSupplyTemp, optimalSupply, this.config.strategy);
-
-        return {
-          action: 'decrease',
-          magnitude: Math.abs(adjustment),
-          priority: subPriority,
-          reason:
-            `COP ${currentCOP.toFixed(1)} below target ${this.config.targetCOP} (priority: ${subPriority}). `
-            + 'Optimizing toward historical best',
-          currentCOP,
-          targetCOP: this.config.targetCOP,
-        };
+        priority = 'medium-low';
+        threshold = 3;
       }
     }
 
-    // COP is good - maintain
+    let step = COPOptimizer.getStep(strategy);
+    const optimal = this.getOptimalSupplyTemp(outdoorTemp);
+    let goal: number;
+    let reason: string;
+    if (optimal !== null && currentSetpoint - optimal > threshold) {
+      goal = Math.max(optimal, run.setpoint - step);
+      reason = `COP ${cop} of the last run below ${belowMinimum ? `minimum ${minAcceptableCOP}` : `target ${targetCOP}`}. `
+        + `Runs at ${optimal}°C were more efficient at ${outdoorTemp}°C outside`;
+    } else if (belowMinimum && Math.abs(outdoorTemp - run.outdoorTemp) <= COPOptimizer.SAME_WEATHER) {
+      // Nothing better known: cooler water costs less electricity
+      step = Math.max(2, step);
+      goal = run.setpoint - step;
+      reason = `COP ${cop} of the last run below minimum ${minAcceptableCOP}. Reducing supply temp to improve efficiency`;
+    } else {
+      return maintain(`COP ${cop} of the last run, no more efficient temperature known`);
+    }
+
+    const magnitude = Math.min(step, currentSetpoint - Math.max(goal, this.config.minSupplyTemp));
+    if (magnitude <= 0) return maintain(`COP ${cop} of the last run, temperature already lowered`);
     return {
-      action: 'maintain',
-      magnitude: 0,
-      priority: 'low',
-      reason: `COP ${currentCOP.toFixed(1)} is acceptable (target: ${this.config.targetCOP})`,
-      currentCOP,
-      targetCOP: this.config.targetCOP,
+      action: 'decrease', magnitude, priority, reason, currentCOP: run.cop, targetCOP,
     };
   }
 
@@ -388,22 +365,10 @@ export class COPOptimizer {
     return this.optimalSettings.get(bucket) || null;
   }
 
-  /**
-   * Calculate adjustment magnitude based on strategy
-   */
-  private calculateAdjustment(current: number, optimal: number, strategy: string): number {
-    const diff = optimal - current;
-
-    switch (strategy) {
-      case 'conservative':
-        return Math.sign(diff) * Math.min(Math.abs(diff), 1);
-      case 'balanced':
-        return Math.sign(diff) * Math.min(Math.abs(diff), 2);
-      case 'aggressive':
-        return Math.sign(diff) * Math.min(Math.abs(diff), 3);
-      default:
-        return Math.sign(diff) * Math.min(Math.abs(diff), 2);
-    }
+  /** Largest step per run (°C) */
+  private static getStep(strategy: COPOptimizerConfig['strategy']): number {
+    if (strategy === 'conservative') return 1;
+    return strategy === 'aggressive' ? 3 : 2;
   }
 
   /**
@@ -506,7 +471,7 @@ export class COPOptimizer {
   }
 
   /**
-   * Restore state from persistence. Single measurements from before 3.19.2 are dropped: they cannot be
+   * Restore state from persistence. Single measurements from before 3.19.3 are dropped: they cannot be
    * combined into runs, and what was learned from them is wrong.
    */
   public restoreState(state: { history?: unknown[]; optimalSettings?: unknown }): void {
