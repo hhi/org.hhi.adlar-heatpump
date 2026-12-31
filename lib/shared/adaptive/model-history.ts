@@ -1,13 +1,11 @@
 /**
  * Model History (G19)
  *
- * Keeps the mean of the learned building model (C, UA, P_int) per clock hour for the past day.
- * The learned values follow a daily pattern: the time constant drops by a fifth within an hour
- * on afternoons and recovers overnight. The pre-heat estimate uses the mean over the day, so
- * its outcome does not depend on the hour at which it is asked.
- *
- * C, UA and P_int are averaged together: the estimate uses all three, and a mean time constant
- * next to a momentary UA describes a building that does not exist.
+ * Keeps the mean of the learned building model (C, UA, g, P_int) per clock hour for the past week.
+ * The learned values follow a daily pattern, and they sway for days when something unknown heats or
+ * cools the house: the heat loss of the same house can differ by a factor of three within a week.
+ * The median over the week stays close to the real value, and is what the app shows. The pre-heat
+ * estimate uses the mean over a day; the learner and the heating control use the momentary values.
  *
  * @module lib/shared/adaptive/model-history
  */
@@ -19,6 +17,8 @@ export interface ModelParameters {
   UA: number;
   /** Internal heat gains (kW) */
   pInt: number;
+  /** Solar gain factor; missing in hours that were stored before 3.19.3 */
+  g?: number;
 }
 
 export interface HourlyModelEntry extends ModelParameters {
@@ -39,12 +39,24 @@ function isValidModel(m: unknown): m is ModelParameters {
   return Number.isFinite(C) && C > 0 && Number.isFinite(UA) && UA > 0 && Number.isFinite(pInt);
 }
 
+function round(value: number, decimals: number): number {
+  return Number(value.toFixed(decimals));
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 export class ModelHistory {
-  /** One day of hours */
-  static readonly MAX_HOURS = 24;
+  /** One week of hours, for the median */
+  static readonly MAX_HOURS = 7 * 24;
+  /** One day of hours, for the mean */
+  static readonly DAY_HOURS = 24;
   /** An hour counts with at least half of its twelve 5-minute samples */
   static readonly MIN_SAMPLES_PER_HOUR = 6;
-  /** With fewer hours the mean leans on one part of the day; the caller keeps the momentary model */
+  /** With fewer hours the outcome leans on one part of the day; the caller keeps the momentary model */
   static readonly MIN_HOURS = 18;
 
   private hours: HourlyModelEntry[] = [];
@@ -64,12 +76,14 @@ export class ModelHistory {
     }
     if (!this.current) {
       this.current = {
-        hour, C: 0, UA: 0, pInt: 0, count: 0,
+        hour, C: 0, UA: 0, pInt: 0, g: 0, count: 0,
       };
     }
     this.current.C += model.C;
     this.current.UA += model.UA;
     this.current.pInt += model.pInt;
+    this.current.g = this.current.g === undefined || !Number.isFinite(model.g)
+      ? undefined : this.current.g + (model.g as number);
     this.current.count++;
 
     this.prune(hour);
@@ -80,11 +94,32 @@ export class ModelHistory {
    * Mean model over the completed hours of the past day, or null with fewer than MIN_HOURS hours.
    */
   getMean(nowMs: number): ModelParameters | null {
-    const nowHour = Math.floor(nowMs / MS_PER_HOUR);
-    const recent = this.hours.filter((h) => h.hour >= nowHour - ModelHistory.MAX_HOURS && h.hour <= nowHour);
-    if (recent.length < ModelHistory.MIN_HOURS) return null;
+    const recent = this.getRecent(nowMs, ModelHistory.DAY_HOURS);
+    if (!recent) return null;
     const mean = (pick: (h: HourlyModelEntry) => number) => recent.reduce((sum, h) => sum + pick(h), 0) / recent.length;
     return { C: mean((h) => h.C), UA: mean((h) => h.UA), pInt: mean((h) => h.pInt) };
+  }
+
+  /**
+   * Median model over the completed hours of the past week, or null with fewer than MIN_HOURS hours.
+   * The median of each parameter separately: one disturbed day hardly moves it.
+   */
+  getMedian(nowMs: number): ModelParameters | null {
+    const recent = this.getRecent(nowMs, ModelHistory.MAX_HOURS);
+    if (!recent) return null;
+    const solarGain = recent.map((h) => h.g).filter((g): g is number => typeof g === 'number');
+    return {
+      C: median(recent.map((h) => h.C)),
+      UA: median(recent.map((h) => h.UA)),
+      pInt: median(recent.map((h) => h.pInt)),
+      ...(solarGain.length >= ModelHistory.MIN_HOURS ? { g: median(solarGain) } : {}),
+    };
+  }
+
+  private getRecent(nowMs: number, hours: number): HourlyModelEntry[] | null {
+    const nowHour = Math.floor(nowMs / MS_PER_HOUR);
+    const recent = this.hours.filter((h) => h.hour >= nowHour - hours && h.hour <= nowHour);
+    return recent.length < ModelHistory.MIN_HOURS ? null : recent;
   }
 
   getHourCount(): number {
@@ -114,7 +149,7 @@ export class ModelHistory {
       ? state.hours
         .filter((h): h is HourlyModelEntry => isValidModel(h) && Number.isFinite((h as HourlyModelEntry).hour))
         .map((h) => ({
-          hour: h.hour, C: h.C, UA: h.UA, pInt: h.pInt,
+          hour: h.hour, C: h.C, UA: h.UA, pInt: h.pInt, ...(Number.isFinite(h.g) ? { g: h.g } : {}),
         }))
       : [];
     this.hours.sort((a, b) => a.hour - b.hour);
@@ -123,7 +158,7 @@ export class ModelHistory {
     this.current = c && Number.isFinite(c.hour) && Number.isFinite(c.count) && c.count > 0
       && isValidModel({ C: c.C / c.count, UA: c.UA / c.count, pInt: c.pInt / c.count })
       ? {
-        hour: c.hour, C: c.C, UA: c.UA, pInt: c.pInt, count: c.count,
+        hour: c.hour, C: c.C, UA: c.UA, pInt: c.pInt, g: Number.isFinite(c.g) ? c.g : undefined, count: c.count,
       }
       : null;
     return this.hours.length > 0 || this.current !== null;
@@ -133,8 +168,13 @@ export class ModelHistory {
     const c = this.current;
     this.current = null;
     if (!c || c.count < ModelHistory.MIN_SAMPLES_PER_HOUR) return false;
+    // Rounded: a week of hours is written to the store every hour
     this.hours.push({
-      hour: c.hour, C: c.C / c.count, UA: c.UA / c.count, pInt: c.pInt / c.count,
+      hour: c.hour,
+      C: round(c.C / c.count, 2),
+      UA: round(c.UA / c.count, 4),
+      pInt: round(c.pInt / c.count, 3),
+      ...(c.g === undefined ? {} : { g: round(c.g / c.count, 3) }),
     });
     return true;
   }

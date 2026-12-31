@@ -30,7 +30,7 @@ The Adlar app now **learns** how your home behaves and automatically adjusts the
 - **Solution**: PI controller with prediction → indoor temperature stays within ±0.3°C
 
 ### 2. Lower Energy Bills
-- **COP Optimization**: Learns optimal supply temperature per outdoor temperature → €200-300/year
+- **COP Optimization**: Learns optimal supply temperature per outdoor temperature
 - **Price Optimization**: Pre-heats during cheap hours → €400-600/year
 
 ### 3. Smarter Building Model (v2.6.0+)

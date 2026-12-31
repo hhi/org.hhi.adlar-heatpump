@@ -28,6 +28,7 @@
  */
 
 import { startOfLocalDay } from '../../shared/utils/time-format';
+import { calculateDayAdvantage } from '../../shared/adaptive/price-day-advantage';
 
 export enum PriceCategory {
   VERY_LOW = 'very_low',
@@ -142,12 +143,14 @@ export class EnergyPriceOptimizer {
 
   // v3.11.0: automatic thresholds — window (hours each side), minimum prices, minimum spread (€/kWh, raw)
   public static readonly AUTO_THRESHOLDS = { WINDOW_HOURS: 12, MIN_SAMPLES: 12, MIN_SPREAD: 0.03 };
+  /** Hours kept after they have ended: a whole day, also when the clock goes back */
+  private static readonly RECENT_HOURS = 25;
 
   private config: EnergyOptimizerConfig;
   private priceData: PriceData[] = [];
   private lastFetch: number = 0;
 
-  // v3.11.0: threshold mode and the prices of hours that have ended (max WINDOW_HOURS back)
+  // v3.11.0: threshold mode and the prices of hours that have ended (max RECENT_HOURS back)
   private thresholdMode: PriceThresholdMode = 'fixed';
   private recentPrices: PriceData[] = [];
   private lastThresholdSource: ThresholdSource | null = null;
@@ -548,6 +551,17 @@ export class EnergyPriceOptimizer {
       avgPrice: minAvgPrice,
       totalHours: hours,
     };
+  }
+
+  /**
+   * v3.19.3: how much cheaper one kWh is today in the cheapest block than on average (€/kWh, effective
+   * prices), or null while too few prices of today are known. Unlike findCheapestBlock() this covers
+   * the hours of today that have passed and not those of tomorrow.
+   */
+  public getDayAdvantage(blockHours: number, timestamp: number, timeZone: string): number | null {
+    const prices = [...this.recentPrices, ...this.priceData]
+      .map((p) => ({ timestamp: p.timestamp, price: this.calculateEffectivePrice(p.price) }));
+    return calculateDayAdvantage(prices, blockHours, timestamp, timeZone);
   }
 
   /**
@@ -1145,7 +1159,7 @@ export class EnergyPriceOptimizer {
     // Sort by timestamp (ascending)
     newPriceData.sort((a, b) => a.timestamp - b.timestamp);
 
-    // v3.11.0: keep the hours that have ended (max WINDOW_HOURS back) for the automatic thresholds
+    // Keep the hours that have ended, for the automatic thresholds and the advantage of today
     this.keepRecentPrices(currentHourStart.getTime());
 
     // Replace existing price data
@@ -1165,10 +1179,10 @@ export class EnergyPriceOptimizer {
 
   /**
    * v3.11.0: Move ended hours of the current price data into the buffer and drop
-   * buffer entries older than WINDOW_HOURS before the current hour.
+   * buffer entries older than RECENT_HOURS before the current hour.
    */
   private keepRecentPrices(currentHourStart: number): void {
-    const oldest = currentHourStart - EnergyPriceOptimizer.AUTO_THRESHOLDS.WINDOW_HOURS * 3600000;
+    const oldest = currentHourStart - EnergyPriceOptimizer.RECENT_HOURS * 3600000;
     const byHour = new Map<number, PriceData>();
     for (const p of [...this.recentPrices, ...this.priceData]) {
       if (p.timestamp >= oldest && p.timestamp < currentHourStart) byHour.set(p.timestamp, p);

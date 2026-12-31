@@ -1526,7 +1526,7 @@ For given outdoor temperature:
 - Safety constraints (prevent freezing, overheating)
 - Balancing efficiency vs. comfort (some users prefer warmer)
 
-**Estimated Savings**: €200-300/year (10-15% COP improvement)
+**Estimated Savings**: not measured
 
 **Estimated Effort**: 2 weeks development + 2 weeks testing (requires real-world tuning)
 

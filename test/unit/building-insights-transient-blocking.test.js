@@ -90,7 +90,7 @@ function createInsightsService(driver) {
   };
   return new BuildingInsightsService({
     device,
-    buildingModelService: { getLearner: () => ({ getModel: () => model }), getPreHeatModel: () => model },
+    buildingModelService: { getLearner: () => ({ getModel: () => model }), getDisplayModel: () => model, getPreHeatModel: () => model },
     adaptiveControlService: { hasDynamicPricing: () => false },
     logger: () => {},
   });

@@ -134,7 +134,8 @@ function prepareCycle(service, enabled) {
   };
   service.copOptimizer = {
     calculateAction: () => null,
-    addMeasurement: () => {},
+    addMeasurement: () => false,
+    compressorStopped: () => false,
     getDiagnostics: () => ({
       samplesCollected: 0,
       historyCapacity: 1000,

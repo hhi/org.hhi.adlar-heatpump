@@ -204,23 +204,24 @@ Das System bietet **4 kategoriespezifische Sensoren** (v2.5.10+):
 
 ### 2. ⏱️ Vorheiz-Strategie-Erkenntnisse
 
-**Was erkannt wird:** sechs Reaktionsklassen, basierend auf τ (die Erkenntnis erscheint auf Englisch):
+**Was erkannt wird:** sechs Reaktionsklassen, basierend auf τ:
 
 | Reaktion | τ | Beispiel-Erkenntnis |
 |---|---|---|
-| Sehr schnell | <5h | Very fast (~2 hours for 2°C) |
-| Schnell | 5–10h | Fast (~4 hours for 2°C) |
-| Normal | 10–20h | Normal (~8 hours for 2°C) |
-| Langsam | 20–40h | Slow (~16 hours for 2°C) |
-| Sehr langsam | 40–80h | Very slow (~24 hours for 2°C) |
-| Extrem langsam | ≥80h | Extremely slow (~32 hours for 2°C) |
+| Sehr schnell | <5h | Sehr schnell (~2 Std. für 2°C) |
+| Schnell | 5–10h | Schnell (~4 Std. für 2°C) |
+| Normal | 10–20h | Normal (~8 Std. für 2°C) |
+| Langsam | 20–40h | Langsam (~16 Std. für 2°C) |
+| Sehr langsam | 40–80h | Sehr langsam (~24 Std. für 2°C) |
+| Extrem langsam | ≥80h | Extrem langsam (~32 Std. für 2°C) |
 
 Bei τ über 250 Stunden (z. B. Passivhaus) erscheint keine Vorheiz-Erkenntnis.
 
 **Mit gemessener Leistung (ab 3.6.0):** nach einem Tag mit Leistungsmessungen rechnet die App
 auch mit der Außentemperatur und der höchsten stündlichen Durchschnittsleistung der
-Wärmepumpe in der vergangenen Woche. Die Erkenntnis nennt dann die Zeit für 2 °C beim
-aktuellen Wetter, zum Beispiel `Very slow (~24 hours for 2°C) · at 5°C outside now ~14 hours`.
+Wärmepumpe in der vergangenen Woche. Ab 3.19.3 nennt die Erkenntnis dann nur die berechnete
+Zeit für 2 °C beim aktuellen Wetter, zum Beispiel `Etwa 14 Std. für 2°C, bei 5°C außen und voller Leistung`. Die
+Tabelle oben gilt nur, solange sich diese Zeit noch nicht berechnen lässt.
 
 - Der Trigger „Vorheizzeit-Empfehlung" und die Aktionskarte „Vorheiz-Dauer berechnen"
   verwenden dieselbe Berechnung.

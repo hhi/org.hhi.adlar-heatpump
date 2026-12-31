@@ -43,6 +43,7 @@ function createService(driver, conditions = undefined) {
   };
   const buildingModelService = {
     getLearner: () => ({ getModel: () => model }),
+    getDisplayModel: () => model,
     getPreHeatModel: () => model,
     getDiagnosticStatus: async () => ({ confidence: 80 }),
   };
@@ -89,7 +90,7 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
   test(`G14 ${driver}: the pre-heat insight names the time at the current weather`, () => {
     const { service } = createService(driver, CONDITIONS);
     const insight = service.detectPreHeatingInsights({ confidence: 80 });
-    assert.match(insight.insight, /^Very slow \(~24 hours for 2°C\) · at 5°C outside now ~\d+ hours$/);
+    assert.match(insight.insight, /^About \d+ hours for 2°C, at 5°C outside and full power$/);
 
     const { service: withoutHistory } = createService(driver, null);
     assert.strictEqual(withoutHistory.detectPreHeatingInsights({ confidence: 80 }).insight, 'Very slow (~24 hours for 2°C)');

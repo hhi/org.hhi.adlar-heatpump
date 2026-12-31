@@ -406,7 +406,10 @@ Optimizes heating based on **dynamic day-ahead energy prices** from EnergyZero A
 - Respects comfort boundaries (never sacrifices user comfort)
 
 **Cost Tracking**:
-- **Hourly Cost**: `(measure_power / 1000) × current_price` in €/h
+- **Hourly Cost**: cost of the current clock hour so far, in €; starts at zero every hour
+- **Advantage in the cheapest block** (v3.19.3, [ADR-072](ADR-072-BEREKENDE-WAARDEN.md)): average price of today −
+  average price of the cheapest block of today, in €/kWh (`adlar_price_savings_potential`); 0 while less than three
+  quarters of the hours of today is known
 - **Daily Cost**: `daily_consumption × average_price` in €
 - Integration with Homey system flow cards (power/energy triggers)
 - Custom flow card: `daily_cost_threshold` with configurable limit
@@ -426,7 +429,7 @@ Optimizes heating based on **dynamic day-ahead energy prices** from EnergyZero A
 - `adlar_energy_price_current` (€/kWh, 3 decimals)
 - `adlar_energy_price_next` (€/kWh, 3 decimals)
 - `adlar_energy_price_category` (string: very_low/low/normal/high/very_high)
-- `adlar_energy_cost_hourly` (€/h, 2 decimals)
+- `adlar_energy_cost_hourly` (€, 4 decimals)
 - `adlar_energy_cost_daily` (€, 2 decimals)
 
 #### Component 4: COP Optimizer (v1.4.0+)
@@ -434,14 +437,18 @@ Optimizes heating based on **dynamic day-ahead energy prices** from EnergyZero A
 **Location**: `lib/tuya/adaptive/cop-optimizer.ts`
 **Status**: ✅ Complete
 
-Optimizes **Coefficient of Performance (COP)** by learning historical relationships between outdoor temperature, supply temperature, and achieved COP.
+Optimizes **Coefficient of Performance (COP)** by learning from whole compressor runs which set water temperature gave the highest COP at each outdoor temperature (v3.19.3, [ADR-072](ADR-072-BEREKENDE-WAARDEN.md)).
 
 **Learning Strategy**:
-- Historical database: 1000 data points (FIFO circular buffer)
+- Historical database: 500 runs (oldest dropped first); one run = heat ÷ electricity of at least 20 minutes
+- A run counts only when its start was seen; hot water runs and runs with a gap do not count
+- Runs longer than 4 hours are split, so a heat pump that never stops is learned from as well
 - Outdoor temperature bucketing: ±2°C groups (e.g., -2°C, 0°C, 2°C, ...)
-- Supply temperature bucketing: ±2°C groups
-- Finds optimal supply temp for each outdoor temp bucket
-- Minimum 5 samples per bucket before optimization
+- Set temperature bucketing: ±2°C groups (the setpoint, because that is what the advice changes)
+- Finds the optimal set temperature for each outdoor temp bucket
+- Minimum 5 runs per outdoor bucket and per set temperature
+- Advice from the COP of the last complete run (at most 24 hours old), not from the COP of the moment
+- Lowers the set temperature by at most one step per run; never advises a higher temperature
 
 **Optimization Thresholds**:
 - Minimum acceptable COP: 2.5 (triggers high-priority action)
@@ -459,7 +466,7 @@ Optimizes **Coefficient of Performance (COP)** by learning historical relationsh
 - Reuses existing capabilities: `adlar_cop`, `adlar_cop_daily`, `adlar_cop_weekly`
 - No duplicate COP calculations (leverages existing COPCalculator service)
 - Collection frequency: Every 5 minutes (during control cycle)
-- Compressor validation: Only logs when compressor > 0 Hz
+- Compressor at 0 Hz ends the run
 
 **Action Logic**:
 ```typescript
@@ -482,8 +489,9 @@ if (currentCOP < minAcceptableCOP) {
 
 **State Persistence**:
 - `cop_optimizer_state` in device store
-- Contains: history array, optimal settings map
-- Stored after every COP measurement and in `destroy()`, because Homey can stop the app without calling `onUninit`
+- Contains: runs (`outdoorTemp`, `setpoint`, `cop`, `minutes`), optimal settings map; single measurements from before
+  v3.19.3 are dropped
+- Stored after every completed run and in `destroy()`, because Homey can stop the app without calling `onUninit`
 - Survives app restarts and updates
 
 **Integration**: Called during adaptive control cycle when COP optimizer enabled in settings
@@ -588,13 +596,12 @@ Users can configure all components via device settings:
 
 **Expected Savings** (Annual Estimates):
 - **Component 3 (Energy Optimizer)**: €400-600/year ⚠️ **ONLY with dynamic pricing contract**
-- **Component 4 (COP Optimizer)**: €200-300/year (all users)
-- **Total**: €200-900/year depending on contract type
+- **Component 4 (COP Optimizer)**: not measured; with a fixed set temperature there is nothing to learn
 - Component 2 (Building Model): Enables predictive features (future versions)
 
 **Savings by Contract Type**:
-- **Fixed-rate contract**: €200-300/year (Components 1, 2, 4 only)
-- **Dynamic pricing contract**: €600-900/year (all components)
+- **Fixed-rate contract**: no estimate (Components 1, 2, 4 only)
+- **Dynamic pricing contract**: €400-600/year (Component 3)
 
 **Safety Features**:
 

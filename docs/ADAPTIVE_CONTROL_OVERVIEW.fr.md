@@ -30,7 +30,7 @@ L'application Adlar **apprend** maintenant comment votre maison se comporte et a
 - **Solution** : Contrôleur PI avec prédiction → température intérieure reste dans ±0.3°C
 
 ### 2. Factures d'Énergie Plus Basses
-- **Optimisation COP** : Apprend la température d'alimentation optimale par température extérieure → €200-300/an
+- **Optimisation COP** : Apprend la température d'alimentation optimale par température extérieure
 - **Optimisation des Prix** : Préchauffe pendant les heures bon marché → €400-600/an
 
 ### 3. Modèle de Bâtiment Plus Intelligent (v2.6.0+)

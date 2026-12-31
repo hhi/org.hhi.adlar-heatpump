@@ -106,6 +106,9 @@ function createService(device, adjustments = []) {
         C: 15, UA: 0.3, g: 0.5, pInt: 0.3, tau: 50, confidence: 0,
       }),
     }),
+    getDisplayModel: () => ({
+      C: 15, UA: 0.3, g: 0.5, pInt: 0.3, tau: 50, confidence: 0,
+    }),
     calculateThermalAdjustment: () => ({ adjustment: 0, reason: 'test thermal', priority: 'low' }),
     applyLearningSettings: async () => {}, // ADR-066: a control-mode change updates the emitter delay
   };
@@ -121,7 +124,8 @@ function createService(device, adjustments = []) {
   };
   service.copOptimizer = {
     calculateAction: () => null,
-    addMeasurement: () => {},
+    addMeasurement: () => false,
+    compressorStopped: () => false,
     getDiagnostics: () => ({
       samplesCollected: 0,
       historyCapacity: 1000,
@@ -433,7 +437,7 @@ test('ADR-065: choosing a positional preset prefills the app curve until the use
   assert.strictEqual(device.store.adaptive_curve_user_set, true);
 });
 
-test('v3.5.1: without a valid COP measurement the COP optimizer gives no advice', async () => {
+test('v3.19.3: the COP optimizer gets the COP of the day, not the COP of the moment', async () => {
   const device = createDevice();
   device.settings.cop_optimizer_enabled = true;
   const service = createService(device, [0, 0, 0]);
@@ -443,13 +447,11 @@ test('v3.5.1: without a valid COP measurement the COP optimizer gives no advice'
     calls.push(args); return null;
   };
 
-  await service.executeControlCycle(); // adlar_cop not calculated yet (null)
-  device.capabilities.adlar_cop = 0; // compressor off, outlier or failed calculation
+  await service.executeControlCycle(); // nothing calculated yet
+  device.capabilities.adlar_cop = 1.5; // just started
+  device.capabilities.adlar_cop_daily = 3.4;
   await service.executeControlCycle();
-  assert.strictEqual(calls.length, 0);
-
-  device.capabilities.adlar_cop = 3.1; // valid COP, daily COP still unknown
+  device.capabilities.adlar_cop = 0; // compressor off
   await service.executeControlCycle();
-  assert.strictEqual(calls.length, 1);
-  assert.deepStrictEqual(calls[0].slice(0, 2), [3.1, 3.1]);
+  assert.deepStrictEqual(calls.map((args) => args.slice(0, 2)), [[0, 5], [3.4, 5], [3.4, 5]]);
 });

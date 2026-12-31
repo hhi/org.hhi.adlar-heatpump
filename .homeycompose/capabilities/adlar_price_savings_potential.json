@@ -2,24 +2,24 @@
   "id": "adlar_price_savings_potential",
   "type": "number",
   "title": {
-    "en": "Daily Savings Potential",
-    "nl": "Dagelijks Besparingspotentieel",
-    "de": "Tägliches Einsparpotenzial",
-    "fr": "Potentiel d'Économies Quotidiennes"
+    "en": "Price Advantage Today",
+    "nl": "Prijsvoordeel vandaag",
+    "de": "Preisvorteil heute",
+    "fr": "Avantage tarifaire du jour"
   },
   "units": {
-    "en": "€",
-    "nl": "€",
-    "de": "€",
-    "fr": "€"
+    "en": "€/kWh",
+    "nl": "€/kWh",
+    "de": "€/kWh",
+    "fr": "€/kWh"
   },
   "desc": {
-    "en": "Estimated daily savings using price optimization vs always-on heating.",
-    "nl": "Geschatte dagelijkse besparing met prijsoptimalisatie vs altijd aan verwarming.",
-    "de": "Geschätzte tägliche Einsparungen durch Preisoptimierung vs. Dauerheizung.",
-    "fr": "Économies quotidiennes estimées avec optimisation des prix vs chauffage continu."
+    "en": "How much cheaper 1 kWh is in the cheapest block of today than on average today",
+    "nl": "Hoeveel goedkoper 1 kWh is in het goedkoopste blok van vandaag dan gemiddeld vandaag",
+    "de": "Wie viel günstiger 1 kWh im günstigsten Block von heute ist als im heutigen Durchschnitt",
+    "fr": "De combien 1 kWh est moins cher dans le bloc le moins cher d'aujourd'hui que la moyenne du jour"
   },
-  "decimals": 2,
+  "decimals": 3,
   "getable": true,
   "setable": false,
   "uiComponent": "sensor",
