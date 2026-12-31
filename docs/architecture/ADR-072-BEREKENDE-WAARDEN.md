@@ -32,7 +32,7 @@ Alle getoonde waarden zijn nagerekend met ruwe metingen van een warmtepomp. Zeve
    - Er zijn 5 runs nodig per buitentemperatuur en per ingestelde temperatuur. Een hogere temperatuur adviseert hij nooit.
    - Het advies volgt uit de COP van de laatste hele run (hooguit 24 uur oud) en geeft hooguit één stap per run omlaag.
      Het doel ligt vast tot de volgende run, zodat het advies niet elke regelcyclus verder zakt.
-2. **Voordeel per kWh in het goedkoopste blok** = gemiddelde prijs van vandaag − gemiddelde prijs van het goedkoopste blok
+2. **Prijsvoordeel vandaag** = gemiddelde prijs van vandaag − gemiddelde prijs van het goedkoopste blok
    van vandaag, in €/kWh. De bloklengte komt uit `adaptive_price_block_hours`. Uren die voorbij zijn, tellen mee; die van
    morgen niet. Het verbruik is vooraf niet bekend en telt daarom niet mee. Is minder dan driekwart van de dag bekend,
    dan staat er 0.

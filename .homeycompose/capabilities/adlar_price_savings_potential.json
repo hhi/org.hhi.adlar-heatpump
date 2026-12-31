@@ -2,10 +2,10 @@
   "id": "adlar_price_savings_potential",
   "type": "number",
   "title": {
-    "en": "Advantage per kWh in the Cheapest Block",
-    "nl": "Voordeel per kWh in het goedkoopste blok",
-    "de": "Vorteil pro kWh im günstigsten Block",
-    "fr": "Avantage par kWh dans le bloc le moins cher"
+    "en": "Price Advantage Today",
+    "nl": "Prijsvoordeel vandaag",
+    "de": "Preisvorteil heute",
+    "fr": "Avantage tarifaire du jour"
   },
   "units": {
     "en": "€/kWh",
