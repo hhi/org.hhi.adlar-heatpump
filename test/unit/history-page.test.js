@@ -216,6 +216,78 @@ test('records of an earlier round are not shown, and a wrong file is refused', (
   assert.throws(() => chart.parse(build([]).slice(0, 5000), LAYOUT, now), /Incomplete/);
 });
 
+test('before and after a change: equal periods, and the frequency and supply while the compressor runs', () => {
+  const change = Date.UTC(2026, 11, 20, 12);
+  const now = change + 5 * HOUR + 2 * MINUTE;
+  const records = [];
+  for (let at = change - 30 * HOUR; at < now - 5 * MINUTE; at += 5 * MINUTE) {
+    const isAfter = at >= change;
+    // Before: 150 of 300 seconds at 60 Hz with 40 °C and then off; after: all the time at 30 Hz with 35 °C
+    records.push({
+      at,
+      values: { compressor: isAfter ? [30, 30, 30] : [0, 30, 60], supply: isAfter ? [35, 35, 35] : [30, 40, 40], outdoor: isAfter ? [4, 4, 4] : [7, 7, 7] },
+      totals: {
+        energy: isAfter ? 50 : 100, heat: isAfter ? 200 : 300, runtime: isAfter ? 300 : 150, starts: isAfter ? 0 : 1,
+      },
+    });
+    // Without the compressor: does not count for the supply temperature
+    if (!isAfter && at % HOUR === 0) {
+      records.at(-1).totals = {
+        energy: 0, heat: 0, runtime: 0, starts: 0,
+      };
+    }
+  }
+  const model = chart.parse(build(records), LAYOUT, now);
+  const { span, before, after } = chart.beforeAfter(model, change);
+  assert.equal(span, 5 * HOUR);
+  close(before.energy, (55 * 100) / 1000, 1e-9);
+  close(after.energy, (60 * 50) / 1000, 1e-9);
+  assert.deepEqual([before.cop, after.cop, before.starts, after.starts], [3, 4, 55, 0]);
+  close(before.frequency, 60, 1e-9);
+  close(after.frequency, 30, 1e-9);
+  close(before.supply, 40, 1e-9);
+  close(after.supply, 35, 1e-9);
+  close(before.outdoor, 7, 1e-9);
+  close(before.measured, 1, 1e-9);
+  assert.equal(chart.beforeAfter(model, now - 50 * MINUTE), null);
+  assert.equal(chart.beforeAfter(model, change - 29.5 * HOUR), null);
+  assert.equal(chart.beforeAfter(model, change - 20 * HOUR).span, 10 * HOUR);
+  assert.equal(chart.beforeAfter(chart.parse(build([]), LAYOUT, now), change), null);
+  assert.equal(chart.whileRunning(chart.parse(build([]), LAYOUT, now), 'supply', 0, 100), null);
+});
+
+test('a setting has the value from before the next change, and is unknown before the first reading', () => {
+  const overview = {
+    settings: [
+      { code: 'P57', value: 22, since: 100 }, {
+        code: '0x0301', value: 40, since: 100, followsCurve: true,
+      },
+    ],
+    changes: [
+      {
+        time: 200, code: 'P57', from: 30, to: 32, origin: 'external',
+      }, {
+        time: 250, code: '0x0301', from: 38, to: 40, origin: 'external-offline',
+      }, {
+        time: 300, code: 'P57', from: 32, to: 22, origin: 'adaptive',
+      }, {
+        time: 300, code: '0x0301', from: 40, to: 40, origin: 'flow',
+      },
+    ],
+  };
+  assert.deepEqual([99, 100, 199, 200, 299, 300, 999].map((time) => chart.settingAt(overview, 'P57', time)), [null, 30, 30, 32, 32, 22, 22]);
+  assert.equal(chart.settingAt(overview, 'P99', 300), null);
+  assert.deepEqual(overview.changes.map((change) => chart.isAutomatic(overview, change)), [false, true, true, false]);
+
+  const texts = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'locales/nl.json'), 'utf8')).charts.csv;
+  const at = Date.UTC(2026, 11, 30, 12);
+  const model = chart.parse(build([{ at }, { at: at + 5 * MINUTE }]), LAYOUT, at + 12 * MINUTE);
+  const settings = [{ name: 'L28', at: (time) => (time >= at + 7 * MINUTE ? -0.7 : null) }];
+  const lines = chart.csv(model, chart.createZone(ZONE), at, at + 10 * MINUTE, [], texts, true, settings).split('\r\n');
+  assert.ok(lines[0].endsWith(';"L28"'));
+  assert.deepEqual(lines.slice(1, 3).map((line) => line.split(';').at(-1)), ['', '-0,7']);
+});
+
 test('the time axis follows the clock of Homey when summer time starts and ends', () => {
   const zone = chart.createZone(ZONE);
   const march = Date.UTC(2026, 2, 28, 23); // 29 March 00:00, a day of 23 hours
@@ -281,9 +353,17 @@ async function startDashboard(source) {
 
 test('the routes give the page, the layout in the language of the browser and the file, and only for reading', async () => {
   const content = Buffer.from(build([{ at: Date.UTC(2026, 11, 30, 12), values: { supply: [30, 31, 32] } }]));
-  const state = { recording: true, content };
+  const overview = {
+    settings: [{
+      code: 'P57', address: '0x0139', unit: 'Hz', options: null, followsCurve: false, value: 22, since: 1,
+    }],
+    changes: [{
+      time: 2, code: 'P57', from: 32, to: 22, origin: 'flow',
+    }],
+  };
+  const state = { recording: true, content, overview };
   const dash = await startDashboard({
-    name: () => 'Heat pump', timeZone: () => ZONE, isRecording: () => state.recording, read: async () => state.content,
+    name: () => 'Heat pump', timeZone: () => ZONE, isRecording: () => state.recording, read: async () => state.content, settings: () => state.overview,
   });
   try {
     const page = await dash.request('/grafieken');
@@ -307,11 +387,17 @@ test('the routes give the page, the layout in the language of the browser and th
     assert.equal(file.headers['access-control-allow-origin'], undefined);
     close(Number(file.headers['x-adlar-time']), Date.now(), 5000);
 
-    for (const url of ['/grafieken', '/api/history', '/api/history/info']) {
+    const settings = await dash.request('/api/history/settings');
+    assert.deepEqual([settings.status, JSON.parse(settings.body)], [200, overview]);
+    assert.equal(settings.headers['access-control-allow-origin'], undefined);
+
+    for (const url of ['/grafieken', '/api/history', '/api/history/info', '/api/history/settings']) {
       const post = await dash.request(url, { method: 'POST', headers: { 'content-type': 'application/json' } });
       assert.equal(post.status, 404, `POST ${url}`);
     }
 
+    state.overview = null;
+    assert.equal((await dash.request('/api/history/settings')).status, 503);
     state.content = null; // the file can not be read now
     assert.equal((await dash.request('/api/history')).status, 503);
     state.content = content;
@@ -327,6 +413,7 @@ test('the routes give the page, the layout in the language of the browser and th
     const info = JSON.parse((await empty.request('/api/history/info')).body);
     assert.deepEqual([info.connected, info.recording], [false, false]);
     assert.equal((await empty.request('/api/history')).status, 503);
+    assert.equal((await empty.request('/api/history/settings')).status, 503);
   } finally {
     await empty.stop();
   }
@@ -371,6 +458,9 @@ async function openPage(reply) {
     append(...items) {
       this.children.push(...items);
     },
+    prepend(...items) {
+      this.children.unshift(...items);
+    },
     replaceChildren(...items) {
       this.children = items;
     },
@@ -410,14 +500,19 @@ async function openPage(reply) {
     querySelectorAll: () => [],
     addEventListener() {},
   };
-  const fetch = async (url) => (url.endsWith('info') ? {
-    ok: true,
-    json: async () => ({
-      language: 'nl', texts, connected: true, recording: true, name: 'Heat pump', timeZone: ZONE, ...LAYOUT,
-    }),
-  } : { ok: true, arrayBuffer: async () => build(reply.records), headers: { get: () => String(reply.now) } });
-  const source = fs.readFileSync(path.join(APP_DIR, 'public/charts.js'), 'utf8');
-  vm.runInThisContext(`((window, document, fetch) => {${source}\n})`)(window, document, fetch);
+  const fetch = async (url) => {
+    if (url.endsWith('settings')) return { ok: Boolean(reply.settings), json: async () => structuredClone(reply.settings) };
+    return url.endsWith('info') ? {
+      ok: true,
+      json: async () => ({
+        language: 'nl', texts, connected: true, recording: true, name: 'Heat pump', timeZone: ZONE, ...LAYOUT,
+      }),
+    } : { ok: true, arrayBuffer: async () => build(reply.records), headers: { get: () => String(reply.now) } };
+  };
+  for (const name of ['charts-settings.js', 'charts.js']) {
+    const source = fs.readFileSync(path.join(APP_DIR, 'public', name), 'utf8');
+    vm.runInThisContext(`((window, document, fetch) => {${source}\n})`)(window, document, fetch);
+  }
   const settle = () => new Promise((resolve) => {
     setTimeout(resolve, 20);
   });
@@ -489,6 +584,106 @@ test('Back returns to exactly the period before, step by step, and a period unti
   assert.equal(back.disabled, true);
 });
 
+const textOf = (node) => (typeof node === 'string' ? node : [node.textContent, ...node.children.map(textOf)].filter(Boolean).join(' '));
+const findAll = (node, matches) => (typeof node === 'string' ? [] : [
+  ...(matches(node) ? [node] : []), ...node.children.flatMap((child) => findAll(child, matches)),
+]);
+
+test('changed settings on the page: markers, the list, two moments, before and after, searching and a new change', async () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const at = (minutes) => now - 2 * MINUTE - minutes * MINUTE;
+  const records = [];
+  for (let minutes = 5; minutes < 10 * 24 * 60; minutes += 5) {
+    const isAfter = at(minutes) >= at(600);
+    records.push({ at: at(minutes), values: { supply: isAfter ? [35, 35, 35] : [30, 31, 32], outdoor: [5, 5, 5] }, totals: { energy: isAfter ? 40 : 50, heat: 200 } });
+  }
+  const setting = (code, value, rest = {}) => ({
+    code, address: '0x0139', unit: '', options: null, followsCurve: false, value, since: at(9 * 24 * 60), ...rest,
+  });
+  const change = (minutes, code, from, to, origin) => ({
+    time: at(minutes), code, from, to, origin,
+  });
+  const settings = {
+    settings: [
+      setting('P57', 22, { unit: 'Hz' }), setting('0x0301', 37, { unit: '°C', followsCurve: true, address: '0x0301' }), setting('0x0305', 1, { options: 'offOn' }), setting('P26', 4),
+    ],
+    changes: [
+      change(900, '0x0301', 35, 36, 'adaptive'), change(600, 'P57', 32, 22, 'dashboard'), change(300, '0x0301', 36, 37, 'external'),
+      change(200, '0x0305', 0, 1, 'flow'),
+    ],
+  };
+  const reply = { records, now, settings };
+  const page = await openPage(reply);
+  const { elements } = page;
+  const markers = () => findAll(elements.stack, (node) => /^marker/.test(node.className ?? ''));
+  const list = () => (elements.changes.children[0].children[1]?.children ?? []).map((row) => row.children.map(textOf).slice(1));
+  const cells = (id) => Object.fromEntries(findAll(elements[id], (node) => node.children.length > 2 && node.children[0].className === 'wide')
+    .map((row) => row.children.map(textOf)).map(([name, ...values]) => [name, values]));
+
+  assert.deepEqual(markers().map((node) => node.textContent), ['P57', '0x0305']);
+  assert.match(markers()[0].title, /03:00.*P57 · Minimale frequentie.*van 32\u00a0Hz naar 22\u00a0Hz/);
+  assert.deepEqual(list().map((row) => [row[1], row[2]]), [['uit (0) → aan (1)', 'Flow'], ['32\u00a0Hz → 22\u00a0Hz', 'Live monitoring']]);
+  assert.match(elements['automatic-label'].textContent, /\(2\)/);
+  elements.automatic.checked = true;
+  elements.automatic.onchange();
+  assert.equal(list().length, 4);
+  elements.automatic.checked = false;
+  elements.automatic.onchange();
+
+  // Before and after: 10 hours on both sides
+  markers()[0].onclick();
+  assert.match(textOf(elements.effect), /P57.*32\u00a0Hz → 22\u00a0Hz/);
+  const effect = cells('effect');
+  assert.deepEqual(effect.COP, ['4,00', '5,00']);
+  assert.match(textOf(elements.effect), /ook gewijzigd: \S/);
+  assert.equal(markers()[0].className, 'marker selected');
+
+  // Two clicks are the moments A and B; dragging is not
+  page.drag(300, 300);
+  page.drag(900, 900);
+  const lines = () => findAll(elements.stack, (node) => node.className === 'line pin').map(textOf);
+  assert.deepEqual(lines(), ['A', 'B']);
+  assert.deepEqual(cells('moments'), {
+    'P57 · Minimale frequentie verwarmen, buiten boven 0 °C': ['32\u00a0Hz', '22\u00a0Hz', '−10'],
+    'Ingestelde temperatuur verwarmen': ['35\u00a0°C', '37\u00a0°C', '+2'],
+    [Object.keys(cells('moments'))[2]]: ['uit (0)', 'aan (1)', 'anders'],
+  });
+  elements.moments.children[1].onclick();
+  assert.equal(Object.keys(cells('moments')).length, 4);
+  const before = page.range();
+  page.drag(300, 600);
+  assert.notEqual(page.range(), before);
+  elements.back.onclick();
+  elements['clear-moments'].onclick();
+  assert.deepEqual(lines(), []);
+
+  // Choosing a setting: its own chart, and its automatic changes in the list
+  elements.search.value = 'verwarmen 0x0301';
+  elements.search.oninput();
+  assert.equal(elements.results.children.length, 1);
+  elements.search.onkeydown({ key: 'Enter', preventDefault() {} });
+  assert.equal(list().length, 2);
+  assert.ok(findAll(elements.stack, (node) => /^Ingestelde temperatuur verwarmen \(°C\)$/.test(node.textContent)).length === 1);
+  elements.chosen.children[0].onclick();
+  assert.equal(list().length, 2);
+  assert.deepEqual(markers().map((node) => node.textContent), ['P57', '0x0305']);
+
+  // A new change within a minute, without a new measurement; when reading fails the previous ones stay
+  settings.changes.push(change(1, 'P26', 5, 4, 'flow'));
+  await page.refresh();
+  assert.equal(list().length, 3);
+  reply.settings = null;
+  await page.refresh();
+  assert.equal(list().length, 3);
+
+  // An app that does not have the settings: the charts work without them
+  const without = await openPage({ records, now, settings: null });
+  assert.equal(findAll(without.elements.stack, (node) => /^marker/.test(node.className ?? '')).length, 0);
+  assert.ok(textOf(without.elements.changes));
+  without.drag(300, 300);
+  assert.match(textOf(without.elements.moments), /29 dec, 20:05.*31,0/);
+});
+
 test('every colour of the page has a value for the light and for the dark setting', () => {
   const css = fs.readFileSync(path.join(APP_DIR, 'public/styles/dashboard-charts.css'), 'utf8');
   const [dark, light] = [...css.matchAll(/:root \{([^}]*)\}/g)].map(([, block]) => new Set([...block.matchAll(/(--[\w-]+):/g)].map(([, name]) => name)));
@@ -496,7 +691,7 @@ test('every colour of the page has a value for the light and for the dark settin
   assert.deepEqual([...dark].filter((name) => !light.has(name)), []);
   const rest = css.slice(css.lastIndexOf('--neutral'));
   assert.deepEqual(rest.slice(rest.indexOf('}')).match(/#[0-9a-f]{3,8}\b(?=[;, ])|rgba?\(/g), null);
-  const script = fs.readFileSync(path.join(APP_DIR, 'public/charts.js'), 'utf8');
+  const script = ['charts.js', 'charts-settings.js'].map((name) => fs.readFileSync(path.join(APP_DIR, 'public', name), 'utf8')).join('');
   assert.equal(script.match(/'#[0-9a-f]{3,8}'/g), null);
   for (const [, colour] of script.matchAll(/^ {4}\w+: \['[^']*', \d, '\w+', '(\w+)'/gm)) assert.ok(light.has(`--${colour}`), colour);
   for (const [, name] of `${css}${script}`.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(name === '--c' || dark.has(name), name);

@@ -55,13 +55,24 @@ La page `/grafieken` montre ce que l’application a enregistré elle-même, ave
 - L’enregistrement commence à l’installation de la version 3.20.0. Les anciennes valeurs de Homey Insights n’y
   figurent pas.
 - Faites glisser sur le graphique pour zoomer. **Revenir** rétablit pas à pas la période précédente.
+- Cliquez ou touchez le graphique pour marquer l’instant A, puis l’instant B. Sous le graphique, les valeurs mesurées
+  et les réglages des deux instants sont côte à côte.
+- Les boutons au-dessus du graphique sont des réglages modifiés. Choisissez-en un pour comparer la période avant et
+  après : des périodes de même durée, 3 jours au maximum.
+- La liste **Réglages modifiés** indique l’ancienne et la nouvelle valeur et l’auteur de la modification.
+  L’application suit 57 réglages qu’elle lit régulièrement ; les autres valeurs P ne figurent pas dans la liste.
+- L’heure dans la liste est le moment où l’application a vu la modification. Une modification sur le panneau de
+  commande apparaît en 5 minutes environ, une modification pendant l’arrêt de l’application dès que la connexion est
+  rétablie.
+- Les ajustements automatiques de la température de consigne sont d’abord masqués ; une case à cocher les affiche.
+- Cherchez un réglage par numéro, nom ou adresse pour voir son évolution sous les graphiques, quatre au maximum.
 - **Choisir les séries** ne propose que les valeurs fournies par votre pompe à chaleur.
 - Le COP d’une période est la somme de la chaleur divisée par la somme de l’électricité. La ligne n’indique un COP que
   si au moins 20 Wh d’électricité ont été consommés dans ce point.
 - Si Homey ou l’application était arrêté, il reste un trou. **Mesuré** indique la part du temps qui a été mesurée.
 - Les heures suivent le fuseau horaire de Homey, y compris dans le fichier CSV.
-- Le réglage **Enregistrer les valeurs mesurées** arrête l’enregistrement. L’application supprime alors les valeurs
-  conservées.
+- Le réglage **Enregistrer les valeurs mesurées** arrête l’enregistrement. L’application supprime alors les valeurs et
+  les modifications conservées.
 - La page suit le mode clair ou sombre de votre appareil.
 
 ---

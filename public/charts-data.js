@@ -9,7 +9,8 @@
  * - an average weighs by the measured time;
  * - COP over a period = sum of the heat / sum of the electricity, never the average of separate COPs;
  * - what was not measured is null, never 0;
- * - days are days in the time zone of Homey, also when the clocks change.
+ * - days are days in the time zone of Homey, also when the clocks change;
+ * - a setting has the value that the next change started from; before the first reading it is not known.
  */
 (() => {
   const NO_VALUE = -0x8000;
@@ -160,6 +161,51 @@
     };
   }
 
+  /** Average while the compressor runs. Per 5 minutes only the running time is known, so a value weighs by that. */
+  function whileRunning(model, id, i0, i1) {
+    let running = 0;
+    let sum = 0;
+    for (let i = i0; i < i1; i++) {
+      const runtime = model.totals.runtime[i];
+      const average = model.values[id].average[i];
+      if (!(runtime > 0) || Number.isNaN(average)) continue;
+      running += runtime;
+      // The compressor frequency is 0 when it does not run, so its average over time is too low
+      sum += average * (id === 'compressor' ? model.seconds[i] : runtime);
+    }
+    return running ? sum / running : null;
+  }
+
+  /** The same time before and after a moment, in whole hours up to 3 days; null within an hour of the start or the end. */
+  function beforeAfter(model, time) {
+    const room = Math.min(3 * DAY, model.now - time, time - (model.first ?? time));
+    const span = Math.floor(room / HOUR) * HOUR;
+    if (span < HOUR) return null;
+    const part = (from, to) => {
+      const indexes = [indexOf(model, from), indexOf(model, to)];
+      return {
+        ...period(model, from, to),
+        frequency: whileRunning(model, 'compressor', ...indexes),
+        supply: whileRunning(model, 'supply', ...indexes),
+      };
+    };
+    return { span, before: part(time - span, time), after: part(time, time + span) };
+  }
+
+  /** The value of a setting at a moment, or null when the app did not know it then. */
+  function settingAt({ settings, changes }, code, time) {
+    const setting = settings.find((candidate) => candidate.code === code);
+    if (!setting || time < setting.since) return null;
+    const next = changes.find((change) => change.code === code && change.time > time);
+    return next ? next.from : setting.value;
+  }
+
+  /** Set temperatures that the app or the heat pump adjusts all day, not someone who changes a setting */
+  function isAutomatic({ settings }, { code, origin }) {
+    return origin === 'adaptive'
+      || (origin.startsWith('external') && settings.some((setting) => setting.code === code && setting.followsCurve));
+  }
+
   /** Local time in the time zone of Homey; the browser may be in another one. */
   function createZone(timeZone) {
     const format = new Intl.DateTimeFormat('en-US', {
@@ -221,8 +267,9 @@
    * One line per 5 minutes with everything that was measured, in the resolution of the file.
    *
    * @param columns the values to write: { id, name, decimals, scale }
+   * @param settings the settings to write: { name, at(time) }
    */
-  function csv(model, zone, t0, t1, columns, texts, comma) {
+  function csv(model, zone, t0, t1, columns, texts, comma, settings = []) {
     const separator = comma ? ';' : ',';
     const number = (value, decimals) => {
       if (Number.isNaN(value)) return '';
@@ -237,6 +284,7 @@
       ...columns.flatMap(({ name }) => ['min', 'average', 'max'].map((part) => `${name}, ${texts[part]}`)),
       ...sums.map(([id]) => texts[id]),
       texts.defrosting,
+      ...settings.map(({ name }) => name),
     ].map(text).join(separator)];
     for (let i = indexOf(model, t0); i < indexOf(model, t1); i++) {
       const time = model.start + i * model.step;
@@ -250,6 +298,7 @@
         )),
         ...sums.map(([id, scale, decimals]) => number(model.totals[id][i] * scale, decimals)),
         number(model.values.defrosting.average[i], 3),
+        ...settings.map(({ at }) => String(at(time + model.step - 1) ?? '').replace('.', comma ? ',' : '.')),
       ].join(separator));
     }
     // The first character tells Excel that this is UTF-8
@@ -257,6 +306,20 @@
   }
 
   window.adlarChartData = {
-    parse, indexOf, summarize, copPoint, costPoint, period, createZone, days, csv, hasValue, hasTotal,
+    parse,
+    indexOf,
+    summarize,
+    copPoint,
+    costPoint,
+    period,
+    whileRunning,
+    beforeAfter,
+    settingAt,
+    isAutomatic,
+    createZone,
+    days,
+    csv,
+    hasValue,
+    hasTotal,
   };
 })();

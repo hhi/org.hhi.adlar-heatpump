@@ -54,12 +54,22 @@ The page `/grafieken` shows what the app has recorded itself, with one point per
 
 - The recording starts when version 3.20.0 is installed. Older values from Homey Insights are not included.
 - Drag across the chart to zoom in. **Back** returns step by step to the previous period.
+- Click or tap in the chart to mark moment A, and then moment B. Below the chart, the measured values and settings of
+  both moments are next to each other.
+- The buttons above the chart are changed settings. Choose one to compare the period before and after it: periods of
+  the same length, 3 days at most.
+- The list **Changed settings** shows the old and new value and who made the change. The app follows 57 settings that
+  it reads regularly; the other P values are not in the list.
+- The time in the list is the moment the app saw the change. A change on the control panel appears within about 5
+  minutes, a change while the app was off as soon as it is connected again.
+- Automatic adjustments of the set temperature are hidden at first; a checkbox shows them.
+- Search a setting by number, name or address to see its course below the charts, four at most.
 - **Choose series** only lists the measured values that your heat pump delivers.
 - The COP of a period is the sum of the heat divided by the sum of the electricity. The line only shows a COP when at
   least 20 Wh of electricity was used in that point.
 - If Homey or the app was off, there is a gap. **Measured** shows which part of the time was measured.
 - Times follow the time zone of Homey, also in the CSV file.
-- The setting **Record measured values** turns the recording off. The app then deletes the stored values.
+- The setting **Record measured values** turns the recording off. The app then deletes the stored values and changes.
 - The page follows the light or dark setting of your device.
 
 ---

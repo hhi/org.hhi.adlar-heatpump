@@ -300,8 +300,8 @@
       "7 Tage",
       "31 Tage"
     ],
-    "hint": "Ziehen Sie über das Diagramm, um hineinzuzoomen. Zeigen oder tippen Sie auf einen Zeitpunkt, um die Werte zu sehen.",
-    "chartLabel": "Diagramme. Mit den Pfeiltasten links und rechts lesen Sie die Werte der einzelnen Zeitpunkte.",
+    "hint": "Ziehen Sie über das Diagramm, um hineinzuzoomen. Zeigen Sie auf einen Zeitpunkt für die Werte; klicken oder tippen Sie, um ihn zu markieren, zuerst A und dann B. Die Schaltflächen über dem Diagramm sind geänderte Einstellungen.",
+    "chartLabel": "Diagramme. Mit den Pfeiltasten links und rechts lesen Sie die Werte pro Zeitpunkt; mit den Tasten A und B markieren Sie einen Zeitpunkt.",
     "resolution": "ein Punkt je __duration__",
     "minutes": "__n__ Minuten",
     "hours": "__n__ Stunden",
@@ -398,6 +398,188 @@
       "starts": "Kompressorstarts",
       "runtime": "Kompressorlaufzeit (s)",
       "defrosting": "Abtauen (Anteil der Zeit)"
+    },
+    "settings": {
+      "moments": {
+        "title": "Zwei Zeitpunkte vergleichen",
+        "clear": "A und B löschen",
+        "empty": "Klicken oder tippen Sie ins Diagramm, um Zeitpunkt A zu markieren, und noch einmal für Zeitpunkt B. Hier stehen dann die Messwerte und Einstellungen beider Zeitpunkte nebeneinander.",
+        "needB": "Markieren Sie auch Zeitpunkt B, um Unterschiede zu sehen.",
+        "difference": "Unterschied",
+        "other": "anders",
+        "measured": "Messwerte, Durchschnitt über 5 Minuten",
+        "settings": "Einstellungen",
+        "equal": "Alle bekannten Einstellungen sind zu beiden Zeitpunkten gleich.",
+        "showAll": "Alle __n__ Einstellungen anzeigen",
+        "showChanged": "Nur Unterschiede anzeigen"
+      },
+      "effect": {
+        "title": "Vor und nach einer Änderung",
+        "empty": "Wählen Sie eine geänderte Einstellung, um den Zeitraum davor und danach zu vergleichen.",
+        "tooShort": "Vor oder nach dieser Änderung wurde noch keine Stunde gemessen. Danach steht hier der Vergleich.",
+        "before": "__span__ davor",
+        "after": "__span__ danach",
+        "days": "__n__ Tage",
+        "day": "1 Tag",
+        "frequency": "Kompressorfrequenz im Betrieb",
+        "supply": "Vorlauf im Betrieb",
+        "weather": "Draußen betrug der Unterschied __difference__. Ein Teil der Änderung kann am Wetter liegen.",
+        "also": "In diesem Zeitraum wurde auch geändert: __settings__.",
+        "gaps": "Nicht alles wurde gemessen. Summen wie Strom und Wärme sind dann zu niedrig; der COP bleibt brauchbar."
+      },
+      "changes": {
+        "title": "Geänderte Einstellungen",
+        "hint": "Die Zeit ist der Moment, in dem die App die Änderung bemerkt hat: einige Minuten später, oder nach einer Unterbrechung, sobald die Verbindung wieder bestand. „Außerhalb der App“ ist zum Beispiel das Bedienfeld, die Wärmepumpe selbst oder eine andere Verbindung.",
+        "none": "Seit __time__ wurde keine Einstellung geändert.",
+        "noneChosen": "Die gewählten Einstellungen wurden seit __time__ nicht geändert.",
+        "unknown": "Die Einstellungen wurden noch nicht gelesen.",
+        "automatic": "Auch automatische Anpassungen der Solltemperatur anzeigen (__n__)",
+        "time": "Zeit",
+        "setting": "Einstellung",
+        "change": "Änderung",
+        "origin": "Durch",
+        "more": "Weitere __n__ anzeigen",
+        "marker": "__time__: __setting__ von __from__ auf __to__"
+      },
+      "search": {
+        "placeholder": "Nach Nummer, Name oder Adresse suchen",
+        "label": "Einstellung suchen",
+        "chosen": "Gewählte Einstellungen, im Diagramm",
+        "none": "Keine Einstellung gefunden.",
+        "full": "Sie haben bereits vier gewählt. Entfernen Sie zuerst eine.",
+        "count": "__n__× geändert",
+        "isChosen": "gewählt",
+        "remove": "__setting__ nicht mehr anzeigen"
+      },
+      "origins": {
+        "flow": "Flow",
+        "capability": "Bedienung in Homey",
+        "adaptive": "Adaptive Regelung",
+        "dashboard": "Live-Monitoring",
+        "settings": "Einstellungen in Homey",
+        "app": "Diese App",
+        "pump-adjusted": "Wärmepumpe hat den Wert angepasst",
+        "external": "Außerhalb der App",
+        "external-offline": "Außerhalb der App, während einer Unterbrechung",
+        "unknown": "Unbekannt"
+      },
+      "names": {
+        "0x0300": "Solltemperatur Kühlen",
+        "0x0301": "Solltemperatur Heizen",
+        "0x0302": "Solltemperatur Warmwasser",
+        "0x0303": "Solltemperatur Fußbodenheizung",
+        "0x0304": "Betriebsmodus",
+        "0x0305": "Ein/Aus",
+        "0x0306": "Sollwert Innentemperatur",
+        "0x0307": "Betriebsart",
+        "0x0313": "Kühlkurve",
+        "0x0314": "Heizkurve",
+        "0x0315": "Warmwasserkurve",
+        "0x0316": "Heizkurve Fußbodenheizung",
+        "P26": "Hysterese Heizen und Kühlen",
+        "P27": "Hysterese Fußbodenheizung",
+        "P30": "Abtaumodus",
+        "P50": "Konstante A der Sollfrequenz Kühlen",
+        "P51": "Mindestfrequenz Kühlen",
+        "P52": "Obergrenze der Sollfrequenz Kühlen",
+        "P53": "Untergrenze der Sollfrequenz Kühlen",
+        "P54": "Konstante B der Sollfrequenz Heizen",
+        "P55": "Obergrenze der Sollfrequenz Heizen",
+        "P56": "Untergrenze der Sollfrequenz Heizen",
+        "P57": "Mindestfrequenz Heizen, außen über 0 °C",
+        "P58": "Mindestfrequenz Heizen, außen −10 bis 0 °C",
+        "P59": "Mindestfrequenz Heizen, außen unter −10 °C",
+        "P60": "Konstante der Sollfrequenz Warmwasser",
+        "P61": "Obergrenze der Sollfrequenz Warmwasser",
+        "P62": "Untergrenze der Sollfrequenz Warmwasser",
+        "P63": "Mindestfrequenz Warmwasser, außen über 0 °C",
+        "P64": "Mindestfrequenz Warmwasser, außen −10 bis 0 °C",
+        "P65": "Mindestfrequenz Warmwasser, außen unter −10 °C",
+        "P88": "Kompressorfrequenz im Leisemodus",
+        "P89": "Lüfterfrequenz im Leisemodus",
+        "P96": "Hysterese Warmwasser",
+        "P101": "Pumpenregelung",
+        "P116": "Wasserregelung",
+        "P117": "Frostschutz, Außentemperatur",
+        "P118": "Frostschutz, Vorlaufwasser",
+        "P119": "Kältemitteltyp",
+        "P120": "Kondensationsschutz",
+        "P164": "Energiestufenregelung",
+        "P255": "Smart Grid",
+        "P256": "Laufzeit bei Spitzenangebot",
+        "L22": "Warmwasserzirkulation",
+        "L23": "Zirkulation, Solltemperatur",
+        "L24": "Zirkulation, Hysterese",
+        "L25": "Zirkulation, Intervall",
+        "L26": "Zirkulation, Laufzeit",
+        "L27": "Eigene Heizkurve",
+        "L28": "Eigene Heizkurve, Steigung k",
+        "L29": "Eigene Heizkurve, Konstante b",
+        "L31": "Eingestellter Wasserdurchfluss",
+        "L32": "Leistung Elektroheizstab Warmwasser",
+        "L33": "Leistung Elektroheizstab 1 in der Leitung",
+        "L34": "Leistung Elektroheizstab 2 in der Leitung",
+        "L35": "Leistung Elektroheizstab Heizen",
+        "L36": "Leistung externe Wasserpumpe"
+      },
+      "options": {
+        "offOn": {
+          "0": "aus",
+          "1": "ein"
+        },
+        "onOff": {
+          "0": "ein",
+          "1": "aus"
+        },
+        "mode": {
+          "0": "Kühlen",
+          "1": "Heizen",
+          "2": "Warmwasser",
+          "3": "Fußbodenheizung",
+          "4": "Warmwasser und Kühlen",
+          "5": "Warmwasser und Heizen",
+          "7": "Warmwasser und Fußbodenheizung"
+        },
+        "operation": {
+          "0": "Standard",
+          "1": "Stark",
+          "2": "Leise"
+        },
+        "curve": {
+          "0": "aus"
+        },
+        "defrost": {
+          "0": "intelligent",
+          "1": "zeitgesteuert",
+          "2": "schnell",
+          "3": "Taupunkt"
+        },
+        "pump": {
+          "0": "Ein/Aus",
+          "1": "PWM"
+        },
+        "waterControl": {
+          "0": "nach Rücklauf",
+          "1": "nach Vorlauf"
+        },
+        "refrigerant": {
+          "1": "R410A",
+          "2": "R32",
+          "3": "R290"
+        },
+        "energyLevel": {
+          "0": "alles ein",
+          "1": "ohne Elektroheizstab",
+          "2": "ohne Kompressor",
+          "3": "alles aus"
+        },
+        "circulation": {
+          "0": "aus",
+          "1": "dauerhaft",
+          "2": "in Intervallen",
+          "3": "nach Temperaturdifferenz"
+        }
+      }
     }
   }
 }

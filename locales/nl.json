@@ -415,8 +415,8 @@
       "7 dagen",
       "31 dagen"
     ],
-    "hint": "Sleep over de grafiek om in te zoomen. Wijs een moment aan of tik erop voor de waarden.",
-    "chartLabel": "Grafieken. Met de pijltjestoetsen links en rechts leest u de waarden per moment.",
+    "hint": "Sleep over de grafiek om in te zoomen. Wijs een moment aan voor de waarden; klik of tik erop om het vast te leggen, eerst A en dan B. De knoppen boven de grafiek zijn gewijzigde instellingen.",
+    "chartLabel": "Grafieken. Met de pijltjestoetsen links en rechts leest u de waarden per moment; met de toetsen A en B legt u een moment vast.",
     "resolution": "één punt per __duration__",
     "minutes": "__n__ minuten",
     "hours": "__n__ uur",
@@ -513,6 +513,188 @@
       "starts": "Compressorstarts",
       "runtime": "Draaitijd compressor (s)",
       "defrosting": "Ontdooien (deel van de tijd)"
+    },
+    "settings": {
+      "moments": {
+        "title": "Momentopnamen vergelijken",
+        "clear": "A en B wissen",
+        "empty": "Klik of tik in de grafiek om moment A vast te leggen, en nog eens voor moment B. Hier staan dan de meetwaarden en instellingen van beide momenten naast elkaar.",
+        "needB": "Leg ook moment B vast om verschillen te zien.",
+        "difference": "Verschil",
+        "other": "anders",
+        "measured": "Meetwaarden, gemiddeld over 5 minuten",
+        "settings": "Instellingen",
+        "equal": "Alle bekende instellingen zijn op beide momenten gelijk.",
+        "showAll": "Alle __n__ instellingen tonen",
+        "showChanged": "Alleen verschillen tonen"
+      },
+      "effect": {
+        "title": "Vóór en na een wijziging",
+        "empty": "Kies een gewijzigde instelling om de periode ervoor en erna te vergelijken.",
+        "tooShort": "Er is nog geen uur gemeten vóór en na deze wijziging. Daarna staat hier de vergelijking.",
+        "before": "__span__ ervoor",
+        "after": "__span__ erna",
+        "days": "__n__ dagen",
+        "day": "1 dag",
+        "frequency": "Compressorfrequentie tijdens draaien",
+        "supply": "Aanvoer tijdens draaien",
+        "weather": "Buiten scheelde het __difference__. Een deel van het verschil kan door het weer komen.",
+        "also": "In deze periode is ook gewijzigd: __settings__.",
+        "gaps": "Niet alles is gemeten. Totalen zoals stroom en warmte zijn dan te laag; de COP blijft bruikbaar."
+      },
+      "changes": {
+        "title": "Gewijzigde instellingen",
+        "hint": "De tijd is het moment waarop de app de wijziging zag: enkele minuten later, of na een onderbreking zodra er weer verbinding was. ‘Buiten de app’ is bijvoorbeeld het bedieningspaneel, de warmtepomp zelf of een andere verbinding.",
+        "none": "Sinds __time__ is er geen instelling gewijzigd.",
+        "noneChosen": "De gekozen instellingen zijn sinds __time__ niet gewijzigd.",
+        "unknown": "De instellingen zijn nog niet gelezen.",
+        "automatic": "Ook automatische aanpassingen van de ingestelde temperatuur tonen (__n__)",
+        "time": "Tijd",
+        "setting": "Instelling",
+        "change": "Wijziging",
+        "origin": "Door",
+        "more": "Nog __n__ tonen",
+        "marker": "__time__: __setting__ van __from__ naar __to__"
+      },
+      "search": {
+        "placeholder": "Zoek op nummer, naam of adres",
+        "label": "Zoek een instelling",
+        "chosen": "Gekozen instellingen, in de grafiek",
+        "none": "Geen instelling gevonden.",
+        "full": "U hebt er al vier gekozen. Haal er eerst een weg.",
+        "count": "__n__× gewijzigd",
+        "isChosen": "gekozen",
+        "remove": "__setting__ niet meer tonen"
+      },
+      "origins": {
+        "flow": "Flow",
+        "capability": "Bediening in Homey",
+        "adaptive": "Adaptieve regeling",
+        "dashboard": "Live monitoring",
+        "settings": "Instellingen in Homey",
+        "app": "Deze app",
+        "pump-adjusted": "Warmtepomp paste de waarde aan",
+        "external": "Buiten de app",
+        "external-offline": "Buiten de app, tijdens onderbreking",
+        "unknown": "Onbekend"
+      },
+      "names": {
+        "0x0300": "Ingestelde temperatuur koelen",
+        "0x0301": "Ingestelde temperatuur verwarmen",
+        "0x0302": "Ingestelde temperatuur tapwater",
+        "0x0303": "Ingestelde temperatuur vloerverwarming",
+        "0x0304": "Bedrijfsmodus",
+        "0x0305": "Aan/uit",
+        "0x0306": "Ingestelde binnentemperatuur",
+        "0x0307": "Werking",
+        "0x0313": "Koelcurve",
+        "0x0314": "Stooklijn verwarmen",
+        "0x0315": "Tapwatercurve",
+        "0x0316": "Stooklijn vloerverwarming",
+        "P26": "Hysterese verwarmen en koelen",
+        "P27": "Hysterese vloerverwarming",
+        "P30": "Ontdooimodus",
+        "P50": "Constante A doelfrequentie koelen",
+        "P51": "Minimale frequentie koelen",
+        "P52": "Bovengrens doelfrequentie koelen",
+        "P53": "Ondergrens doelfrequentie koelen",
+        "P54": "Constante B doelfrequentie verwarmen",
+        "P55": "Bovengrens doelfrequentie verwarmen",
+        "P56": "Ondergrens doelfrequentie verwarmen",
+        "P57": "Minimale frequentie verwarmen, buiten boven 0 °C",
+        "P58": "Minimale frequentie verwarmen, buiten −10 tot 0 °C",
+        "P59": "Minimale frequentie verwarmen, buiten onder −10 °C",
+        "P60": "Constante doelfrequentie tapwater",
+        "P61": "Bovengrens doelfrequentie tapwater",
+        "P62": "Ondergrens doelfrequentie tapwater",
+        "P63": "Minimale frequentie tapwater, buiten boven 0 °C",
+        "P64": "Minimale frequentie tapwater, buiten −10 tot 0 °C",
+        "P65": "Minimale frequentie tapwater, buiten onder −10 °C",
+        "P88": "Compressorfrequentie in stille modus",
+        "P89": "Ventilatorfrequentie in stille modus",
+        "P96": "Hysterese tapwater",
+        "P101": "Pompregeling",
+        "P116": "Waterregeling",
+        "P117": "Vorstbeveiliging, buitentemperatuur",
+        "P118": "Vorstbeveiliging, aanvoerwater",
+        "P119": "Type koudemiddel",
+        "P120": "Anticondensatie",
+        "P164": "Energieniveauregeling",
+        "P255": "Smart Grid",
+        "P256": "Looptijd bij piekaanbod",
+        "L22": "Tapwatercirculatie",
+        "L23": "Circulatie, ingestelde temperatuur",
+        "L24": "Circulatie, hysterese",
+        "L25": "Circulatie, interval",
+        "L26": "Circulatie, looptijd",
+        "L27": "Eigen stooklijn",
+        "L28": "Eigen stooklijn, helling k",
+        "L29": "Eigen stooklijn, constante b",
+        "L31": "Ingesteld waterdebiet",
+        "L32": "Vermogen elektrisch element tapwater",
+        "L33": "Vermogen elektrisch element 1 in de leiding",
+        "L34": "Vermogen elektrisch element 2 in de leiding",
+        "L35": "Vermogen elektrisch element verwarmen",
+        "L36": "Vermogen externe waterpomp"
+      },
+      "options": {
+        "offOn": {
+          "0": "uit",
+          "1": "aan"
+        },
+        "onOff": {
+          "0": "aan",
+          "1": "uit"
+        },
+        "mode": {
+          "0": "koelen",
+          "1": "verwarmen",
+          "2": "tapwater",
+          "3": "vloerverwarming",
+          "4": "tapwater en koelen",
+          "5": "tapwater en verwarmen",
+          "7": "tapwater en vloerverwarming"
+        },
+        "operation": {
+          "0": "standaard",
+          "1": "krachtig",
+          "2": "stil"
+        },
+        "curve": {
+          "0": "uit"
+        },
+        "defrost": {
+          "0": "slim",
+          "1": "op tijd",
+          "2": "snel",
+          "3": "dauwpunt"
+        },
+        "pump": {
+          "0": "aan/uit",
+          "1": "PWM"
+        },
+        "waterControl": {
+          "0": "op retour",
+          "1": "op aanvoer"
+        },
+        "refrigerant": {
+          "1": "R410A",
+          "2": "R32",
+          "3": "R290"
+        },
+        "energyLevel": {
+          "0": "alles aan",
+          "1": "zonder elektrisch element",
+          "2": "zonder compressor",
+          "3": "alles uit"
+        },
+        "circulation": {
+          "0": "uit",
+          "1": "doorlopend",
+          "2": "met tussenpozen",
+          "3": "op temperatuurverschil"
+        }
+      }
     }
   }
 }

@@ -89,7 +89,59 @@ th:first-child, td:first-child { text-align: left; position: sticky; left: 0; ba
 td button { border: 0; background: none; color: var(--link); padding: 0; min-height: 28px; }
 td button:hover:not(:disabled) { background: none; text-decoration: underline; }
 
+/* Changed settings, two moments, and before and after a change */
+.lane { position: relative; height: 30px; }
+.marker { position: absolute; top: 0; transform: translateX(-50%); min-height: 24px; padding: 0.05rem 0.4rem; font-size: 0.72rem; color: var(--link); border-color: var(--accent); background: var(--card); white-space: nowrap; z-index: 2; }
+.marker.selected { background: var(--pressed); color: var(--pressed-ink); }
+.line { position: absolute; top: 26px; bottom: 0; width: 0; border-left: 1px dashed var(--accent); opacity: 0.45; pointer-events: none; }
+.line.selected { opacity: 1; border-left-style: solid; }
+.line.pin { opacity: 1; top: 0; border-left: 2px solid var(--strong); z-index: 3; }
+.line.pin b { position: absolute; top: 26px; left: 0; transform: translateX(-50%); background: var(--strong); color: var(--card); border-radius: 4px; padding: 0 0.35rem; font-size: 0.72rem; line-height: 1.5; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; align-items: start; }
+.title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.chosen { font-size: 0.85rem; margin-top: 0.4rem; line-height: 1.45; }
+.hint.notice { color: var(--notice); }
+td.wide { white-space: normal; }
+tr.section th { position: static; text-align: left; padding-top: 0.8rem; color: var(--strong); }
+tr.differs td, tr.selected td { background: var(--row); }
+tr.differs td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+#moments > button, #changes > button { margin-top: 0.6rem; }
+#changes td, #changes th { text-align: left; vertical-align: baseline; }
+.list { max-height: 460px; overflow-y: auto; }
+.list thead th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+.search { position: relative; margin-top: 0.6rem; }
+.search input { font: inherit; font-size: 0.82rem; width: 100%; min-height: 36px; padding: 0.35rem 0.6rem; color: var(--ink); background: var(--button); border: 1px solid var(--line); border-radius: 6px; }
+#results { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow-y: auto; background: var(--tip); border: 1px solid var(--zero); border-radius: 8px; padding: 0.25rem; box-shadow: 0 6px 20px var(--shadow); }
+#results div { display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem; align-items: baseline; padding: 0.4rem 0.5rem; border-radius: 5px; font-size: 0.8rem; cursor: pointer; }
+#results div.active, #results div:hover { background: var(--row); }
+#results div[aria-disabled=true] { opacity: 0.5; cursor: default; }
+#results small { color: var(--muted); }
+#results p { padding: 0.3rem 0.5rem; margin: 0; }
+#chosen { display: flex; flex-wrap: wrap; gap: 6px; }
+#chosen button { margin-top: 0.5rem; }
+#automatic-choice { display: flex; align-items: center; gap: 6px; margin-top: 0.6rem; min-height: 28px; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+
+@media (max-width: 1000px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 600px) {
+  .marker { min-height: 28px; }
+  .search input { font-size: 16px; min-height: 40px; }
+  /* Both moments and the difference next to each other, and a change in two lines, without scrolling sideways */
+  #moments table, #effect table { font-size: 0.72rem; table-layout: fixed; }
+  #moments thead th:first-child { width: 31%; }
+  #moments thead th:last-child { width: 20%; }
+  #effect thead th:first-child { width: 46%; }
+  #moments th, #moments td, #effect th, #effect td { white-space: normal; padding-left: 0.2rem; padding-right: 0.2rem; overflow-wrap: anywhere; hyphens: auto; }
+  #changes table, #changes tbody { display: block; }
+  #changes thead { display: none; }
+  #changes tr { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 0.35rem 0; border-bottom: 1px solid var(--grid); }
+  #changes td { border: 0; padding: 0.1rem 0.3rem; white-space: normal; }
+  #changes td:nth-child(even) { text-align: right; }
+  #changes td:nth-child(1) { order: 1; }
+  #changes td:nth-child(2) { order: 3; text-align: left; }
+  #changes td:nth-child(3) { order: 4; text-align: right; white-space: nowrap; }
+  #changes td:nth-child(4) { order: 2; color: var(--muted); }
   body { padding: 1rem; }
   nav { margin: -1rem -1rem 1rem; padding: 8px 1rem; }
   button { min-height: 40px; }

@@ -24614,10 +24614,10 @@
                 "fr": "Enregistrer les valeurs mesurées"
               },
               "hint": {
-                "en": "Keeps the measured values of the last 31 days on this Homey, for charts in live monitoring. Turning this off deletes them.",
-                "nl": "Bewaart de meetwaarden van de laatste 31 dagen op deze Homey, voor grafieken in live monitoring. Uitzetten verwijdert ze.",
-                "de": "Speichert die Messwerte der letzten 31 Tage auf diesem Homey, für Diagramme im Live-Monitoring. Beim Ausschalten werden sie gelöscht.",
-                "fr": "Conserve les valeurs mesurées des 31 derniers jours sur ce Homey, pour les graphiques de la surveillance en direct. La désactivation les supprime."
+                "en": "Keeps the measured values and changed settings of the last 31 days on this Homey, for charts in live monitoring. Turning this off deletes them.",
+                "nl": "Bewaart de meetwaarden en gewijzigde instellingen van de laatste 31 dagen op deze Homey, voor grafieken in live monitoring. Uitzetten verwijdert ze.",
+                "de": "Speichert die Messwerte und geänderten Einstellungen der letzten 31 Tage auf diesem Homey, für Diagramme im Live-Monitoring. Beim Ausschalten werden sie gelöscht.",
+                "fr": "Conserve les valeurs mesurées et les réglages modifiés des 31 derniers jours sur ce Homey, pour les graphiques de la surveillance en direct. La désactivation les supprime."
               },
               "value": true
             }

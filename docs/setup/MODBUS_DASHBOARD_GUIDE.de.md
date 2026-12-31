@@ -55,13 +55,24 @@ Die Seite `/grafieken` zeigt, was die App selbst aufgezeichnet hat, mit einem Pu
 - Die Aufzeichnung beginnt mit der Installation von Version 3.20.0. Ältere Werte aus Homey Insights sind nicht
   enthalten.
 - Ziehen Sie über das Diagramm, um hineinzuzoomen. Mit **Zurück** gehen Sie schrittweise zum vorherigen Zeitraum.
+- Klicken oder tippen Sie in das Diagramm, um Zeitpunkt A und danach Zeitpunkt B zu markieren. Unter dem Diagramm
+  stehen die Messwerte und Einstellungen beider Zeitpunkte nebeneinander.
+- Die Schaltflächen über dem Diagramm sind geänderte Einstellungen. Wählen Sie eine, um den Zeitraum davor und danach
+  zu vergleichen: gleich lange Zeiträume von höchstens 3 Tagen.
+- Die Liste **Geänderte Einstellungen** nennt den alten und neuen Wert und wer die Änderung vorgenommen hat. Die App
+  verfolgt 57 Einstellungen, die sie regelmäßig liest; die übrigen P-Werte stehen nicht in der Liste.
+- Die Zeit in der Liste ist der Moment, in dem die App die Änderung bemerkt hat. Eine Änderung am Bedienfeld erscheint
+  innerhalb von etwa 5 Minuten, eine Änderung bei ausgeschalteter App, sobald wieder eine Verbindung besteht.
+- Automatische Anpassungen der Solltemperatur sind zunächst ausgeblendet; mit einem Häkchen zeigen Sie sie an.
+- Suchen Sie eine Einstellung nach Nummer, Name oder Adresse, um ihren Verlauf unter den Diagrammen zu sehen,
+  höchstens vier gleichzeitig.
 - Unter **Reihen selbst wählen** stehen nur die Messwerte, die Ihre Wärmepumpe liefert.
 - Der COP eines Zeitraums ist die Summe der Wärme geteilt durch die Summe des Stroms. Die Linie zeigt nur dann einen
   COP, wenn in diesem Punkt mindestens 20 Wh Strom verbraucht wurden.
 - War Homey oder die App ausgeschaltet, bleibt eine Lücke. **Gemessen** zeigt, welcher Teil der Zeit gemessen wurde.
 - Die Zeiten folgen der Zeitzone von Homey, auch in der CSV-Datei.
 - Mit der Einstellung **Messwerte aufzeichnen** schalten Sie die Aufzeichnung aus. Die App löscht dann die
-  gespeicherten Werte.
+  gespeicherten Werte und Änderungen.
 - Die Seite folgt der hellen oder dunklen Darstellung Ihres Geräts.
 
 ---

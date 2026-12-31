@@ -415,8 +415,8 @@
       "7 days",
       "31 days"
     ],
-    "hint": "Drag across the chart to zoom in. Point at a moment or tap it to see the values.",
-    "chartLabel": "Charts. Use the left and right arrow keys to read the values of each moment.",
+    "hint": "Drag across the chart to zoom in. Point at a moment for its values; click or tap to mark it, first A and then B. The buttons above the chart are changed settings.",
+    "chartLabel": "Charts. Use the left and right arrow keys to read the values per moment; the A and B keys mark a moment.",
     "resolution": "one point per __duration__",
     "minutes": "__n__ minutes",
     "hours": "__n__ hours",
@@ -513,6 +513,188 @@
       "starts": "Compressor starts",
       "runtime": "Compressor running time (s)",
       "defrosting": "Defrosting (part of the time)"
+    },
+    "settings": {
+      "moments": {
+        "title": "Compare two moments",
+        "clear": "Clear A and B",
+        "empty": "Click or tap the chart to mark moment A, and again for moment B. The measured values and settings of both moments then appear here side by side.",
+        "needB": "Mark moment B as well to see the differences.",
+        "difference": "Difference",
+        "other": "different",
+        "measured": "Measured values, average over 5 minutes",
+        "settings": "Settings",
+        "equal": "All known settings are the same at both moments.",
+        "showAll": "Show all __n__ settings",
+        "showChanged": "Show differences only"
+      },
+      "effect": {
+        "title": "Before and after a change",
+        "empty": "Choose a changed setting to compare the period before and after it.",
+        "tooShort": "Less than an hour has been measured before or after this change. After that, the comparison appears here.",
+        "before": "__span__ before",
+        "after": "__span__ after",
+        "days": "__n__ days",
+        "day": "1 day",
+        "frequency": "Compressor frequency while running",
+        "supply": "Supply while running",
+        "weather": "Outdoors the difference was __difference__. Part of the change may be due to the weather.",
+        "also": "Also changed in this period: __settings__.",
+        "gaps": "Not everything was measured. Totals such as electricity and heat are then too low; the COP is still usable."
+      },
+      "changes": {
+        "title": "Changed settings",
+        "hint": "The time is the moment at which the app saw the change: a few minutes later, or after an interruption as soon as it was connected again. ‘Outside the app’ is, for example, the control panel, the heat pump itself or another connection.",
+        "none": "No setting has been changed since __time__.",
+        "noneChosen": "The chosen settings have not been changed since __time__.",
+        "unknown": "The settings have not been read yet.",
+        "automatic": "Also show automatic adjustments of the set temperature (__n__)",
+        "time": "Time",
+        "setting": "Setting",
+        "change": "Change",
+        "origin": "By",
+        "more": "Show __n__ more",
+        "marker": "__time__: __setting__ from __from__ to __to__"
+      },
+      "search": {
+        "placeholder": "Search by number, name or address",
+        "label": "Search for a setting",
+        "chosen": "Chosen settings, in the chart",
+        "none": "No setting found.",
+        "full": "You have already chosen four. Remove one first.",
+        "count": "changed __n__×",
+        "isChosen": "chosen",
+        "remove": "Stop showing __setting__"
+      },
+      "origins": {
+        "flow": "Flow",
+        "capability": "Control in Homey",
+        "adaptive": "Adaptive control",
+        "dashboard": "Live monitoring",
+        "settings": "Settings in Homey",
+        "app": "This app",
+        "pump-adjusted": "Heat pump adjusted the value",
+        "external": "Outside the app",
+        "external-offline": "Outside the app, while not connected",
+        "unknown": "Unknown"
+      },
+      "names": {
+        "0x0300": "Set temperature, cooling",
+        "0x0301": "Set temperature, heating",
+        "0x0302": "Set temperature, hot water",
+        "0x0303": "Set temperature, floor heating",
+        "0x0304": "Operating mode",
+        "0x0305": "On/off",
+        "0x0306": "Set indoor temperature",
+        "0x0307": "Operation",
+        "0x0313": "Cooling curve",
+        "0x0314": "Heating curve",
+        "0x0315": "Hot water curve",
+        "0x0316": "Floor heating curve",
+        "P26": "Hysteresis, heating and cooling",
+        "P27": "Hysteresis, floor heating",
+        "P30": "Defrost mode",
+        "P50": "Constant A of the target frequency, cooling",
+        "P51": "Minimum frequency, cooling",
+        "P52": "Upper limit of the target frequency, cooling",
+        "P53": "Lower limit of the target frequency, cooling",
+        "P54": "Constant B of the target frequency, heating",
+        "P55": "Upper limit of the target frequency, heating",
+        "P56": "Lower limit of the target frequency, heating",
+        "P57": "Minimum frequency, heating, outdoors above 0 °C",
+        "P58": "Minimum frequency, heating, outdoors −10 to 0 °C",
+        "P59": "Minimum frequency, heating, outdoors below −10 °C",
+        "P60": "Constant of the target frequency, hot water",
+        "P61": "Upper limit of the target frequency, hot water",
+        "P62": "Lower limit of the target frequency, hot water",
+        "P63": "Minimum frequency, hot water, outdoors above 0 °C",
+        "P64": "Minimum frequency, hot water, outdoors −10 to 0 °C",
+        "P65": "Minimum frequency, hot water, outdoors below −10 °C",
+        "P88": "Compressor frequency in silent mode",
+        "P89": "Fan frequency in silent mode",
+        "P96": "Hysteresis, hot water",
+        "P101": "Pump control",
+        "P116": "Water control",
+        "P117": "Frost protection, outdoor temperature",
+        "P118": "Frost protection, supply water",
+        "P119": "Refrigerant type",
+        "P120": "Anti-condensation",
+        "P164": "Energy level control",
+        "P255": "Smart Grid",
+        "P256": "Running time at peak supply",
+        "L22": "Hot water circulation",
+        "L23": "Circulation, set temperature",
+        "L24": "Circulation, hysteresis",
+        "L25": "Circulation, interval",
+        "L26": "Circulation, running time",
+        "L27": "Custom heating curve",
+        "L28": "Custom heating curve, slope k",
+        "L29": "Custom heating curve, constant b",
+        "L31": "Set water flow",
+        "L32": "Power of the electric heater, hot water",
+        "L33": "Power of electric pipe heater 1",
+        "L34": "Power of electric pipe heater 2",
+        "L35": "Power of the electric heater, heating",
+        "L36": "Power of the external water pump"
+      },
+      "options": {
+        "offOn": {
+          "0": "off",
+          "1": "on"
+        },
+        "onOff": {
+          "0": "on",
+          "1": "off"
+        },
+        "mode": {
+          "0": "cooling",
+          "1": "heating",
+          "2": "hot water",
+          "3": "floor heating",
+          "4": "hot water and cooling",
+          "5": "hot water and heating",
+          "7": "hot water and floor heating"
+        },
+        "operation": {
+          "0": "standard",
+          "1": "powerful",
+          "2": "silent"
+        },
+        "curve": {
+          "0": "off"
+        },
+        "defrost": {
+          "0": "smart",
+          "1": "timed",
+          "2": "fast",
+          "3": "dew point"
+        },
+        "pump": {
+          "0": "on/off",
+          "1": "PWM"
+        },
+        "waterControl": {
+          "0": "on return water",
+          "1": "on supply water"
+        },
+        "refrigerant": {
+          "1": "R410A",
+          "2": "R32",
+          "3": "R290"
+        },
+        "energyLevel": {
+          "0": "everything on",
+          "1": "no electric heater",
+          "2": "no compressor",
+          "3": "everything off"
+        },
+        "circulation": {
+          "0": "off",
+          "1": "continuous",
+          "2": "at intervals",
+          "3": "on temperature difference"
+        }
+      }
     }
   }
 }

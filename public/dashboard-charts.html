@@ -7,6 +7,7 @@
 <title>Grafieken</title>
 <link rel="stylesheet" href="/styles/dashboard-charts.css">
 <script src="/charts-data.js" defer></script>
+<script src="/charts-settings.js" defer></script>
 <script src="/charts.js" defer></script>
 </head>
 <body>
@@ -54,6 +55,27 @@
     <h2 id="totals-title"></h2>
     <dl class="totals" id="totals"></dl>
   </section>
+
+  <div class="columns">
+    <section class="card">
+      <div class="title"><h2 id="moments-title"></h2><button type="button" id="clear-moments" hidden></button></div>
+      <div id="moments"></div>
+    </section>
+    <div>
+      <section class="card" id="effect" aria-live="polite"></section>
+      <section class="card">
+        <h2 id="changes-title"></h2>
+        <p class="hint" id="changes-hint"></p>
+        <div class="search">
+          <input type="search" id="search" role="combobox" aria-expanded="false" aria-controls="results" autocomplete="off" hidden>
+          <div id="results" role="listbox" hidden></div>
+        </div>
+        <div id="chosen" role="group"></div>
+        <label id="automatic-choice" hidden><input type="checkbox" id="automatic"> <span id="automatic-label"></span></label>
+        <div class="scroll list" id="changes"></div>
+      </section>
+    </div>
+  </div>
 
   <section class="card">
     <h2 id="days-title"></h2>

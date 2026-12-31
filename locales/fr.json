@@ -300,8 +300,8 @@
       "7 jours",
       "31 jours"
     ],
-    "hint": "Faites glisser sur le graphique pour zoomer. Pointez ou touchez un moment pour voir les valeurs.",
-    "chartLabel": "Graphiques. Les flèches gauche et droite permettent de lire les valeurs de chaque moment.",
+    "hint": "Faites glisser sur le graphique pour zoomer. Pointez un instant pour voir ses valeurs ; cliquez ou touchez pour le marquer, d’abord A puis B. Les boutons au-dessus du graphique sont des réglages modifiés.",
+    "chartLabel": "Graphiques. Avec les flèches gauche et droite, vous lisez les valeurs par instant ; les touches A et B marquent un instant.",
     "resolution": "un point par __duration__",
     "minutes": "__n__ minutes",
     "hours": "__n__ heures",
@@ -398,6 +398,188 @@
       "starts": "Démarrages du compresseur",
       "runtime": "Durée de marche du compresseur (s)",
       "defrosting": "Dégivrage (part du temps)"
+    },
+    "settings": {
+      "moments": {
+        "title": "Comparer deux instants",
+        "clear": "Effacer A et B",
+        "empty": "Cliquez ou touchez le graphique pour marquer l’instant A, puis encore une fois pour l’instant B. Les valeurs mesurées et les réglages des deux instants s’affichent alors ici côte à côte.",
+        "needB": "Marquez aussi l’instant B pour voir les différences.",
+        "difference": "Différence",
+        "other": "différent",
+        "measured": "Valeurs mesurées, moyenne sur 5 minutes",
+        "settings": "Réglages",
+        "equal": "Tous les réglages connus sont identiques aux deux instants.",
+        "showAll": "Afficher les __n__ réglages",
+        "showChanged": "Afficher seulement les différences"
+      },
+      "effect": {
+        "title": "Avant et après une modification",
+        "empty": "Choisissez un réglage modifié pour comparer la période avant et après.",
+        "tooShort": "Moins d’une heure a été mesurée avant ou après cette modification. Ensuite, la comparaison s’affiche ici.",
+        "before": "__span__ avant",
+        "after": "__span__ après",
+        "days": "__n__ jours",
+        "day": "1 jour",
+        "frequency": "Fréquence du compresseur en marche",
+        "supply": "Départ en marche",
+        "weather": "Dehors, l’écart était de __difference__. Une partie du changement peut venir de la météo.",
+        "also": "Également modifié pendant cette période : __settings__.",
+        "gaps": "Tout n’a pas été mesuré. Les totaux comme l’électricité et la chaleur sont alors trop bas ; le COP reste utilisable."
+      },
+      "changes": {
+        "title": "Réglages modifiés",
+        "hint": "L’heure est le moment où l’application a vu la modification : quelques minutes plus tard, ou après une interruption dès que la connexion était rétablie. « Hors de l’application » désigne par exemple le panneau de commande, la pompe à chaleur elle-même ou une autre connexion.",
+        "none": "Aucun réglage n’a été modifié depuis __time__.",
+        "noneChosen": "Les réglages choisis n’ont pas été modifiés depuis __time__.",
+        "unknown": "Les réglages n’ont pas encore été lus.",
+        "automatic": "Afficher aussi les ajustements automatiques de la température de consigne (__n__)",
+        "time": "Heure",
+        "setting": "Réglage",
+        "change": "Modification",
+        "origin": "Par",
+        "more": "Afficher __n__ de plus",
+        "marker": "__time__ : __setting__ de __from__ à __to__"
+      },
+      "search": {
+        "placeholder": "Rechercher par numéro, nom ou adresse",
+        "label": "Rechercher un réglage",
+        "chosen": "Réglages choisis, dans le graphique",
+        "none": "Aucun réglage trouvé.",
+        "full": "Vous en avez déjà choisi quatre. Retirez-en un d’abord.",
+        "count": "modifié __n__×",
+        "isChosen": "choisi",
+        "remove": "Ne plus afficher __setting__"
+      },
+      "origins": {
+        "flow": "Flow",
+        "capability": "Commande dans Homey",
+        "adaptive": "Régulation adaptative",
+        "dashboard": "Surveillance en direct",
+        "settings": "Réglages dans Homey",
+        "app": "Cette application",
+        "pump-adjusted": "La pompe à chaleur a ajusté la valeur",
+        "external": "Hors de l’application",
+        "external-offline": "Hors de l’application, pendant une interruption",
+        "unknown": "Inconnu"
+      },
+      "names": {
+        "0x0300": "Température de consigne, refroidissement",
+        "0x0301": "Température de consigne, chauffage",
+        "0x0302": "Température de consigne, eau chaude",
+        "0x0303": "Température de consigne, plancher chauffant",
+        "0x0304": "Mode de fonctionnement",
+        "0x0305": "Marche/arrêt",
+        "0x0306": "Température intérieure de consigne",
+        "0x0307": "Fonctionnement",
+        "0x0313": "Courbe de refroidissement",
+        "0x0314": "Courbe de chauffe",
+        "0x0315": "Courbe d’eau chaude",
+        "0x0316": "Courbe du plancher chauffant",
+        "P26": "Hystérésis chauffage et refroidissement",
+        "P27": "Hystérésis plancher chauffant",
+        "P30": "Mode de dégivrage",
+        "P50": "Constante A de la fréquence cible, refroidissement",
+        "P51": "Fréquence minimale, refroidissement",
+        "P52": "Limite haute de la fréquence cible, refroidissement",
+        "P53": "Limite basse de la fréquence cible, refroidissement",
+        "P54": "Constante B de la fréquence cible, chauffage",
+        "P55": "Limite haute de la fréquence cible, chauffage",
+        "P56": "Limite basse de la fréquence cible, chauffage",
+        "P57": "Fréquence minimale, chauffage, au-dessus de 0 °C dehors",
+        "P58": "Fréquence minimale, chauffage, de −10 à 0 °C dehors",
+        "P59": "Fréquence minimale, chauffage, au-dessous de −10 °C dehors",
+        "P60": "Constante de la fréquence cible, eau chaude",
+        "P61": "Limite haute de la fréquence cible, eau chaude",
+        "P62": "Limite basse de la fréquence cible, eau chaude",
+        "P63": "Fréquence minimale, eau chaude, au-dessus de 0 °C dehors",
+        "P64": "Fréquence minimale, eau chaude, de −10 à 0 °C dehors",
+        "P65": "Fréquence minimale, eau chaude, au-dessous de −10 °C dehors",
+        "P88": "Fréquence du compresseur en mode silencieux",
+        "P89": "Fréquence du ventilateur en mode silencieux",
+        "P96": "Hystérésis eau chaude",
+        "P101": "Commande de la pompe",
+        "P116": "Régulation de l’eau",
+        "P117": "Protection antigel, température extérieure",
+        "P118": "Protection antigel, eau de départ",
+        "P119": "Type de fluide frigorigène",
+        "P120": "Anticondensation",
+        "P164": "Régulation du niveau d’énergie",
+        "P255": "Smart Grid",
+        "P256": "Durée de marche en pointe d’offre",
+        "L22": "Circulation d’eau chaude",
+        "L23": "Circulation, température de consigne",
+        "L24": "Circulation, hystérésis",
+        "L25": "Circulation, intervalle",
+        "L26": "Circulation, durée de marche",
+        "L27": "Courbe de chauffe personnalisée",
+        "L28": "Courbe de chauffe personnalisée, pente k",
+        "L29": "Courbe de chauffe personnalisée, constante b",
+        "L31": "Débit d’eau réglé",
+        "L32": "Puissance de la résistance, eau chaude",
+        "L33": "Puissance de la résistance 1 du circuit",
+        "L34": "Puissance de la résistance 2 du circuit",
+        "L35": "Puissance de la résistance, chauffage",
+        "L36": "Puissance de la pompe à eau externe"
+      },
+      "options": {
+        "offOn": {
+          "0": "arrêt",
+          "1": "marche"
+        },
+        "onOff": {
+          "0": "marche",
+          "1": "arrêt"
+        },
+        "mode": {
+          "0": "refroidissement",
+          "1": "chauffage",
+          "2": "eau chaude",
+          "3": "plancher chauffant",
+          "4": "eau chaude et refroidissement",
+          "5": "eau chaude et chauffage",
+          "7": "eau chaude et plancher chauffant"
+        },
+        "operation": {
+          "0": "standard",
+          "1": "puissant",
+          "2": "silencieux"
+        },
+        "curve": {
+          "0": "arrêt"
+        },
+        "defrost": {
+          "0": "intelligent",
+          "1": "programmé",
+          "2": "rapide",
+          "3": "point de rosée"
+        },
+        "pump": {
+          "0": "marche/arrêt",
+          "1": "PWM"
+        },
+        "waterControl": {
+          "0": "sur le retour",
+          "1": "sur le départ"
+        },
+        "refrigerant": {
+          "1": "R410A",
+          "2": "R32",
+          "3": "R290"
+        },
+        "energyLevel": {
+          "0": "tout activé",
+          "1": "sans résistance",
+          "2": "sans compresseur",
+          "3": "tout désactivé"
+        },
+        "circulation": {
+          "0": "arrêt",
+          "1": "continue",
+          "2": "par intervalles",
+          "3": "selon l’écart de température"
+        }
+      }
     }
   }
 }

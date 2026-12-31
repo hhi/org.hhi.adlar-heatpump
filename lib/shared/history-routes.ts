@@ -26,8 +26,27 @@ const FILES: Record<string, [name: string, type: string]> = {
   '/grafieken.html': ['dashboard-charts.html', 'text/html'],
   '/charts-data.js': ['charts-data.js', 'text/javascript'],
   '/charts.js': ['charts.js', 'text/javascript'],
+  '/charts-settings.js': ['charts-settings.js', 'text/javascript'],
   '/styles/dashboard-charts.css': ['styles/dashboard-charts.css', 'text/css'],
 };
+
+/** The recorded settings and their changes, in the units that the user knows */
+export interface SettingsOverview {
+  settings: Array<{
+    /** P57, or the address of a setting without a number; also the key of its name in the texts */
+    code: string;
+    address: string;
+    unit: string;
+    /** The texts for the values, in charts.settings.options */
+    options: string | null;
+    /** The heat pump may adjust it itself, according to its heating curve */
+    followsCurve: boolean;
+    value: number;
+    /** From this time on the changes are complete */
+    since: number;
+  }>;
+  changes: Array<{ time: number; code: string; from: number | null; to: number; origin: string }>;
+}
 
 /** The heat pump of which the page shows the values */
 export interface HistorySource {
@@ -36,6 +55,8 @@ export interface HistorySource {
   isRecording(): boolean;
   /** The complete file; null when it can not be read */
   read(): Promise<Buffer | null>;
+  /** The changes of the settings; null when they are not recorded */
+  settings(): SettingsOverview | null;
 }
 
 function pageLanguage(acceptLanguage = 'en'): string {
@@ -79,6 +100,13 @@ export async function serveHistory(
       values: HISTORY_VALUES,
       totals: HISTORY_TOTALS,
     });
+    return true;
+  }
+
+  if (url === '/api/history/settings') {
+    const overview = source?.settings() ?? null;
+    if (overview) sendJson(res, 200, overview);
+    else sendJson(res, 503, { error: 'not_available' });
     return true;
   }
 

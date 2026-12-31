@@ -92,6 +92,32 @@
   /** The periods before this one, for the button Back; { from, to, isNow } */
   const earlier = [];
 
+  /** The changed settings, the two moments and the comparison: charts-settings.js */
+  const settings = window.adlarChartSettings({
+    $,
+    el,
+    data,
+    fill: (...args) => fill(...args),
+    number: (...args) => number(...args),
+    when: (time) => when(time),
+    moment: (...args) => moment(...args),
+    quantity: (...args) => quantity(...args),
+    show: (...args) => show(...args),
+    isTotalAvailable: (id) => isTotalAvailable(id),
+    choose: (...args) => choose(...args),
+    render: () => render(),
+    x: (time) => x(time),
+    view: () => ({ from: state.from, to: state.to, plot: width - left - right }),
+    texts: () => texts,
+    model: () => model,
+    series: () => available,
+    decimals: (id) => SERIES[id][1],
+    valueOf: (id, time) => {
+      const i = Math.floor((time - model.start) / model.step);
+      return i >= 0 && i < model.n ? averageOf(id, i, i + 1) : null;
+    },
+  });
+
   // ── Text ─────────────────────────────────────────────────────────────────
 
   const fill = (text, values) => text.replace(/__(\w+)__/g, (match, name) => values[name] ?? match);
@@ -194,6 +220,14 @@
 
   const hasBand = (id) => state.band && !options(id).point && !options(id).dashed;
 
+  /** One value of a series over these records, or null */
+  function averageOf(id, i0, i1) {
+    const { point, scale = 1 } = options(id);
+    if (point) return point(model, i0, i1);
+    const summary = data.summarize(model, id, i0, i1);
+    return summary && summary.average * scale;
+  }
+
   function calculatePoints() {
     const plot = width - left - right;
     const i0 = data.indexOf(model, state.from);
@@ -210,7 +244,7 @@
       for (const id of state.on) {
         const { point, scale = 1 } = options(id);
         if (point) {
-          const average = point(model, a, b);
+          const average = averageOf(id, a, b);
           values[id] = average === null ? null : { average };
         } else {
           const summary = data.summarize(model, id, a, b);
@@ -259,6 +293,53 @@
     });
   }
 
+  function addGrid(chart, height, marks, y, decimals) {
+    for (const value of marks) {
+      const stroke = Math.abs(value) < 1e-9 ? 'var(--zero)' : 'var(--grid)';
+      chart.append(svg('line', {
+        x1: left, x2: width - right, y1: y(value), y2: y(value), stroke,
+      }));
+      chart.append(svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, number(value, decimals)));
+    }
+  }
+
+  function addTimes(chart, height, ticks) {
+    for (const { time, text } of ticks) {
+      const at = x(time);
+      if (at < left + 8 || at > width - right - 4) continue;
+      chart.append(svg('text', { x: at, y: height + 13, 'text-anchor': 'middle' }, text));
+    }
+  }
+
+  /** The course of a chosen setting: a line with steps */
+  function drawSetting(code, isLast, ticks) {
+    const height = 74;
+    const chart = svg('svg', { height: height + (isLast ? 20 : 0), 'aria-hidden': 'true' });
+    const steps = settings.steps(code, state.from, Math.min(state.to, model.now));
+    const known = steps.map(({ value }) => value).filter((value) => value !== null);
+    if (known.length) {
+      const margin = Math.max(1, (Math.max(...known) - Math.min(...known)) * 0.25);
+      const low = Math.min(...known) - margin;
+      const high = Math.max(...known) + margin;
+      const y = (value) => 8 + (height - 14) * (1 - (value - low) / (high - low));
+      const { ticks: marks, decimals } = valueTicks(low, high, 3);
+      const isWhole = known.every(Number.isInteger);
+      addGrid(chart, height, marks.filter((value) => !isWhole || Number.isInteger(value)), y, isWhole ? 0 : decimals);
+      let path = '';
+      steps.forEach(({ from, to, value }, i) => {
+        if (value === null) return;
+        const command = i && steps[i - 1].value !== null ? 'L' : 'M';
+        path += `${command}${x(from).toFixed(1)} ${y(value).toFixed(1)}L${x(to).toFixed(1)} ${y(value).toFixed(1)}`;
+      });
+      chart.append(svg('path', {
+        d: path, fill: 'none', stroke: 'var(--neutral)', 'stroke-width': 2,
+      }));
+    } else chart.append(svg('text', { x: left, y: height / 2 }, texts.notMeasured));
+    if (isLast) addTimes(chart, height, ticks);
+    const unit = settings.unit(code);
+    return el('div', { className: 'panel' }, el('h3', { textContent: `${settings.fullName(code)}${unit ? ` (${unit})` : ''}` }), chart);
+  }
+
   function drawPanel([panel, height, fromZero], isLast, ticks) {
     const ids = Object.keys(SERIES).filter((id) => SERIES[id][2] === panel && state.on.has(id));
     const top = 8;
@@ -268,13 +349,7 @@
     if (scale) {
       const y = (value) => top + plot - ((value - scale.low) / (scale.high - scale.low)) * plot;
       const { ticks: marks, decimals } = valueTicks(scale.low, scale.high, height > 150 ? 5 : 3);
-      for (const value of marks) {
-        const stroke = Math.abs(value) < 1e-9 ? 'var(--zero)' : 'var(--grid)';
-        chart.append(svg('line', {
-          x1: left, x2: width - right, y1: y(value), y2: y(value), stroke,
-        }));
-        chart.append(svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, number(value, decimals)));
-      }
+      addGrid(chart, height, marks, y, decimals);
       for (const id of ids.filter(hasBand)) {
         for (const d of bandPaths(id, y)) chart.append(svg('path', { d, fill: colour(id), 'fill-opacity': 0.16 }));
       }
@@ -293,13 +368,7 @@
     } else {
       chart.append(svg('text', { x: left, y: height / 2 }, texts.notMeasured));
     }
-    if (isLast) {
-      for (const { time, text } of ticks) {
-        const at = x(time);
-        if (at < left + 8 || at > width - right - 4) continue;
-        chart.append(svg('text', { x: at, y: height + 13, 'text-anchor': 'middle' }, text));
-      }
-    }
+    if (isLast) addTimes(chart, height, ticks);
     const title = el('h3', { textContent: texts.panels[panel] });
     // One line in a panel for several series needs its name as well
     if (Object.values(SERIES).filter((series) => series[2] === panel).length > 1) {
@@ -327,7 +396,15 @@
     const panels = PANELS.filter(([panel]) => [...state.on].some((id) => SERIES[id][2] === panel));
     cross = el('div', { className: 'cross' });
     brush = el('div', { className: 'brush' });
-    stack.replaceChildren(...panels.map((panel, i) => drawPanel(panel, i === panels.length - 1, ticks)), cross, brush);
+    const chosen = settings.chosen();
+    const count = panels.length + chosen.length;
+    stack.replaceChildren(
+      ...panels.map((panel, i) => drawPanel(panel, i === count - 1, ticks)),
+      ...chosen.map((code, i) => drawSetting(code, panels.length + i === count - 1, ticks)),
+      cross,
+      brush,
+    );
+    settings.decorate(stack);
     if (!panels.length) stack.append(el('p', { className: 'hint', textContent: texts.messages.noSeries }));
 
     const resolution = fill(texts.resolution, { duration: duration(pointMs) });
@@ -412,7 +489,7 @@
 
   function showTip(time, clientX, clientY) {
     const point = points.find((candidate) => time < candidate.to) ?? points[points.length - 1];
-    if (!point || !state.on.size) return;
+    if (!point || (!state.on.size && !settings.chosen().length)) return;
     state.cursor = (point.from + point.to) / 2;
     cross.style.left = `${middle(point)}px`;
     cross.style.display = 'block';
@@ -431,6 +508,11 @@
       tip.append(el(
         'div', {}, key(id), el('b', { textContent: quantity(id, average) }), el('span', { textContent: `${texts.series[id]}${range}` }),
       ));
+    }
+    for (const [value, name] of settings.tipLines(point.from, point.to)) {
+      const line = el('i', { className: 'key' });
+      line.style.setProperty('--c', 'var(--neutral)');
+      tip.append(el('div', {}, line, el('b', { textContent: value }), el('span', { textContent: name })));
     }
     tip.style.display = 'block';
     const box = tip.getBoundingClientRect();
@@ -523,7 +605,7 @@
         id, name: `${texts.series[id]} (${names[unit] ?? unit})`, scale: options(id).scale, decimals: CSV_DECIMALS[id] ?? 2,
       };
     });
-    const content = data.csv(model, zone, state.from, state.to, columns, texts.csv, info.language !== 'en');
+    const content = data.csv(model, zone, state.from, state.to, columns, texts.csv, info.language !== 'en', settings.columns());
     const link = el('a', {
       href: URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' })),
       download: `adlar-${zone.stamp(state.from).replace(' ', '-').replace(':', '')}.csv`,
@@ -567,20 +649,26 @@
     $('totals-title').textContent = texts.totals.title;
     $('days-title').textContent = texts.days.title;
     $('days-hint').textContent = texts.days.hint;
+    settings.addControls();
   }
 
   function addPointer() {
     const stack = $('stack');
     let dragFrom = null;
     const position = (event) => event.clientX - stack.getBoundingClientRect().left;
+    const isMarker = (event) => Boolean(event.target?.closest?.('button'));
     const inPlot = (px) => px >= left && px <= width - right;
     stack.addEventListener('pointerdown', (event) => {
-      if (event.button) return;
+      if (event.button || isMarker(event)) return;
       dragFrom = position(event);
       stack.setPointerCapture(event.pointerId);
     });
     stack.addEventListener('pointermove', (event) => {
       const at = position(event);
+      if (dragFrom === null && isMarker(event)) {
+        hideTip();
+        return;
+      }
       if (dragFrom !== null && Math.abs(at - dragFrom) > 6) {
         hideTip();
         const a = Math.max(left, Math.min(dragFrom, at));
@@ -596,7 +684,11 @@
       dragFrom = null;
       brush.style.display = 'none';
       if (Math.abs(at - from) > 6) choose(timeAt(Math.min(from, at)), timeAt(Math.max(from, at)));
-      else if (inPlot(at)) showTip(timeAt(at), event.clientX, event.clientY);
+      else if (inPlot(at)) {
+        const time = timeAt(at);
+        settings.pin(time);
+        showTip(time, event.clientX, event.clientY);
+      }
     });
     stack.addEventListener('pointercancel', () => {
       dragFrom = null;
@@ -613,7 +705,11 @@
     window.addEventListener('scroll', hideTip, { passive: true });
     stack.addEventListener('blur', hideTip);
     stack.addEventListener('keydown', (event) => {
+      if (event.target !== stack) return; // a marker of a changed setting
       if (event.key === 'Escape') hideTip();
+      if (/^[ab]$/i.test(event.key) && state.cursor !== null && !event.metaKey && !event.ctrlKey) {
+        settings.pin(state.cursor, event.key.toUpperCase());
+      }
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
       const move = (event.key === 'ArrowLeft' ? -1 : 1) * pointMs * (event.shiftKey ? 10 : 1);
@@ -635,6 +731,21 @@
 
   let isDragging = () => false;
   let loadedSlot = null;
+
+  /** The recorded settings; the charts do without them when they can not be read. */
+  async function loadSettings() {
+    const answer = await fetch('/api/history/settings');
+    return answer.ok ? answer.json() : null;
+  }
+
+  /** A change shows up within a minute, also when there is no new point yet. */
+  function refreshSettings() {
+    loadSettings().then((overview) => {
+      if (!model || !overview || isDragging() || !settings.update(overview)) return;
+      render();
+      settings.showAll();
+    }).catch(() => {}); // the next attempt follows
+  }
 
   async function load() {
     const answer = await fetch('/api/history/info');
@@ -660,7 +771,9 @@
     const file = await fetch('/api/history');
     if (!file.ok) throw new Error(String(file.status));
     const next = data.parse(await file.arrayBuffer(), info, Number(file.headers.get('x-adlar-time')));
+    const overview = await loadSettings().catch(() => null);
     if (isDragging()) return;
+    if (overview) settings.update(overview);
     // A period that ends now keeps moving along; another one stays where it is
     const following = !model || state.to >= model.end;
     // A recording that has just started fills only a small part of 24 hours
@@ -677,6 +790,7 @@
     buildChoices();
     renderDays();
     zoom(following ? model.end - span : state.from, following ? model.end : state.to);
+    settings.showAll();
   }
 
   function refresh() {
@@ -690,6 +804,8 @@
   window.setInterval(() => {
     // A new point every 5 minutes; without an answer, or without values, try again every minute
     const due = !loadedSlot || !$('message').hidden || Date.now() >= loadedSlot;
-    if (due && !document.hidden && !isDragging()) refresh();
+    if (document.hidden || isDragging()) return;
+    if (due) refresh();
+    else refreshSettings();
   }, REFRESH_MS);
 })();

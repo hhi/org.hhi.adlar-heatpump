@@ -54,12 +54,22 @@ De pagina `/grafieken` toont wat de app zelf heeft opgenomen, met een punt per 5
 
 - De opname begint bij de installatie van versie 3.20.0. Oudere waarden uit Homey Insights staan er niet in.
 - Sleep over de grafiek om in te zoomen. Met **Terug** gaat u stap voor stap naar de vorige periode.
+- Klik of tik in de grafiek om moment A vast te leggen, en daarna moment B. Onder de grafiek staan de meetwaarden en
+  instellingen van beide momenten naast elkaar.
+- De knoppen boven de grafiek zijn gewijzigde instellingen. Kies er een om de periode ervoor en erna te vergelijken:
+  even lange periodes van hooguit 3 dagen.
+- De lijst **Gewijzigde instellingen** noemt de oude en nieuwe waarde en wie de wijziging deed. De app volgt 57
+  instellingen die zij regelmatig leest; de overige P-waarden staan niet in de lijst.
+- De tijd in de lijst is het moment waarop de app de wijziging zag. Een wijziging op het bedieningspaneel verschijnt
+  binnen ongeveer 5 minuten, een wijziging terwijl de app uit stond zodra er weer verbinding is.
+- Automatische aanpassingen van de ingestelde temperatuur zijn eerst verborgen; met een vinkje maakt u ze zichtbaar.
+- Zoek een instelling op nummer, naam of adres om haar verloop onder de grafieken te zien, hooguit vier tegelijk.
 - Onder **Zelf reeksen kiezen** staan alleen de meetwaarden die uw warmtepomp levert.
 - De COP van een periode is de som van de warmte gedeeld door de som van de stroom. In de lijn staat alleen een COP
   als er in dat punt minstens 20 Wh stroom is gebruikt.
 - Stond Homey of de app uit, dan blijft er een gat. **Gemeten** geeft aan welk deel van de tijd is gemeten.
 - De tijden volgen de tijdzone van Homey, ook in het CSV-bestand.
-- Met de instelling **Meetwaarden bewaren** zet u de opname uit. De app wist dan de bewaarde waarden.
+- Met de instelling **Meetwaarden bewaren** zet u de opname uit. De app wist dan de bewaarde waarden en wijzigingen.
 - De pagina volgt de lichte of donkere stand van uw apparaat.
 
 ---

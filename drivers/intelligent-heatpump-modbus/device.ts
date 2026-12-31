@@ -29,6 +29,8 @@ import {
 } from '../../lib/shared/dashboard-access';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
 import { HISTORY_SETTING, MeasurementHistory } from '../../lib/shared/measurement-history';
+import { SettingsHistory } from '../../lib/shared/settings-history';
+import { describeSettings } from '../../lib/modbus/protocol/recorded-settings';
 import { resolveHomeyTimezone } from '../../lib/shared/utils/time-format';
 import { THERMAL_POWER } from '../../lib/shared/water-heat';
 import { OIL_RETURN_STATE, OilReturnTracker } from '../../lib/shared/oil-return-tracker';
@@ -228,6 +230,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
   });
 
   private readonly history = new MeasurementHistory(this, (message) => this.logger.warn(message));
+  private readonly settingsHistory = new SettingsHistory(this, (message) => this.logger.warn(message));
 
   private readonly externalDataTimestamps = new Map<string, number>();
 
@@ -269,7 +272,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
     this._initCOPCalculators();
     await this._restoreCOPData();
     this.compressorTracker.start();
-    if (settings.record_history ?? true) await this.history.start();
+    if (settings.record_history ?? true) await this._startHistory();
 
     this.coordinator = new ServiceCoordinator({
       device: this,
@@ -280,6 +283,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
         app.dashboard?.setSnapshot(snapshot);
       },
       onEnergy: (energyKwh, cost) => this._addEnergyToHistory(energyKwh, cost),
+      onSettingValue: (address, value, origin, previous) => this.settingsHistory.observe(address, value, origin, previous),
     });
 
     this._registerCapabilityListeners();
@@ -396,9 +400,19 @@ class AdlarModbusDevice extends BufferedStoreDevice {
     this.compressorTracker.settingsChanged(changedKeys);
 
     if (changedKeys.includes(HISTORY_SETTING)) {
-      if (newSettings.record_history ?? true) await this.history.start();
-      else await this.history.remove();
+      if (newSettings.record_history ?? true) await this._startHistory();
+      else await this._removeHistory();
     }
+  }
+
+  private async _startHistory(): Promise<void> {
+    await this.history.start();
+    await this.settingsHistory.start();
+  }
+
+  private async _removeHistory(): Promise<void> {
+    await this.history.remove();
+    await this.settingsHistory.remove();
   }
 
   async onUninit() {
@@ -409,6 +423,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       await this._destroyCoordinator();
       this._destroyCOPCalculators();
       await this.history.stop();
+      await this.settingsHistory.stop();
     } finally {
       await this.closeStore();
     }
@@ -422,7 +437,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       this._destroyCOPCalculators();
     } finally {
       this.discardStore();
-      await this.history.remove();
+      await this._removeHistory();
     }
   }
 
@@ -617,6 +632,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
         app.dashboard?.setSnapshot(snapshot);
       },
       onEnergy: (energyKwh, cost) => this._addEnergyToHistory(energyKwh, cost),
+      onSettingValue: (address, value, origin, previous) => this.settingsHistory.observe(address, value, origin, previous),
     });
 
     this._registerCapabilityListeners();
@@ -715,6 +731,10 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       timeZone: () => resolveHomeyTimezone(this.homey),
       isRecording: () => this.history.isActive,
       read: () => this.history.read(),
+      settings: () => {
+        const record = this.settingsHistory.read();
+        return record && describeSettings(record);
+      },
     });
   }
 

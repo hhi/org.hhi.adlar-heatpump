@@ -1,4 +1,4 @@
-# ADR-073: Meetwaarden van 31 dagen bewaren in een eigen bestand
+# ADR-073: Meetwaarden en instellingen van 31 dagen bewaren in eigen bestanden
 
 **Status:** Geïmplementeerd voor Aurora I/II via Modbus, met een pagina in live monitoring
 **Datum:** 2026-12-31
@@ -72,7 +72,34 @@ in `lib/shared/history-routes.ts`, zodat Aurora III en Tuya ze later kunnen gebr
 7. **Licht en donker volgen het apparaat**, zoals op de andere pagina's. De lijnkleuren hebben per stand een eigen
    waarde, gecontroleerd op contrast en kleurenblindheid; wijzig ze niet los van elkaar.
 
-## 6. Gevolgen
+## 6. Gewijzigde instellingen
+
+`lib/shared/settings-history.ts` bewaart de wijzigingen; `lib/modbus/protocol/recorded-settings.ts` bepaalt welke registers
+meedoen en geeft ze een naam, eenheid en schaal.
+
+1. **57 registers:** de 46 bewaakte instellingen, plus de ingestelde temperaturen, de modus, aan/uit, de gekozen stooklijnen
+   en de waterregeling (P116). De app leest ze al, elke 30 seconden of elke 5 minuten. Registers die zij alleen bij het
+   verbinden leest, doen niet mee: een wijziging valt daar te laat op.
+2. **Alleen wijzigingen:** tijd, adres, oude en nieuwe waarde, en herkomst. Daarnaast de huidige waarde met het moment waarop
+   zij bekend werd. De waarde op een eerder moment is de oude waarde van de eerstvolgende wijziging, dus een periodieke
+   volledige stand is niet nodig.
+3. **Herkomst** komt van `withWriteOrigin` bij een eigen schrijfactie. Ziet de app een andere waarde bij het uitlezen, dan is
+   de wijziging van buiten de app, tijdens stilstand gedaan of door de warmtepomp aangepast na een eigen schrijfactie.
+4. **Automatisch** heet een wijziging door de adaptieve regeling, of van buiten bij een temperatuur die de stooklijn volgt.
+   De pagina verbergt die eerst, anders verdwijnen de andere wijzigingen ertussen.
+5. **Grenzen:** 31 dagen en 5.000 wijzigingen. Bij meer wijkt de oudste regel van het register met de meeste wijzigingen.
+   Een register krijgt hooguit drie regels per 5 minuten; daarna wordt de laatste regel bijgewerkt.
+6. **Eigen bestand** (JSON) in dezelfde map, ook met een willekeurige naam. De app schrijft het in zijn geheel naar een
+   tijdelijk bestand, dat daarna het oude vervangt. Een losse wijziging gaat er direct in, maar het schrijven gebeurt
+   hooguit één keer per minuut. Met een instelling die elke 30 seconden wisselt, is dat 245 in plaats van 490 MB per dag.
+   Stopt de app onverwacht binnen die minuut, dan verschijnt de laatste wijziging na de herstart als "buiten de app".
+7. **Een leesfout wist niets.** Lukt het lezen bij het starten niet, dan blijft het bestand ongemoeid. De app onthoudt wat
+   zij intussen ziet, probeert het elke minuut opnieuw en voegt het dan toe. Alleen een beschadigd bestand wordt opnieuw
+   gemaakt.
+8. **De pagina** haalt `GET /api/history/settings` elke minuut op, los van de meetwaarden. Mislukt dat, dan blijven de
+   grafieken werken. Vóór en na een wijziging zijn even lang: hele uren, hooguit 3 dagen.
+
+## 7. Gevolgen
 
 - Geen extra verkeer met de warmtepomp en geen nieuwe capabilities.
 - Zomer- en wintertijd hebben geen invloed, want de tijd is UTC.

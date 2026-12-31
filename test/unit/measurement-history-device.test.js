@@ -19,16 +19,17 @@ const real = { ...fs.promises };
 let folder;
 
 const local = (name) => (typeof name === 'string' && name.startsWith('/userdata') ? path.join(folder, name.slice(9)) : name);
-const files = () => {
+const all = () => {
   const target = path.join(folder, '.history');
   return fs.existsSync(target) ? fs.readdirSync(target) : [];
 };
+const files = () => all().filter((name) => name.endsWith('.bin'));
 
 // eslint-disable-next-line mocha/no-top-level-hooks
 before(async () => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'history-device-'));
-  ['open', 'readFile', 'writeFile', 'mkdir', 'rm'].forEach((name) => {
-    fs.promises[name] = (file, ...rest) => real[name](local(file), ...rest);
+  ['open', 'readFile', 'writeFile', 'mkdir', 'rm', 'rename'].forEach((name) => {
+    fs.promises[name] = (file, ...rest) => real[name](local(file), ...rest.map(local));
   });
   await fake.start();
 });
@@ -69,7 +70,7 @@ test('records from the start, keeps the file over a restart and deletes it with 
   assert.deepEqual(files(), [name]);
   await restarted.onDeleted();
   await fake.stopDevice(restarted);
-  assert.deepEqual(files(), []);
+  assert.deepEqual(all(), []);
 });
 
 test('the setting works at once, and a device from before this version records too', async () => {
@@ -82,14 +83,15 @@ test('the setting works at once, and a device from before this version records t
 
   device.saved.settings.record_history = true;
   await device.userSaves({ record_history: false });
-  assert.deepEqual(files(), []);
+  assert.deepEqual(all(), []);
   assert.equal(device.getStoreValue('history_file'), null);
+  assert.equal(device.getStoreValue('history_settings_file'), null);
   await device.userSaves({ record_history: true });
   assert.equal(files().length, 1);
   assert.notEqual(files()[0], name);
   await device.userSaves({ record_history: false });
   const off = await fake.startDevice(DRIVER, await fake.stopDevice(device));
-  assert.deepEqual(files(), []);
+  assert.deepEqual(all(), []);
   await fake.stopDevice(off);
 });
 
@@ -108,6 +110,59 @@ test('live monitoring shows the values of the device, and nothing when recording
   assert.equal((await info()).recording, false);
   assert.equal((await fetch(`${base}/api/history`)).status, 503);
   await fake.stopDevice(device);
+});
+
+test('a change through a Flow, live monitoring, Homey, the control panel and during a stop is listed with who did it', async () => {
+  const [HOT_WATER, P57, P96, L31, K, B] = [0x0302, 0x0139, 0x0160, 0x0814, 0x0811, 0x0812];
+  [[0x0301, 35], [HOT_WATER, 50], [0x0304, 5], [P57, 32], [P96, 5], [0x0177, 2], [K, 0x10000 - 6], [B, 46]]
+    .forEach(([address, value]) => fake.registers.set(address, value));
+  const saved = await fake.stopDevice(await fake.startDevice(DRIVER));
+  Object.assign(saved.settings, { poll_medium_s: 1, poll_slow_s: 1 });
+  let device = await fake.startDevice(DRIVER, saved);
+  const read = async () => (await fetch(`http://127.0.0.1:${device.homey.app.dashboard.listeningPort}/api/history/settings`)).json();
+  /** Waits until the app has seen this many changes */
+  const changes = async (count) => {
+    for (let wait = 0; wait < 200 && (await read()).changes.length < count; wait++) await sleep(25);
+    return (await read()).changes.map(({
+      code, from, to, origin,
+    }) => [code, from, to, origin]);
+  };
+  for (let wait = 0; wait < 200 && (await read()).settings.length < 57; wait++) await sleep(25);
+  assert.equal((await read()).settings.length, 57, 'every setting is read');
+  assert.deepEqual(await changes(0), [], 'the first reading is not a change');
+
+  const expected = [];
+  await device.homey.flow.getActionCard('modbus_write_register').run({ address: '0x0302', value: 58 });
+  expected.push(['0x0302', 50, 58, 'flow']);
+  await device.homey.flow.getActionCard('set_diy_heating_curve').run({ slope: -0.7, intercept: 47 });
+  expected.push(['L28', -0.6, -0.7, 'flow'], ['L29', 46, 47, 'flow']);
+  const base = `http://127.0.0.1:${device.homey.app.dashboard.listeningPort}`;
+  const write = (code) => fetch(`${base}/api/expert/write`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-adlar-access-code': code },
+    body: JSON.stringify({ address: P57, rawValue: 22, isCoil: false }),
+  });
+  assert.equal((await write('wrong')).status, 401);
+  assert.equal((await write(device.getSetting('dashboard_access_code'))).status, 200);
+  expected.push(['P57', 32, 22, 'dashboard']);
+  assert.deepEqual(await changes(4), expected);
+  await sleep(300); // reading the same values back is not another change
+  assert.deepEqual(await changes(4), expected);
+
+  fake.registers.set(P96, 7); // the control panel
+  expected.push(['P96', 5, 7, 'external']);
+  assert.deepEqual(await changes(5), expected);
+
+  const stopped = await fake.stopDevice(device);
+  fake.registers.set(L31, 18);
+  device = await fake.startDevice(DRIVER, stopped);
+  expected.push(['L31', 0, 18, 'external-offline']);
+  assert.deepEqual(await changes(6), expected);
+
+  await device.userSaves({ record_history: false });
+  assert.equal((await fetch(`${base}/api/history/settings`)).status, 503);
+  await fake.stopDevice(device);
+  fake.registers.clear();
 });
 
 test('an indoor temperature that stays the same for 24 hours becomes a gap, also after a restart', async () => {

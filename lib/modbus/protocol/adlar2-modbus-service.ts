@@ -15,8 +15,9 @@ import ParameterBankService, {
 } from './parameter-bank-service';
 
 import {
-  ModbusTcpConfig, ModbusTcpService, PollBlock, PollGroup, RegisterChangeEntry, TimerProvider, WatchedRegisterConfig,
+  ModbusTcpConfig, ModbusTcpService, PollBlock, PollGroup, RecordedRegisterConfig, RegisterChangeEntry, TimerProvider, WatchedRegisterConfig,
 } from './modbus-tcp-service';
+import { ADLAR2_RECORDED_SETTINGS } from './recorded-settings';
 import { ADLAR2_CONFIRMED_REGISTERS, ADLAR2_WATCHED_SETTING_REGISTERS } from './watched-registers';
 import {
   COIL_ADDRESSES,
@@ -264,6 +265,8 @@ export interface Adlar2ModbusConfig {
   temperatureRegisterScale?: TemperatureRegisterScale;
   /** Opslag van de laatst geziene waarden van bewaakte instelregisters (herkomst van wijzigingen). */
   watchedBaseline?: Pick<WatchedRegisterConfig, 'loadBaseline' | 'saveBaseline'>;
+  /** Krijgt elke gelezen of geschreven waarde van de instellingen waarvan de geschiedenis bewaard wordt. */
+  onSettingValue?: RecordedRegisterConfig['onValue'];
 }
 
 function toRuntimePollGroup(
@@ -368,6 +371,7 @@ export class Adlar2ModbusService extends EventEmitter {
       ...config.transport,
       timerProvider: config.timerProvider,
       watchedRegisters: { addresses: ADLAR2_WATCHED_SETTING_REGISTERS, ...config.watchedBaseline },
+      recordedRegisters: config.onSettingValue && { addresses: ADLAR2_RECORDED_SETTINGS, onValue: config.onSettingValue },
       confirmRegisters: ADLAR2_CONFIRMED_REGISTERS,
     });
 

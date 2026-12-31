@@ -16,8 +16,8 @@ import { Adlar2ModbusService, DataSnapshot } from '../protocol/adlar2-modbus-ser
 import { CONTROL_REGISTERS, TemperatureRegisterScale } from '../protocol/adlar-modbus-registers';
 import { modeToSpaceSetpointTarget } from '../protocol/adlar-enum-mappers';
 import {
-  ModbusBlockError, ModbusResponseMismatchError, ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode,
-  WatchedBaseline,
+  ModbusBlockError, ModbusResponseMismatchError, ModbusResponseStats, RecordedRegisterConfig, RegisterChangeEntry,
+  RegisterChangeLogMode, WatchedBaseline,
 } from '../protocol/modbus-tcp-service';
 import { ADLAR2_WATCHED_BASELINE_STORE_KEY } from '../protocol/watched-registers';
 import { RollingCOPCalculator } from '../../shared/services/rolling-cop-calculator';
@@ -41,6 +41,8 @@ export interface ServiceCoordinatorOptions {
   onSnapshot?: (snapshot: DataSnapshot) => void;
   /** Used energy, and its costs when the price is known (v3.20.0) */
   onEnergy?: (energyKwh: number, cost: number | null) => void;
+  /** Every value of a setting that is read or written, for the history */
+  onSettingValue?: RecordedRegisterConfig['onValue'];
 }
 
 export interface ServiceInitializationResult {
@@ -95,6 +97,7 @@ export class ServiceCoordinator {
   // Dashboard snapshot callback (ADR-041a)
   private readonly onSnapshot?: (snapshot: DataSnapshot) => void;
   private readonly onEnergy?: ServiceCoordinatorOptions['onEnergy'];
+  private readonly onSettingValue?: ServiceCoordinatorOptions['onSettingValue'];
 
   // Event handler references (prevent memory leaks)
   private onHealthDegradedHandler?: (data: { capability: string; healthData: unknown }) => void;
@@ -110,6 +113,7 @@ export class ServiceCoordinator {
     this.warn = options.warn || this.logger;
     this.onSnapshot = options.onSnapshot;
     this.onEnergy = options.onEnergy;
+    this.onSettingValue = options.onSettingValue;
 
     this._initializeServices();
     this._setupEventHandlers();
@@ -252,6 +256,7 @@ export class ServiceCoordinator {
             });
           },
         },
+        onSettingValue: this.onSettingValue,
       }),
       onData: this._handleModbusData.bind(this),
       onConnected: this._handleConnected.bind(this),
