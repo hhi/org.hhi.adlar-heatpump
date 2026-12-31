@@ -1,4 +1,10 @@
 {
+  "3.20.0": {
+    "en": "Aurora I/II via Modbus: the app now keeps the measured values of the last 31 days. The new setting “Record measured values” turns this off.",
+    "nl": "Aurora I/II via Modbus: de app bewaart nu de meetwaarden van de laatste 31 dagen. Met de nieuwe instelling ‘Meetwaarden bewaren’ zet u dit uit.",
+    "de": "Aurora I/II über Modbus: Die App speichert jetzt die Messwerte der letzten 31 Tage. Mit der neuen Einstellung „Messwerte aufzeichnen“ schalten Sie dies aus.",
+    "fr": "Aurora I/II via Modbus : l’application conserve désormais les valeurs mesurées des 31 derniers jours. Le nouveau réglage « Enregistrer les valeurs mesurées » permet de désactiver cette fonction."
+  },
   "3.19.3": {
     "en": "Building insights now show only the calculated pre-heat time, at full power. The building model now shows the median of the past week, “Energy Cost This Hour” replaces “Hourly Energy Cost” and “Price Advantage Today” replaces “Daily Savings Potential”. The COP optimizer now learns and advises per compressor run, never advises warmer water and starts learning again.",
     "nl": "De gebouwinzichten tonen nu alleen de berekende voorverwarmtijd, bij vol vermogen. Het gebouwmodel toont nu de middelste waarde van de afgelopen week, ‘Uurlijkse Energiekosten’ heet nu ‘Energiekosten dit uur’ en ‘Dagelijks Besparingspotentieel’ is vervangen door ‘Prijsvoordeel vandaag’. De COP-optimizer leert en adviseert nu per compressorrun, adviseert nooit warmer water en begint opnieuw met leren.",

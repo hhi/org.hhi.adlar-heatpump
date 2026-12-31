@@ -39,6 +39,8 @@ export interface ServiceCoordinatorOptions {
   /** Waarschuwingen (niveau WARN), zoals een verworpen Modbus-antwoord */
   warn?: (message: string, ...args: unknown[]) => void;
   onSnapshot?: (snapshot: DataSnapshot) => void;
+  /** Used energy, and its costs when the price is known (v3.20.0) */
+  onEnergy?: (energyKwh: number, cost: number | null) => void;
 }
 
 export interface ServiceInitializationResult {
@@ -92,6 +94,7 @@ export class ServiceCoordinator {
 
   // Dashboard snapshot callback (ADR-041a)
   private readonly onSnapshot?: (snapshot: DataSnapshot) => void;
+  private readonly onEnergy?: ServiceCoordinatorOptions['onEnergy'];
 
   // Event handler references (prevent memory leaks)
   private onHealthDegradedHandler?: (data: { capability: string; healthData: unknown }) => void;
@@ -106,6 +109,7 @@ export class ServiceCoordinator {
     this.logger = options.logger || (() => {});
     this.warn = options.warn || this.logger;
     this.onSnapshot = options.onSnapshot;
+    this.onEnergy = options.onEnergy;
 
     this._initializeServices();
     this._setupEventHandlers();
@@ -188,6 +192,7 @@ export class ServiceCoordinator {
     this.capabilityHealth = new CapabilityHealthService(opts);
     this.energyTracking = new EnergyTrackingService({
       ...opts,
+      onEnergy: this.onEnergy,
       readInternalPower: () => {
         const snapshot = this.getCurrentSnapshot();
         const timestamp = this._lastSuccessfulFastPollAt;

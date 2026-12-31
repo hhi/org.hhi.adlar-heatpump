@@ -28,6 +28,7 @@ import {
   ACCESS_CODE_RENEW_SETTING, ACCESS_CODE_SETTING, ensureAccessCode,
 } from '../../lib/shared/dashboard-access';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
+import { HISTORY_SETTING, MeasurementHistory } from '../../lib/shared/measurement-history';
 import { THERMAL_POWER } from '../../lib/shared/water-heat';
 import { OIL_RETURN_STATE, OilReturnTracker } from '../../lib/shared/oil-return-tracker';
 import { DEFAULT_MAX_GAP_MS } from '../../lib/shared/compressor-counters';
@@ -195,6 +196,7 @@ interface DeviceSettings {
   adaptive_min_setpoint: number;
   adaptive_max_setpoint: number;
   adaptive_curve_fixed: string;
+  record_history: boolean;
 }
 /* eslint-enable camelcase */
 
@@ -223,6 +225,8 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       this.triggerFlowCard(cardId, {}).catch(() => {});
     },
   });
+
+  private readonly history = new MeasurementHistory(this, (message) => this.logger.warn(message));
 
   private readonly externalDataTimestamps = new Map<string, number>();
 
@@ -264,6 +268,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
     this._initCOPCalculators();
     await this._restoreCOPData();
     this.compressorTracker.start();
+    if (settings.record_history ?? true) await this.history.start();
 
     this.coordinator = new ServiceCoordinator({
       device: this,
@@ -273,6 +278,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
         const app = this.homey.app as unknown as { dashboard: { setSnapshot(s: DataSnapshot): void } | null };
         app.dashboard?.setSnapshot(snapshot);
       },
+      onEnergy: (energyKwh, cost) => this._addEnergyToHistory(energyKwh, cost),
     });
 
     this._registerCapabilityListeners();
@@ -387,6 +393,11 @@ class AdlarModbusDevice extends BufferedStoreDevice {
     }
 
     this.compressorTracker.settingsChanged(changedKeys);
+
+    if (changedKeys.includes(HISTORY_SETTING)) {
+      if (newSettings.record_history ?? true) await this.history.start();
+      else await this.history.remove();
+    }
   }
 
   async onUninit() {
@@ -396,6 +407,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       await this._saveCOPData();
       await this._destroyCoordinator();
       this._destroyCOPCalculators();
+      await this.history.stop();
     } finally {
       await this.closeStore();
     }
@@ -409,6 +421,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       this._destroyCOPCalculators();
     } finally {
       this.discardStore();
+      await this.history.remove();
     }
   }
 
@@ -602,6 +615,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
         const app = this.homey.app as unknown as { dashboard: { setSnapshot(s: DataSnapshot): void } | null };
         app.dashboard?.setSnapshot(snapshot);
       },
+      onEnergy: (energyKwh, cost) => this._addEnergyToHistory(energyKwh, cost),
     });
 
     this._registerCapabilityListeners();
@@ -884,6 +898,63 @@ class AdlarModbusDevice extends BufferedStoreDevice {
       set('heating_curve_ref_temp', snap.diy.calcSetpoint(-7));
     }
 
+    if (from('superfast', 'fast')) this._recordHistory(snap, from('fast'));
+  }
+
+  private _addEnergyToHistory(energyKwh: number, cost: number | null): void {
+    this.history.add('energy', energyKwh * 1000);
+    if (cost !== null) this.history.add('cost', cost);
+  }
+
+  /** v3.20.0: values for the charts. The superfast group reads only the first ones. */
+  private _recordHistory(snap: DataSnapshot, all: boolean): void {
+    if (!this.history.isActive) return;
+    const { sensors: s, status } = snap;
+    const maxGapMs = Math.max(DEFAULT_MAX_GAP_MS, 3 * 1000 * ((this.getSetting('poll_fast_s') as number | null) ?? 10));
+    this.history.observe({
+      supply: s.outletT7?.value,
+      return: s.inletT6?.value,
+      compressor: s.compRunningFreq?.value,
+      compressorTarget: s.compTargetFreq?.value,
+      flow: s.waterFlow?.value,
+      pumpPwm: s.pumpPwm?.value,
+      defrosting: status.defrosting,
+    }, maxGapMs);
+    const { starts, runtimeHours } = this.compressorTracker.counts;
+    this.history.addCounter('starts', starts);
+    this.history.addCounter('runtime', runtimeHours * 3600);
+    if (!all) return;
+
+    const value = (cap: string) => (this.hasCapability(cap) ? this.getCapabilityValue(cap) as number | null : null);
+    // Homey keeps the last value when the sensor or the Flow stops. Same limit as the control: 24 hours unchanged
+    const indoor = value('measure_temperature.indoor');
+    const indoorMeasured = Boolean(indoor)
+      && this.coordinator?.getAdaptiveControl().getExternalTemperatureService().getIndoorStaleness() !== 'stale';
+    const power = this.coordinator?.getEnergyTracking().getCurrentPowerMeasurement()?.value;
+    const prices = this.coordinator?.getAdaptiveControl().getEnergyOptimizer();
+    const price = prices?.getCurrentPrice(Date.now()) ? prices.getEffectivePrice() : null;
+    this.history.observe({
+      outdoor: s.ambientT1?.value,
+      dhw: s.dhwTankTemp?.value,
+      indoor: indoorMeasured ? indoor : null,
+      indoorTarget: value('target_temperature.indoor'),
+      fan: s.fanSpeed?.value,
+      power,
+      heatPower: value(THERMAL_POWER),
+      discharge: s.exhaustT5?.value,
+      suction: s.suctionT4?.value,
+      condensation: s.hpSatTemp?.value,
+      evaporation: s.lpSatTemp?.value,
+      eev: s.eevStep?.value,
+      evi: s.eviStep?.value,
+      outerCoil: s.outerCoilT2?.value,
+      ...this.coordinator?.getAdaptiveControl().getControlTrace(),
+      price,
+    }, maxGapMs);
+    // Measured, also when nothing is used or delivered: 0 instead of a gap
+    if (typeof power === 'number') this.history.add('energy', 0);
+    if (typeof power === 'number' && price !== null) this.history.add('cost', 0);
+    if ([s.outletT7, s.inletT6, s.waterFlow].every((sensor) => sensor !== undefined)) this.history.add('heat', 0);
   }
 
   // ── COP Calculators ────────────────────────────────────────────────────────
@@ -925,7 +996,10 @@ class AdlarModbusDevice extends BufferedStoreDevice {
 
   private _initCOPCalculators(): void {
     this.copService = new ModbusCOPService({
-      onHeat: (heatWh) => this.compressorTracker.addHeat(heatWh),
+      onHeat: (heatWh) => {
+        this.compressorTracker.addHeat(heatWh);
+        this.history.add('heat', heatWh);
+      },
       isExternalCapabilityFresh: (cap) => {
         const timestamp = this.getExternalDataTimestamp(cap);
         return timestamp > 0 && Date.now() - timestamp <= DeviceConstants.EXTERNAL_DATA_TTL_MS;

@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "org.hhi.adlar-heatpump",
-  "version": "3.19.3",
+  "version": "3.20.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -24603,6 +24603,23 @@
                 "fr": "Le code actuel ne fonctionnera plus dans aucun navigateur. Rouvrez les réglages pour voir le nouveau code."
               },
               "value": false
+            },
+            {
+              "id": "record_history",
+              "type": "checkbox",
+              "label": {
+                "en": "Record measured values",
+                "nl": "Meetwaarden bewaren",
+                "de": "Messwerte aufzeichnen",
+                "fr": "Enregistrer les valeurs mesurées"
+              },
+              "hint": {
+                "en": "Keeps the measured values of the last 31 days on this Homey, for charts in live monitoring. Turning this off deletes them.",
+                "nl": "Bewaart de meetwaarden van de laatste 31 dagen op deze Homey, voor grafieken in live monitoring. Uitzetten verwijdert ze.",
+                "de": "Speichert die Messwerte der letzten 31 Tage auf diesem Homey, für Diagramme im Live-Monitoring. Beim Ausschalten werden sie gelöscht.",
+                "fr": "Conserve les valeurs mesurées des 31 derniers jours sur ce Homey, pour les graphiques de la surveillance en direct. La désactivation les supprime."
+              },
+              "value": true
             }
           ]
         },
