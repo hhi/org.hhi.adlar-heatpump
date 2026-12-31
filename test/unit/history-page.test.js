@@ -1,0 +1,503 @@
+'use strict';
+
+/**
+ * The page with charts: the calculations in the browser against the recorded measurements, and the read-only routes.
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const vm = require('node:vm');
+
+const APP_DIR = path.join(__dirname, '..', '..');
+const { HISTORY_TOTALS, HISTORY_VALUES, MeasurementHistory } = require('../../.homeybuild/lib/shared/measurement-history');
+const { DashboardService } = require('../../.homeybuild/lib/modbus/services/dashboard-service');
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const LAYOUT = { values: HISTORY_VALUES, totals: HISTORY_TOTALS };
+const ZONE = 'Europe/Amsterdam';
+
+const chart = (() => {
+  const source = fs.readFileSync(path.join(APP_DIR, 'public/charts-data.js'), 'utf8');
+  const window = {};
+  vm.runInThisContext(`((window) => {${source}\n})`)(window);
+  return window.adlarChartData;
+})();
+
+const toArrayBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.length);
+const close = (actual, expected, margin, label) => {
+  assert.ok(Math.abs(actual - expected) <= margin, `${label ?? ''} ${actual} instead of ${expected}`);
+};
+
+/** Records with the real recorder; `measure(time)` gives the values and amounts of one measurement, null is an outage. */
+async function record(context, from, to, stepMs, measure) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'charts-'));
+  const real = { ...fs.promises };
+  let clock = from;
+  context.mock.method(Date, 'now', () => clock);
+  for (const name of ['open', 'readFile', 'writeFile', 'mkdir', 'rm']) {
+    context.mock.method(fs.promises, name, (file, ...rest) => (
+      real[name](String(file).startsWith('/userdata') ? path.join(folder, file.slice(9)) : file, ...rest)
+    ));
+  }
+  const store = {};
+  const history = new MeasurementHistory({
+    getStoreValue: (key) => store[key] ?? null,
+    setStoreValue: async (key, value) => {
+      store[key] = value;
+    },
+    unsetStoreValue: async () => {},
+  }, (message) => assert.fail(message));
+  await history.start();
+  for (; clock < to; clock += stepMs) {
+    const measured = measure(clock);
+    if (!measured) continue;
+    history.observe(measured.values, 60_000);
+    Object.entries(measured.amounts).forEach(([id, amount]) => history.add(id, amount));
+  }
+  const content = await history.read();
+  await history.stop();
+  context.mock.restoreAll();
+  fs.rmSync(folder, { recursive: true, force: true });
+  return { content, now: clock };
+}
+
+/** A file made by hand: `records` is a list of { at, seconds, values, totals } */
+function build(records) {
+  const content = Buffer.alloc(64 + 8928 * 256);
+  content.write('ADLH', 0, 'latin1');
+  content.writeUInt16LE(1, 4);
+  content.writeUInt16LE(256, 6);
+  content.writeUInt32LE(8928, 8);
+  content.writeUInt32LE(300, 12);
+  for (const {
+    at, seconds = 300, values = {}, totals = {},
+  } of records) {
+    const place = 64 + ((at / 300_000) % 8928) * 256;
+    content.writeUInt32LE(at / 1000, place);
+    content.writeUInt16LE(seconds, place + 4);
+    for (let i = 0; i < 90; i++) content.writeInt16LE(-32768, place + 16 + i * 2);
+    for (let i = 30; i < 40; i++) content.writeInt32LE(-2147483648, place + 16 + i * 6);
+    for (const [id, parts] of Object.entries(values)) {
+      const [position, factor] = HISTORY_VALUES[id];
+      parts.forEach((value, part) => content.writeInt16LE(Math.round(value * factor), place + 16 + position * 6 + part * 2));
+    }
+    for (const [id, value] of Object.entries(totals)) {
+      const [position, factor] = HISTORY_TOTALS[id];
+      content.writeInt32LE(Math.round(value * factor), place + 16 + position * 6);
+    }
+  }
+  return toArrayBuffer(content);
+}
+
+test('three days with a changing COP, two prices, an outage and the end of summer time: the page has the recorded totals', async (context) => {
+  const from = Date.UTC(2026, 9, 23, 22); // 24 October 00:00 in Amsterdam
+  const to = from + 3 * DAY + HOUR; // the 25th has 25 hours
+  const outage = [from + 30 * HOUR, from + 33 * HOUR];
+  const step = 20_000;
+  const days = [0, 1, 2].map(() => ({
+    energy: 0, heat: 0, cost: 0, runtime: 0, outdoor: 0, n: 0,
+  }));
+  const dayOf = (time) => (time < from + DAY ? 0 : Number(time >= from + 2 * DAY + HOUR) + 1);
+  const { content, now } = await record(context, from, to, step, (time) => {
+    if (time >= outage[0] && time < outage[1]) return null;
+    const hours = (time - from) / HOUR;
+    const outdoor = 6 + 5 * Math.sin((hours / 24) * 2 * Math.PI);
+    const on = hours % 3 < 2;
+    const power = on ? 900 + 300 * Math.sin(hours) : 12;
+    const heatPower = on ? (power * (3.2 + outdoor * 0.12)) / 1000 : 0;
+    const price = Math.floor(hours) % 24 < 12 ? 0.21 : 0.34;
+    const amounts = {
+      energy: (power * step) / HOUR, heat: (heatPower * 1000 * step) / HOUR, cost: (power * step * price) / HOUR / 1000, runtime: on ? step / 1000 : 0,
+    };
+    const day = days[dayOf(time)];
+    Object.entries(amounts).forEach(([id, amount]) => {
+      day[id] += amount;
+    });
+    day.outdoor += outdoor;
+    day.n++;
+    return {
+      values: {
+        outdoor, power, heatPower, price, compressor: on ? 45 : 0, defrosting: false,
+      },
+      amounts,
+    };
+  });
+
+  const model = chart.parse(toArrayBuffer(content), LAYOUT, now);
+  const zone = chart.createZone(ZONE);
+  const list = chart.days(model, zone);
+  assert.deepEqual(list.map((day) => zone.stamp(day.start)), ['2026-10-26 00:00', '2026-10-25 00:00', '2026-10-24 00:00']);
+  assert.deepEqual(list.map((day) => (day.end - day.start) / HOUR), [24, 25, 24]);
+  list.reverse().forEach((day, i) => {
+    const expected = days[i];
+    close(day.energy, expected.energy / 1000, 0.001, `energy ${i}`);
+    close(day.heat, expected.heat / 1000, 0.001, `heat ${i}`);
+    close(day.cost, expected.cost, 0.001, `cost ${i}`);
+    close(day.runtime, expected.runtime / 3600, 0.01, `runtime ${i}`);
+    close(day.cop, expected.heat / expected.energy, 0.002, `COP ${i}`);
+    close(day.price, (expected.cost * 1000) / expected.energy, 0.0005, `price ${i}`);
+    close(day.outdoor, expected.outdoor / expected.n, 0.02, `outdoor ${i}`);
+  });
+  const cops = list.map((day) => day.cop);
+  assert.ok(Math.max(...cops) - Math.min(...cops) > 0.05, 'the days have a different COP, so the check means something');
+  close(list[1].measured, 22 / 25, 0.003, 'measured on the day with the outage');
+  close(list[0].measured, 1, 0.003);
+
+  // The outage is a gap, not a zero
+  const at = chart.indexOf(model, outage[0] + HOUR);
+  assert.equal(chart.summarize(model, 'outdoor', at, at + 12), null);
+  assert.equal(chart.costPoint(model, at, at + 12), null);
+  assert.equal(chart.copPoint(model, at, at + 12), null);
+
+  // Every way to divide the same period gives the same totals
+  const whole = chart.period(model, from, to);
+  close(whole.energy, days.reduce((sum, day) => sum + day.energy, 0) / 1000, 0.002);
+  close(whole.cop, whole.heat / whole.energy, 1e-9);
+});
+
+test('a point combines the lowest, the highest and the average by measured time', () => {
+  const at = Date.UTC(2026, 11, 30, 12);
+  const model = chart.parse(build([
+    { at, values: { supply: [30, 32, 35] } },
+    { at: at + 5 * MINUTE, seconds: 60, values: { supply: [20, 44, 45] } },
+  ]), LAYOUT, at + 12 * MINUTE);
+  const i = chart.indexOf(model, at);
+  const point = chart.summarize(model, 'supply', i, i + 3);
+  assert.deepEqual([point.min, point.max], [20, 45]);
+  close(point.average, (32 * 300 + 44 * 60) / 360, 1e-9);
+  assert.equal(chart.hasValue(model, 'supply'), true);
+  assert.equal(chart.hasValue(model, 'highPressure'), false);
+  assert.equal(chart.hasTotal(model, 'cost'), false);
+});
+
+test('COP and price only use the records that have both values', () => {
+  const at = Date.UTC(2026, 11, 30, 12);
+  const model = chart.parse(build([
+    { at, totals: { energy: 100, heat: 400, cost: 0.03 } },
+    { at: at + 5 * MINUTE, totals: { energy: 100 } }, // no flow measurement and no price
+    { at: at + 10 * MINUTE, totals: { energy: 100, heat: -50, cost: 0.03 } }, // defrosting
+    { at: at + 15 * MINUTE, totals: { energy: 1, heat: 30, cost: 0 } }, // after a stop: too little for a COP
+  ]), LAYOUT, at + 20 * MINUTE);
+  const totals = chart.period(model, at, at + 20 * MINUTE);
+  close(totals.energy, 0.301, 1e-9);
+  close(totals.heat, 0.38, 1e-9);
+  close(totals.cop, 380 / 201, 1e-9);
+  close(totals.price, 60 / 201, 1e-9);
+  assert.equal(totals.starts, null);
+  const i = chart.indexOf(model, at);
+  assert.equal(chart.copPoint(model, i, i + 1), 4);
+  assert.equal(chart.copPoint(model, i + 1, i + 2), null);
+  assert.equal(chart.copPoint(model, i + 2, i + 3), null);
+  assert.equal(chart.copPoint(model, i + 3, i + 4), null);
+  close(chart.costPoint(model, i, i + 1), 0.36, 1e-9);
+});
+
+test('records of an earlier round are not shown, and a wrong file is refused', () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const slot = now - 2 * MINUTE;
+  const records = [
+    { at: slot - 31 * DAY, values: { supply: [1, 1, 1] } }, // same place as the current 5 minutes
+    { at: slot - 31 * DAY - HOUR, values: { supply: [2, 2, 2] } },
+    { at: slot - 31 * DAY + 5 * MINUTE, values: { supply: [3, 3, 3] } },
+  ];
+  const model = chart.parse(build(records), LAYOUT, now);
+  assert.equal(model.n, 8928);
+  assert.equal(model.start, slot - 31 * DAY + 5 * MINUTE);
+  assert.equal(model.first, model.start);
+  assert.deepEqual([...model.values.supply.average].filter((value) => !Number.isNaN(value)), [3]);
+  assert.deepEqual(chart.days(chart.parse(build([]), LAYOUT, now), chart.createZone(ZONE)), []);
+  assert.throws(() => chart.parse(new ArrayBuffer(2_285_632), LAYOUT, now), /Unknown/);
+  assert.throws(() => chart.parse(build([]).slice(0, 5000), LAYOUT, now), /Incomplete/);
+});
+
+test('the time axis follows the clock of Homey when summer time starts and ends', () => {
+  const zone = chart.createZone(ZONE);
+  const march = Date.UTC(2026, 2, 28, 23); // 29 March 00:00, a day of 23 hours
+  assert.equal(zone.nextDay(march) - march, 23 * HOUR);
+  assert.deepEqual(
+    zone.ticks(march, march + 23 * HOUR, 6 * HOUR).map(zone.stamp),
+    ['2026-03-29 00:00', '2026-03-29 06:00', '2026-03-29 12:00', '2026-03-29 18:00', '2026-03-30 00:00'],
+  );
+  const october = Date.UTC(2026, 9, 24, 22);
+  assert.equal(zone.nextDay(october) - october, 25 * HOUR);
+  assert.equal(zone.dayStart(october + 24.5 * HOUR), october);
+  const days = zone.ticks(october - 6 * DAY, october + 6 * DAY, 2 * DAY).map(zone.stamp);
+  assert.ok(days.length === 6 && days.every((day) => day.endsWith('00:00')), days.join());
+  // A browser in another time zone does not matter: everything comes from the time zone of Homey
+  assert.equal(chart.createZone('Asia/Kolkata').stamp(Date.UTC(2026, 0, 1, 20)), '2026-01-02 01:30');
+});
+
+test('the CSV has every 5 minutes with the values of the file, and nothing where nothing was measured', () => {
+  const texts = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'locales/nl.json'), 'utf8')).charts.csv;
+  const at = Date.UTC(2026, 9, 25, 0, 55); // 02:55 summer time; the next hour is 02:00 again
+  const model = chart.parse(build([
+    {
+      at, seconds: 298, values: { supply: [-1.25, 30.5, 31], power: [10, 1234, 2000], defrosting: [0, 0.25, 1] }, totals: { energy: 102.833, heat: -12.5 },
+    },
+    { at: at + 10 * MINUTE, values: { power: [0, 5, 9] }, totals: { energy: 0.4, heat: 0 } },
+  ]), LAYOUT, at + 12 * MINUTE);
+  const columns = [
+    { id: 'supply', name: 'Aanvoer (°C)', decimals: 2 }, {
+      id: 'power', name: 'Stroom (kW)', decimals: 3, scale: 0.001,
+    },
+  ];
+  const zone = chart.createZone(ZONE);
+  const lines = chart.csv(model, zone, at, at + HOUR, columns, texts, true).split('\r\n');
+  assert.equal(lines[0], '\ufeff"Tijd";"Tijd (UTC)";"Gemeten (s)";"Aanvoer (°C), laagste";"Aanvoer (°C), gemiddeld";"Aanvoer (°C), hoogste";'
+    + '"Stroom (kW), laagste";"Stroom (kW), gemiddeld";"Stroom (kW), hoogste";"Stroom (kWh)";"Warmte (kWh)";"Ontdooien (deel van de tijd)"');
+  assert.deepEqual(lines.slice(1), [
+    '2026-10-25 02:55;2026-10-25T00:55:00.000Z;298;-1,25;30,50;31,00;0,010;1,234;2,000;0,102833;-0,012500;0,250',
+    '2026-10-25 02:00;2026-10-25T01:00:00.000Z;0;;;;;;;;;',
+    '2026-10-25 02:05;2026-10-25T01:05:00.000Z;300;;;;0,000;0,005;0,009;0,000400;0,000000;',
+    '',
+  ]);
+  const english = chart.csv(model, zone, at, at + HOUR, columns, texts, false).split('\r\n');
+  assert.ok(english[1].startsWith('2026-10-25 02:55,2026-10-25T00:55:00.000Z,298,-1.25,30.50'));
+});
+
+async function startDashboard(source) {
+  const service = new DashboardService({ appDir: APP_DIR, logger: () => {}, port: 0 });
+  if (source) service.setHistorySource(source);
+  await service.start();
+  const request = (url, options = {}) => new Promise((resolve, reject) => {
+    const call = http.request({
+      host: '127.0.0.1', port: service.listeningPort, path: url, agent: false, ...options,
+    }, (response) => {
+      const parts = [];
+      response.on('data', (part) => parts.push(part));
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(parts) }));
+    });
+    call.on('error', reject);
+    call.end();
+  });
+  return { request, stop: () => service.destroy() };
+}
+
+test('the routes give the page, the layout in the language of the browser and the file, and only for reading', async () => {
+  const content = Buffer.from(build([{ at: Date.UTC(2026, 11, 30, 12), values: { supply: [30, 31, 32] } }]));
+  const state = { recording: true, content };
+  const dash = await startDashboard({
+    name: () => 'Heat pump', timeZone: () => ZONE, isRecording: () => state.recording, read: async () => state.content,
+  });
+  try {
+    const page = await dash.request('/grafieken');
+    assert.equal(page.status, 200);
+    assert.match(page.headers['content-type'], /^text\/html/);
+    assert.match(page.body.toString(), /href="\/favicon\.png"/);
+    for (const [, url] of page.body.toString().matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)) {
+      assert.equal((await dash.request(url)).status, 200, url);
+    }
+
+    const info = async (language) => JSON.parse((await dash.request('/api/history/info', { headers: { 'accept-language': language } })).body);
+    assert.deepEqual([(await info('nl-BE,en;q=0.8')).language, (await info('fr')).texts.title, (await info('sv')).language], ['nl', 'Graphiques', 'en']);
+    const layout = await info('nl');
+    assert.deepEqual([layout.connected, layout.recording, layout.timeZone, layout.name], [true, true, ZONE, 'Heat pump']);
+    assert.deepEqual(layout.values.supply, [1, 100]);
+
+    const file = await dash.request('/api/history');
+    assert.equal(file.status, 200);
+    assert.ok(file.body.equals(content));
+    assert.equal(file.headers['cache-control'], 'no-store');
+    assert.equal(file.headers['access-control-allow-origin'], undefined);
+    close(Number(file.headers['x-adlar-time']), Date.now(), 5000);
+
+    for (const url of ['/grafieken', '/api/history', '/api/history/info']) {
+      const post = await dash.request(url, { method: 'POST', headers: { 'content-type': 'application/json' } });
+      assert.equal(post.status, 404, `POST ${url}`);
+    }
+
+    state.content = null; // the file can not be read now
+    assert.equal((await dash.request('/api/history')).status, 503);
+    state.content = content;
+    state.recording = false; // the setting is off
+    assert.equal((await dash.request('/api/history')).status, 503);
+    assert.equal((await info('nl')).recording, false);
+  } finally {
+    await dash.stop();
+  }
+
+  const empty = await startDashboard(null);
+  try {
+    const info = JSON.parse((await empty.request('/api/history/info')).body);
+    assert.deepEqual([info.connected, info.recording], [false, false]);
+    assert.equal((await empty.request('/api/history')).status, 503);
+  } finally {
+    await empty.stop();
+  }
+});
+
+test('every page of Aurora I/II has the tab, and every language has all texts of the page', () => {
+  const pages = fs.readdirSync(path.join(APP_DIR, 'public')).filter((name) => name.endsWith('.html'));
+  assert.equal(pages.length, 8);
+  for (const name of pages) {
+    assert.match(fs.readFileSync(path.join(APP_DIR, 'public', name), 'utf8'), /<a href="\/grafieken"( class="active")?>Grafieken<\/a>/, name);
+  }
+
+  const shape = (value, at = '') => (typeof value === 'object'
+    ? Object.entries(value).flatMap(([key, child]) => shape(child, `${at}.${key}`))
+    : [`${at} ${[...value.matchAll(/__\w+__/g)].map(([mark]) => mark).sort().join()}`]);
+  const texts = Object.fromEntries(['en', 'nl', 'de', 'fr'].map((language) => (
+    [language, JSON.parse(fs.readFileSync(path.join(APP_DIR, `locales/${language}.json`), 'utf8')).charts]
+  )));
+  for (const language of ['nl', 'de', 'fr']) assert.deepEqual(shape(texts[language]), shape(texts.en), language);
+
+  const source = fs.readFileSync(path.join(APP_DIR, 'public/charts.js'), 'utf8');
+  const series = [...source.matchAll(/^ {4}(\w+): \['[^']*', \d, '(\w+)'/gm)];
+  assert.equal(series.length, 28);
+  for (const [, id, panel] of series) {
+    assert.ok(texts.en.series[id], id);
+    assert.ok(texts.en.panels[panel], panel);
+  }
+  assert.deepEqual(series.map(([, id]) => id).sort(), Object.keys(texts.en.series).sort());
+});
+
+/** The page itself with a small imitation of the browser; `reply` is the file and the clock of the app. */
+async function openPage(reply) {
+  const texts = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'locales/nl.json'), 'utf8')).charts;
+  const node = () => ({
+    children: [],
+    style: { setProperty() {} },
+    dataset: {},
+    attributes: {},
+    listeners: {},
+    textContent: '',
+    clientWidth: 1000,
+    append(...items) {
+      this.children.push(...items);
+    },
+    replaceChildren(...items) {
+      this.children = items;
+    },
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+    addEventListener(name, listener) {
+      this.listeners[name] = listener;
+    },
+    getBoundingClientRect: () => ({
+      left: 0, top: 0, width: 100, height: 100,
+    }),
+    setPointerCapture() {},
+    scrollIntoView() {},
+    contains: () => true,
+  });
+  const elements = {};
+  const timers = [];
+  const window = {
+    adlarChartData: chart,
+    innerWidth: 1000,
+    innerHeight: 800,
+    addEventListener() {},
+    setInterval: (run) => timers.push(run),
+    ResizeObserver: class {
+      observe() {}
+    },
+  };
+  const document = {
+    documentElement: {},
+    getElementById: (id) => {
+      elements[id] ??= node();
+      return elements[id];
+    },
+    createElement: node,
+    createElementNS: node,
+    querySelectorAll: () => [],
+    addEventListener() {},
+  };
+  const fetch = async (url) => (url.endsWith('info') ? {
+    ok: true,
+    json: async () => ({
+      language: 'nl', texts, connected: true, recording: true, name: 'Heat pump', timeZone: ZONE, ...LAYOUT,
+    }),
+  } : { ok: true, arrayBuffer: async () => build(reply.records), headers: { get: () => String(reply.now) } });
+  const source = fs.readFileSync(path.join(APP_DIR, 'public/charts.js'), 'utf8');
+  vm.runInThisContext(`((window, document, fetch) => {${source}\n})`)(window, document, fetch);
+  const settle = () => new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
+  await settle();
+  return {
+    elements,
+    range: () => elements.range.textContent,
+    drag(from, to) {
+      const { pointerdown, pointerup } = elements.stack.listeners;
+      pointerdown({ button: 0, clientX: from, pointerId: 1 });
+      pointerup({ clientX: to, clientY: 10 });
+    },
+    refresh: async () => {
+      timers.forEach((run) => run());
+      await settle();
+    },
+  };
+}
+
+test('Back returns to exactly the period before, step by step, and a period until now moves along again', async () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const at = (minutes) => now - 2 * MINUTE - minutes * MINUTE;
+  const records = [];
+  for (let minutes = 0; minutes < 10 * 24 * 60; minutes += 5) records.push({ at: at(minutes), values: { supply: [30, 31, 32] }, totals: { energy: 50 } });
+  const reply = { records, now };
+  const page = await openPage(reply);
+  const {
+    back, periods, previous, next, days,
+  } = page.elements;
+  const zoomOut = page.elements['zoom-out'];
+  const start = page.range();
+  assert.match(start, /^di 29 dec.* 13:05 – wo 30 dec.* 13:05/);
+  assert.equal(back.disabled, undefined, 'the page itself starts with the button disabled');
+
+  const steps = [
+    () => page.drag(300, 600),
+    () => page.drag(200, 400),
+    () => periods.children[3].onclick(),
+    () => previous.onclick(),
+    () => next.onclick(),
+    () => days.children[1].children[4].children[0].children[0].onclick(),
+    () => zoomOut.onclick(),
+  ];
+  const seen = [];
+  for (const step of steps) {
+    seen.push(page.range());
+    step();
+    assert.notEqual(page.range(), seen.at(-1));
+    assert.equal(back.disabled, false);
+  }
+  while (seen.length) {
+    back.onclick();
+    assert.equal(page.range(), seen.pop());
+  }
+  assert.equal(back.disabled, true);
+  back.onclick();
+  assert.equal(page.range(), start);
+
+  // Choosing what is shown already is not a step, and neither is a new measurement
+  periods.children[1].onclick();
+  assert.equal(back.disabled, true);
+  page.drag(300, 600);
+  const zoomed = page.range();
+  reply.now += 10 * MINUTE;
+  await page.refresh();
+  assert.equal(page.range(), zoomed, 'a period in the past stays');
+  back.onclick();
+  assert.match(page.range(), /^di 29 dec.* 13:15 – wo 30 dec.* 13:15/);
+  assert.equal(back.disabled, true);
+});
+
+test('every colour of the page has a value for the light and for the dark setting', () => {
+  const css = fs.readFileSync(path.join(APP_DIR, 'public/styles/dashboard-charts.css'), 'utf8');
+  const [dark, light] = [...css.matchAll(/:root \{([^}]*)\}/g)].map(([, block]) => new Set([...block.matchAll(/(--[\w-]+):/g)].map(([, name]) => name)));
+  assert.match(css, /@media \(prefers-color-scheme: light\) \{\s*:root/);
+  assert.deepEqual([...dark].filter((name) => !light.has(name)), []);
+  const rest = css.slice(css.lastIndexOf('--neutral'));
+  assert.deepEqual(rest.slice(rest.indexOf('}')).match(/#[0-9a-f]{3,8}\b(?=[;, ])|rgba?\(/g), null);
+  const script = fs.readFileSync(path.join(APP_DIR, 'public/charts.js'), 'utf8');
+  assert.equal(script.match(/'#[0-9a-f]{3,8}'/g), null);
+  for (const [, colour] of script.matchAll(/^ {4}\w+: \['[^']*', \d, '\w+', '(\w+)'/gm)) assert.ok(light.has(`--${colour}`), colour);
+  for (const [, name] of `${css}${script}`.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(name === '--c' || dark.has(name), name);
+});

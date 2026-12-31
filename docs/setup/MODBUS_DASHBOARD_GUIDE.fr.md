@@ -45,7 +45,24 @@ Si un port est déjà utilisé, modifiez le **Port de la surveillance en direct*
 | `/live` | **Capacités par catégorie** | Toutes les capacités Homey actives regroupées par catégorie. | ✓ | ✓ |
 | `/expert` | **Vue expert des registres** | Tableau complet des registres Modbus avec outils de lecture et d'écriture. | ✓ | ✓ |
 | `/changelog` | **Journal des registres** | Historique des modifications de registres et conseils d'interrogation. | ✓ | ✓ |
+| `/grafieken` | **Graphiques** | Valeurs mesurées des 31 derniers jours avec zoom, totaux par période et par jour, et enregistrement en CSV. | ✓ | — |
 | `/heating-curve` | **Éditeur de courbe de chauffe** | Simulateur et outil de configuration pour courbes personnalisées. | ✓ | — |
+
+### Graphiques (Aurora I/II)
+
+La page `/grafieken` montre ce que l’application a enregistré elle-même, avec un point toutes les 5 minutes.
+
+- L’enregistrement commence à l’installation de la version 3.20.0. Les anciennes valeurs de Homey Insights n’y
+  figurent pas.
+- Faites glisser sur le graphique pour zoomer. **Revenir** rétablit pas à pas la période précédente.
+- **Choisir les séries** ne propose que les valeurs fournies par votre pompe à chaleur.
+- Le COP d’une période est la somme de la chaleur divisée par la somme de l’électricité. La ligne n’indique un COP que
+  si au moins 20 Wh d’électricité ont été consommés dans ce point.
+- Si Homey ou l’application était arrêté, il reste un trou. **Mesuré** indique la part du temps qui a été mesurée.
+- Les heures suivent le fuseau horaire de Homey, y compris dans le fichier CSV.
+- Le réglage **Enregistrer les valeurs mesurées** arrête l’enregistrement. L’application supprime alors les valeurs
+  conservées.
+- La page suit le mode clair ou sombre de votre appareil.
 
 ---
 

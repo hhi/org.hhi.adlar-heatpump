@@ -45,7 +45,22 @@ Als een poort al in gebruik is, pas dan **Poort live monitoring** aan, sla de in
 | `/live` | **Categorieënoverzicht** | Alle actieve Homey capabilities gegroepeerd per categorie. | ✓ | ✓ |
 | `/expert` | **Expert Registerweergave** | Overzicht van alle Modbus-registers met lees- en schrijftools. | ✓ | ✓ |
 | `/changelog` | **Registerwijzigingen** | Logboek van recente registerwijzigingen en polladviezen. | ✓ | ✓ |
+| `/grafieken` | **Grafieken** | Meetwaarden van de laatste 31 dagen met zoomen, totalen per periode en per dag, en opslaan als CSV. | ✓ | — |
 | `/heating-curve` | **Stooklijneditor** | Visuele simulator en editor voor een eigen lineaire stooklijn (curve slope & offset). | ✓ | — |
+
+### Grafieken (Aurora I/II)
+
+De pagina `/grafieken` toont wat de app zelf heeft opgenomen, met een punt per 5 minuten.
+
+- De opname begint bij de installatie van versie 3.20.0. Oudere waarden uit Homey Insights staan er niet in.
+- Sleep over de grafiek om in te zoomen. Met **Terug** gaat u stap voor stap naar de vorige periode.
+- Onder **Zelf reeksen kiezen** staan alleen de meetwaarden die uw warmtepomp levert.
+- De COP van een periode is de som van de warmte gedeeld door de som van de stroom. In de lijn staat alleen een COP
+  als er in dat punt minstens 20 Wh stroom is gebruikt.
+- Stond Homey of de app uit, dan blijft er een gat. **Gemeten** geeft aan welk deel van de tijd is gemeten.
+- De tijden volgen de tijdzone van Homey, ook in het CSV-bestand.
+- Met de instelling **Meetwaarden bewaren** zet u de opname uit. De app wist dan de bewaarde waarden.
+- De pagina volgt de lichte of donkere stand van uw apparaat.
 
 ---
 

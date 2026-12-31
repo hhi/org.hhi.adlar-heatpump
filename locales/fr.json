@@ -269,5 +269,135 @@
     "readOnly": "Cette banque de limites est en lecture seule.",
     "unconfirmedPosition": "fonction de paramètre non confirmée",
     "unconfirmedPositionHelp": "Position de banque de diagnostic L61–L74. Le relevé contient des limites 0..0 et des bits indicateurs correspondants à 0 ; la fonction de paramètre n’est pas confirmée."
+  },
+  "charts": {
+    "title": "Graphiques",
+    "subtitle": "Valeurs mesurées de __name__ des 31 derniers jours. L’application conserve toutes les 5 minutes la valeur la plus basse, la moyenne et la plus haute.",
+    "since": "L’enregistrement commence le __time__.",
+    "loading": "Chargement des valeurs mesurées…",
+    "messages": {
+      "off": "L’application n’enregistre pas de valeurs mesurées pour le moment. Activez « Enregistrer les valeurs mesurées » dans les réglages de la pompe à chaleur dans Homey.",
+      "empty": "Il n’y a pas encore de valeurs mesurées. Les premières apparaissent ici quelques minutes après la connexion de la pompe à chaleur.",
+      "failed": "Les valeurs mesurées ne peuvent pas être chargées pour le moment. La page réessaie dans une minute.",
+      "stale": "La mise à jour ne fonctionne pas pour le moment. Voici les valeurs mesurées jusqu’au __time__.",
+      "noSeries": "Choisissez ci-dessus une vue ou au moins une série."
+    },
+    "controls": {
+      "period": "Période",
+      "view": "Vue",
+      "previous": "Période précédente",
+      "next": "Période suivante",
+      "zoomOut": "Dézoomer",
+      "back": "Revenir",
+      "csv": "Enregistrer en CSV",
+      "choose": "Choisir les séries",
+      "band": "Afficher la valeur la plus basse et la plus haute"
+    },
+    "periods": [
+      "6 heures",
+      "24 heures",
+      "3 jours",
+      "7 jours",
+      "31 jours"
+    ],
+    "hint": "Faites glisser sur le graphique pour zoomer. Pointez ou touchez un moment pour voir les valeurs.",
+    "chartLabel": "Graphiques. Les flèches gauche et droite permettent de lire les valeurs de chaque moment.",
+    "resolution": "un point par __duration__",
+    "minutes": "__n__ minutes",
+    "hours": "__n__ heures",
+    "views": {
+      "overview": "Aperçu",
+      "refrigerant": "Circuit frigorifique",
+      "control": "Régulation",
+      "costs": "Coûts"
+    },
+    "notes": {
+      "refrigerant": "La condensation et l’évaporation sont les températures de saturation à haute et à basse pression. Via Modbus, Aurora I et II transmettent ces températures, pas la pression.",
+      "control": "La courbe de chauffe et la correction avec ses parts P et I n’existent qu’avec la régulation positionnelle.",
+      "costs": "Les coûts sont la consommation multipliée par le prix du moment."
+    },
+    "series": {
+      "supply": "Départ",
+      "return": "Retour",
+      "indoor": "Intérieur",
+      "indoorTarget": "Intérieur souhaité",
+      "dhw": "Eau chaude",
+      "outdoor": "Extérieur",
+      "compressor": "Compresseur",
+      "compressorTarget": "Fréquence cible",
+      "fan": "Ventilateur",
+      "heatPower": "Chaleur",
+      "power": "Électricité",
+      "cop": "COP",
+      "flow": "Débit d’eau",
+      "pumpPwm": "Pompe",
+      "discharge": "Gaz de refoulement",
+      "condensation": "Condensation",
+      "suction": "Gaz d’aspiration",
+      "evaporation": "Évaporation",
+      "outerCoil": "Échangeur extérieur",
+      "eev": "EEV",
+      "evi": "EVI",
+      "curve": "Courbe de chauffe",
+      "advice": "Départ conseillé",
+      "correction": "Correction",
+      "proportional": "Part P",
+      "integral": "Part I",
+      "price": "Prix de l’électricité",
+      "cost": "Coûts"
+    },
+    "panels": {
+      "temperature": "Température (°C)",
+      "control": "Départ selon la régulation (°C)",
+      "correction": "Correction de la courbe de chauffe (°C)",
+      "frequency": "Compresseur et ventilateur (Hz)",
+      "refrigerant": "Circuit frigorifique (°C)",
+      "valves": "Détendeurs (pas)",
+      "power": "Puissance (kW)",
+      "cop": "COP",
+      "flow": "Débit d’eau (L/min)",
+      "pump": "Commande de la pompe (%)",
+      "price": "Prix de l’électricité (€ par kWh)",
+      "cost": "Coûts de l’électricité (€ par heure)"
+    },
+    "units": {
+      "steps": "pas",
+      "perHour": "par heure",
+      "perKwh": "par kWh"
+    },
+    "range": "__low__ à __high__",
+    "notMeasured": "Non mesuré",
+    "totals": {
+      "title": "Cette période",
+      "heat": "Chaleur",
+      "energy": "Électricité",
+      "cop": "COP",
+      "cost": "Coûts de l’électricité",
+      "price": "Prix moyen par kWh",
+      "starts": "Démarrages du compresseur",
+      "runtime": "Heures de marche du compresseur",
+      "defrosting": "Dégivrage",
+      "outdoor": "Extérieur, moyenne",
+      "measured": "Mesuré"
+    },
+    "days": {
+      "title": "Par jour",
+      "hint": "Cliquez sur un jour pour le voir dans le graphique. « Mesuré » est la part du jour pendant laquelle l’application a reçu des valeurs ; les totaux d’un jour sous 100 % sont trop bas.",
+      "day": "Jour"
+    },
+    "csv": {
+      "time": "Heure",
+      "utc": "Heure (UTC)",
+      "measured": "Mesuré (s)",
+      "min": "minimum",
+      "average": "moyenne",
+      "max": "maximum",
+      "energy": "Électricité (kWh)",
+      "heat": "Chaleur (kWh)",
+      "cost": "Coûts (€)",
+      "starts": "Démarrages du compresseur",
+      "runtime": "Durée de marche du compresseur (s)",
+      "defrosting": "Dégivrage (part du temps)"
+    }
   }
 }

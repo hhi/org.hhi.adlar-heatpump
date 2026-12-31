@@ -1,0 +1,102 @@
+/* eslint-disable import/no-unresolved, node/no-missing-import, import/extensions */
+/**
+ * The page with charts in live monitoring and the measured values it shows (v3.20.0, ADR-073)
+ *
+ * Reading only: nothing here writes to the heat pump or to the file, so no access code is needed. The file goes to the
+ * browser as it is and the browser calculates; converting 31 days to JSON costs Homey twenty times as much.
+ *
+ * @module lib/shared/history-routes
+ */
+import { promises as fs } from 'fs';
+import http from 'http';
+import path from 'path';
+import de from '../../locales/de.json';
+import en from '../../locales/en.json';
+import fr from '../../locales/fr.json';
+import nl from '../../locales/nl.json';
+import { withDashboardFavicon } from './dashboard-favicon';
+import { HISTORY_TOTALS, HISTORY_VALUES } from './measurement-history';
+
+const TEXTS: Record<string, typeof en.charts> = {
+  en: en.charts, nl: nl.charts, de: de.charts, fr: fr.charts,
+};
+
+const FILES: Record<string, [name: string, type: string]> = {
+  '/grafieken': ['dashboard-charts.html', 'text/html'],
+  '/grafieken.html': ['dashboard-charts.html', 'text/html'],
+  '/charts-data.js': ['charts-data.js', 'text/javascript'],
+  '/charts.js': ['charts.js', 'text/javascript'],
+  '/styles/dashboard-charts.css': ['styles/dashboard-charts.css', 'text/css'],
+};
+
+/** The heat pump of which the page shows the values */
+export interface HistorySource {
+  name(): string;
+  timeZone(): string;
+  isRecording(): boolean;
+  /** The complete file; null when it can not be read */
+  read(): Promise<Buffer | null>;
+}
+
+function pageLanguage(acceptLanguage = 'en'): string {
+  return acceptLanguage.split(',')
+    .map((tag) => tag.split(';')[0].trim().toLowerCase().split('-')[0])
+    .find((tag) => Object.prototype.hasOwnProperty.call(TEXTS, tag)) ?? 'en';
+}
+
+function sendJson(res: http.ServerResponse, status: number, data: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(data));
+}
+
+/** Answers a GET request for the page, its files or the measured values. False: the path is not one of these. */
+export async function serveHistory(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: string,
+  publicDir: string,
+  source: HistorySource | null,
+): Promise<boolean> {
+  if (Object.prototype.hasOwnProperty.call(FILES, url)) {
+    const [name, type] = FILES[url];
+    const content = await fs.readFile(path.join(publicDir, name));
+    res.writeHead(200, {
+      'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(type === 'text/html' ? withDashboardFavicon(content.toString('utf8')) : content);
+    return true;
+  }
+
+  if (url === '/api/history/info') {
+    const language = pageLanguage(req.headers?.['accept-language']);
+    sendJson(res, 200, {
+      language,
+      texts: TEXTS[language],
+      connected: source !== null,
+      recording: source?.isRecording() ?? false,
+      name: source?.name() ?? '',
+      timeZone: source?.timeZone() ?? 'UTC',
+      values: HISTORY_VALUES,
+      totals: HISTORY_TOTALS,
+    });
+    return true;
+  }
+
+  if (url === '/api/history') {
+    const content = source?.isRecording() ? await source.read() : null;
+    if (!content) {
+      sendJson(res, 503, { error: 'not_available' });
+      return true;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': content.length,
+      'Cache-Control': 'no-store',
+      // The clock of the browser may differ from the clock that made the records
+      'X-Adlar-Time': String(Date.now()),
+    });
+    res.end(content);
+    return true;
+  }
+  return false;
+}

@@ -384,5 +384,135 @@
     "readOnly": "This parameter limit bank is read-only.",
     "unconfirmedPosition": "parameter function unconfirmed",
     "unconfirmedPositionHelp": "Diagnostic bank position L61–L74. The recorded dump has limits 0..0 and corresponding flag bits 0; a parameter function is unconfirmed."
+  },
+  "charts": {
+    "title": "Charts",
+    "subtitle": "Measured values of __name__ of the last 31 days. The app keeps the lowest, the average and the highest value of every 5 minutes.",
+    "since": "The recording starts at __time__.",
+    "loading": "Loading the measured values…",
+    "messages": {
+      "off": "The app does not record measured values now. Turn on “Record measured values” in the settings of the heat pump in Homey.",
+      "empty": "There are no measured values yet. The first ones appear here within a few minutes after the heat pump has connected.",
+      "failed": "The measured values cannot be loaded now. The page tries again in a minute.",
+      "stale": "Updating does not work now. These are the measured values until __time__.",
+      "noSeries": "Choose a view or at least one series above."
+    },
+    "controls": {
+      "period": "Period",
+      "view": "View",
+      "previous": "Earlier period",
+      "next": "Later period",
+      "zoomOut": "Zoom out",
+      "back": "Back",
+      "csv": "Save CSV",
+      "choose": "Choose series",
+      "band": "Show lowest and highest value"
+    },
+    "periods": [
+      "6 hours",
+      "24 hours",
+      "3 days",
+      "7 days",
+      "31 days"
+    ],
+    "hint": "Drag across the chart to zoom in. Point at a moment or tap it to see the values.",
+    "chartLabel": "Charts. Use the left and right arrow keys to read the values of each moment.",
+    "resolution": "one point per __duration__",
+    "minutes": "__n__ minutes",
+    "hours": "__n__ hours",
+    "views": {
+      "overview": "Overview",
+      "refrigerant": "Refrigerant circuit",
+      "control": "Control",
+      "costs": "Costs"
+    },
+    "notes": {
+      "refrigerant": "Condensation and evaporation are the saturation temperatures at high and low pressure. Through Modbus, Aurora I and II report these temperatures, not the pressure.",
+      "control": "The heating curve and the correction with its P and I parts are only available with positional control.",
+      "costs": "The costs are the consumption times the price at that moment."
+    },
+    "series": {
+      "supply": "Supply",
+      "return": "Return",
+      "indoor": "Indoor",
+      "indoorTarget": "Desired indoor",
+      "dhw": "Hot water",
+      "outdoor": "Outdoor",
+      "compressor": "Compressor",
+      "compressorTarget": "Target frequency",
+      "fan": "Fan",
+      "heatPower": "Heat",
+      "power": "Electricity",
+      "cop": "COP",
+      "flow": "Water flow",
+      "pumpPwm": "Pump",
+      "discharge": "Discharge gas",
+      "condensation": "Condensation",
+      "suction": "Suction gas",
+      "evaporation": "Evaporation",
+      "outerCoil": "Outdoor coil",
+      "eev": "EEV",
+      "evi": "EVI",
+      "curve": "Heating curve",
+      "advice": "Advised supply",
+      "correction": "Correction",
+      "proportional": "P part",
+      "integral": "I part",
+      "price": "Electricity price",
+      "cost": "Costs"
+    },
+    "panels": {
+      "temperature": "Temperature (°C)",
+      "control": "Supply according to the control (°C)",
+      "correction": "Correction of the heating curve (°C)",
+      "frequency": "Compressor and fan (Hz)",
+      "refrigerant": "Refrigerant circuit (°C)",
+      "valves": "Expansion valves (steps)",
+      "power": "Power (kW)",
+      "cop": "COP",
+      "flow": "Water flow (L/min)",
+      "pump": "Pump signal (%)",
+      "price": "Electricity price (€ per kWh)",
+      "cost": "Electricity costs (€ per hour)"
+    },
+    "units": {
+      "steps": "steps",
+      "perHour": "per hour",
+      "perKwh": "per kWh"
+    },
+    "range": "__low__ to __high__",
+    "notMeasured": "Not measured",
+    "totals": {
+      "title": "This period",
+      "heat": "Heat",
+      "energy": "Electricity",
+      "cop": "COP",
+      "cost": "Electricity costs",
+      "price": "Average price per kWh",
+      "starts": "Compressor starts",
+      "runtime": "Compressor running hours",
+      "defrosting": "Defrosting",
+      "outdoor": "Outdoor, average",
+      "measured": "Measured"
+    },
+    "days": {
+      "title": "Per day",
+      "hint": "Click a day to see it in the chart. “Measured” is the part of the day in which the app received values; the totals of a day below 100% are too low.",
+      "day": "Day"
+    },
+    "csv": {
+      "time": "Time",
+      "utc": "Time (UTC)",
+      "measured": "Measured (s)",
+      "min": "lowest",
+      "average": "average",
+      "max": "highest",
+      "energy": "Electricity (kWh)",
+      "heat": "Heat (kWh)",
+      "cost": "Costs (€)",
+      "starts": "Compressor starts",
+      "runtime": "Compressor running time (s)",
+      "defrosting": "Defrosting (part of the time)"
+    }
   }
 }

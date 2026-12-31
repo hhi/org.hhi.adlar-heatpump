@@ -22,6 +22,7 @@ import {
 import parameterBankTexts from '../protocol/parameter-bank-texts';
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
+import { HistorySource, serveHistory } from '../../shared/history-routes';
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
 import { ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
 import {
@@ -177,6 +178,9 @@ const WRITE_ROUTES = new Set(['/api/write', '/api/expert/write', '/api/set-diy-c
  *   GET /live.html             → zelfde
  *   GET /api/capabilities      → alle capability waarden + metadata als JSON
  *   GET /assets/*              → SVG-iconen uit de assets/ directory
+ *   GET /grafieken             → public/dashboard-charts.html  (ADR-073)
+ *   GET /api/history/info      → teksten, tijdzone en indeling van de opname
+ *   GET /api/history           → de opname van 31 dagen (binair)
  *   *                          → 404
  */
 export class DashboardService {
@@ -206,6 +210,7 @@ export class DashboardService {
   private getCapabilityValues: (() => Record<string, unknown>) | null = null;
   private getLiveOperationState: (() => unknown) | null = null;
   private readonly historyBuffer = new SchemaHistoryBuffer();
+  private historySource: HistorySource | null = null;
   private readonly accessGuard = new DashboardAccessGuard();
   private getAccessCode: (() => unknown) | null = null;
 
@@ -275,6 +280,11 @@ export class DashboardService {
 
   setGetLiveOperationStateCallback(fn: () => unknown): void {
     this.getLiveOperationState = fn;
+  }
+
+  /** Measured values of the last 31 days, for the page with charts. */
+  setHistorySource(source: HistorySource): void {
+    this.historySource = source;
   }
 
   setGetCapabilityValuesCallback(fn: () => Record<string, unknown>): void {
@@ -521,6 +531,9 @@ export class DashboardService {
       await this._serveFile(res, url.slice(1));
       return;
     }
+
+    // ADR-073: charts of the last 31 days
+    if (method === 'GET' && await serveHistory(req, res, url, this.publicDir, this.historySource)) return;
 
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not Found');

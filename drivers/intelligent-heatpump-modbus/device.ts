@@ -29,6 +29,7 @@ import {
 } from '../../lib/shared/dashboard-access';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
 import { HISTORY_SETTING, MeasurementHistory } from '../../lib/shared/measurement-history';
+import { resolveHomeyTimezone } from '../../lib/shared/utils/time-format';
 import { THERMAL_POWER } from '../../lib/shared/water-heat';
 import { OIL_RETURN_STATE, OilReturnTracker } from '../../lib/shared/oil-return-tracker';
 import { DEFAULT_MAX_GAP_MS } from '../../lib/shared/compressor-counters';
@@ -657,6 +658,7 @@ class AdlarModbusDevice extends BufferedStoreDevice {
         ): void;
         setGetCapabilityValuesCallback(fn: () => Record<string, unknown>): void;
         setGetLiveOperationStateCallback(fn: () => unknown): void;
+        setHistorySource(source: import('../../lib/shared/history-routes').HistorySource): void;
       } | null;
     };
     const app = this.homey.app as unknown as DashboardApp;
@@ -707,6 +709,12 @@ class AdlarModbusDevice extends BufferedStoreDevice {
         result[id] = this.getCapabilityValue(id);
       }
       return result;
+    });
+    app.dashboard.setHistorySource({
+      name: () => this.getName(),
+      timeZone: () => resolveHomeyTimezone(this.homey),
+      isRecording: () => this.history.isActive,
+      read: () => this.history.read(),
     });
   }
 

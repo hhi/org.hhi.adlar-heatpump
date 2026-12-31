@@ -58,6 +58,7 @@ De beelden zijn vastgelegd op 29 november 2026.
 | [Live](dashboard-catalog/images/aurora-i-ii/03-live.jpg) | `/live` | Actuele apparaatwaarden per categorie. |
 | [Expert](dashboard-catalog/images/aurora-i-ii/04-expert.jpg) | `/expert` | Registers opzoeken op adres, P- of L-parameter en naam. |
 | [Change Log](dashboard-catalog/images/aurora-i-ii/05-change-log.jpg) | `/changelog` | Registerwaarden, wijzigingen en aanbevolen pollgroepen bekijken. |
+| Grafieken | `/grafieken` | Meetwaarden van de laatste 31 dagen, met totalen per periode en per dag. |
 | [Stooklijn](dashboard-catalog/images/aurora-i-ii/06-stooklijn.jpg) | `/heating-curve` | De aangepaste Modbus-stooklijn bekijken en instellen met de editor voor L28 en L29. |
 | [Processchema](dashboard-catalog/images/aurora-i-ii/07-processchema.jpg) | `/processchema` | Koudemiddel- en watercircuit met metingen en het actuele stooklijnwerkpunt. |
 

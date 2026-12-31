@@ -45,7 +45,22 @@ If a port is already in use, change **Live monitoring port**, save the setting, 
 | `/live` | **Capability Groups** | All active Homey capabilities organized by category. | ✓ | ✓ |
 | `/expert` | **Expert Registers** | Complete Modbus register inspection table with direct read and write tools. | ✓ | ✓ |
 | `/changelog` | **Register Changelog** | Real-time register change log and polling optimization advice. | ✓ | ✓ |
+| `/grafieken` | **Charts** | Measured values of the last 31 days with zooming, totals per period and per day, and saving as CSV. | ✓ | — |
 | `/heating-curve` | **Heating Curve Editor** | Visual simulator and configuration tool for custom heating curves. | ✓ | — |
+
+### Charts (Aurora I/II)
+
+The page `/grafieken` shows what the app has recorded itself, with one point per 5 minutes.
+
+- The recording starts when version 3.20.0 is installed. Older values from Homey Insights are not included.
+- Drag across the chart to zoom in. **Back** returns step by step to the previous period.
+- **Choose series** only lists the measured values that your heat pump delivers.
+- The COP of a period is the sum of the heat divided by the sum of the electricity. The line only shows a COP when at
+  least 20 Wh of electricity was used in that point.
+- If Homey or the app was off, there is a gap. **Measured** shows which part of the time was measured.
+- Times follow the time zone of Homey, also in the CSV file.
+- The setting **Record measured values** turns the recording off. The app then deletes the stored values.
+- The page follows the light or dark setting of your device.
 
 ---
 

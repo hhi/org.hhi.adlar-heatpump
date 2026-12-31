@@ -93,6 +93,23 @@ test('the setting works at once, and a device from before this version records t
   await fake.stopDevice(off);
 });
 
+test('live monitoring shows the values of the device, and nothing when recording is off', async () => {
+  const device = await fake.startDevice(DRIVER);
+  await sleep(300);
+  const base = `http://127.0.0.1:${device.homey.app.dashboard.listeningPort}`;
+  const info = async () => (await fetch(`${base}/api/history/info`)).json();
+  const { name, timeZone, recording } = await info();
+  assert.deepEqual([name, timeZone, recording], ['Heat pump', 'Europe/Amsterdam', true]);
+  const content = Buffer.from(await (await fetch(`${base}/api/history`)).arrayBuffer());
+  assert.equal(content.length, 2_285_632);
+  assert.ok(column(content, 1).length >= 1, 'the current 5 minutes are in it');
+
+  await device.userSaves({ record_history: false });
+  assert.equal((await info()).recording, false);
+  assert.equal((await fetch(`${base}/api/history`)).status, 503);
+  await fake.stopDevice(device);
+});
+
 test('an indoor temperature that stays the same for 24 hours becomes a gap, also after a restart', async () => {
   const HOUR = 3_600_000;
   const saved = await fake.stopDevice(await fake.startDevice(DRIVER));

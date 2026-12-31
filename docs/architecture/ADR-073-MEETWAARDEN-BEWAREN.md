@@ -1,6 +1,6 @@
 # ADR-073: Meetwaarden van 31 dagen bewaren in een eigen bestand
 
-**Status:** Geïmplementeerd voor Aurora I/II via Modbus; er is nog geen pagina die de waarden toont
+**Status:** Geïmplementeerd voor Aurora I/II via Modbus, met een pagina in live monitoring
 **Datum:** 2026-12-31
 **Beslissers:** -
 **Versie:** 3.20.0
@@ -53,7 +53,26 @@ Alle getallen zijn little-endian. De plaats van een regel is `floor(tijd / 300) 
 De kolommen en factoren staan in `HISTORY_VALUES` en `HISTORY_TOTALS` in `lib/shared/measurement-history.ts`. Een plaats
 verandert nooit; een nieuwe reeks krijgt een vrije kolom. Een andere versie in de kop betekent opnieuw beginnen.
 
-## 5. Gevolgen
+## 5. De pagina met grafieken
+
+`/grafieken` staat in `public/dashboard-charts.html`; `charts-data.js` rekent en `charts.js` tekent. De routes staan
+in `lib/shared/history-routes.ts`, zodat Aurora III en Tuya ze later kunnen gebruiken.
+
+1. **De browser krijgt het hele bestand en rekent zelf** (`GET /api/history`, 2,3 MB). Omzetten naar JSON kost Homey
+   ruim twintig keer zoveel tijd als inlezen. `GET /api/history/info` geeft de teksten, de tijdzone en de kolommen.
+2. **Alleen lezen.** Er is geen schrijfroute en dus geen toegangscode, net als bij de andere meetwaarden. De
+   bestandsnaam gaat niet naar de browser.
+3. **De klok van de app telt.** Het antwoord heeft de tijd van Homey in `X-Adlar-Time`. Een regel met een andere
+   begintijd dan verwacht hoort bij een vorige ronde en telt niet mee.
+4. **Dagen volgen de tijdzone van Homey**, dus een dag kan 23 of 25 uur duren.
+5. **COP en gemiddelde prijs** gebruiken alleen de regels waarin beide sommen er zijn. In de lijn staat een COP vanaf
+   20 Wh stroom per punt; daaronder zegt het getal niets.
+6. **Een reeks die de warmtepomp niet levert, ontbreekt in de keuze.** Een gat blijft een gat, en elke periode
+   vermeldt welk deel gemeten is.
+7. **Licht en donker volgen het apparaat**, zoals op de andere pagina's. De lijnkleuren hebben per stand een eigen
+   waarde, gecontroleerd op contrast en kleurenblindheid; wijzig ze niet los van elkaar.
+
+## 6. Gevolgen
 
 - Geen extra verkeer met de warmtepomp en geen nieuwe capabilities.
 - Zomer- en wintertijd hebben geen invloed, want de tijd is UTC.

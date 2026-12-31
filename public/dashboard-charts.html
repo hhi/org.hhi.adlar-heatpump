@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<title>Grafieken</title>
+<link rel="stylesheet" href="/styles/dashboard-charts.css">
+<script src="/charts-data.js" defer></script>
+<script src="/charts.js" defer></script>
+</head>
+<body>
+<nav>
+  <a href="/">Dashboard</a>
+  <a href="/interactive">Interactief</a>
+  <a href="/live">Live</a>
+  <a href="/expert">Expert</a>
+  <a href="/changelog">Change Log</a>
+  <a href="/grafieken" class="active">Grafieken</a>
+  <a href="/heating-curve">Stooklijn</a>
+  <a href="/processchema">Processchema</a>
+</nav>
+
+<h1 id="title"></h1>
+<p class="subtitle" id="subtitle"></p>
+<p class="message" id="message" role="status">…</p>
+
+<main id="main" hidden>
+  <div class="bar">
+    <div class="segments" id="periods" role="group"></div>
+    <button type="button" id="previous">←</button>
+    <button type="button" id="next">→</button>
+    <button type="button" id="zoom-out"></button>
+    <button type="button" id="back" disabled></button>
+    <span class="range" id="range" aria-live="polite"></span>
+    <button type="button" id="csv"></button>
+  </div>
+  <div class="bar">
+    <div class="segments" id="views" role="group"></div>
+  </div>
+  <details class="choose">
+    <summary id="choose"></summary>
+    <div id="series"></div>
+    <label><input type="checkbox" id="band" checked> <span id="band-label"></span></label>
+  </details>
+
+  <section class="card">
+    <div class="stack" id="stack" tabindex="0" role="application"></div>
+    <p class="hint" id="hint"></p>
+    <p class="hint" id="note"></p>
+  </section>
+
+  <section class="card">
+    <h2 id="totals-title"></h2>
+    <dl class="totals" id="totals"></dl>
+  </section>
+
+  <section class="card">
+    <h2 id="days-title"></h2>
+    <p class="hint" id="days-hint"></p>
+    <div class="scroll"><table id="days"></table></div>
+  </section>
+</main>
+<div id="tip" role="status"></div>
+</body>
+</html>

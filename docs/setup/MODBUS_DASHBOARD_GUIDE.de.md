@@ -45,7 +45,24 @@ Wenn ein Port bereits belegt ist, ändern Sie den **Port für Live-Monitoring**,
 | `/live` | **Capabilities nach Kategorie** | Alle aktiven Homey-Capabilities nach Kategorien gegliedert. | ✓ | ✓ |
 | `/expert` | **Experten-Registeransicht** | Vollständige Modbus-Registertabelle mit Lese- und Schreibwerkzeugen. | ✓ | ✓ |
 | `/changelog` | **Registeränderungen** | Echtzeit-Protokoll der Registeränderungen und Polling-Empfehlungen. | ✓ | ✓ |
+| `/grafieken` | **Diagramme** | Messwerte der letzten 31 Tage mit Zoom, Summen je Zeitraum und je Tag sowie Speichern als CSV. | ✓ | — |
 | `/heating-curve` | **Heizkurven-Editor** | Visueller Simulator und Editor für individuelle Heizkurven. | ✓ | — |
+
+### Diagramme (Aurora I/II)
+
+Die Seite `/grafieken` zeigt, was die App selbst aufgezeichnet hat, mit einem Punkt je 5 Minuten.
+
+- Die Aufzeichnung beginnt mit der Installation von Version 3.20.0. Ältere Werte aus Homey Insights sind nicht
+  enthalten.
+- Ziehen Sie über das Diagramm, um hineinzuzoomen. Mit **Zurück** gehen Sie schrittweise zum vorherigen Zeitraum.
+- Unter **Reihen selbst wählen** stehen nur die Messwerte, die Ihre Wärmepumpe liefert.
+- Der COP eines Zeitraums ist die Summe der Wärme geteilt durch die Summe des Stroms. Die Linie zeigt nur dann einen
+  COP, wenn in diesem Punkt mindestens 20 Wh Strom verbraucht wurden.
+- War Homey oder die App ausgeschaltet, bleibt eine Lücke. **Gemessen** zeigt, welcher Teil der Zeit gemessen wurde.
+- Die Zeiten folgen der Zeitzone von Homey, auch in der CSV-Datei.
+- Mit der Einstellung **Messwerte aufzeichnen** schalten Sie die Aufzeichnung aus. Die App löscht dann die
+  gespeicherten Werte.
+- Die Seite folgt der hellen oder dunklen Darstellung Ihres Geräts.
 
 ---
 

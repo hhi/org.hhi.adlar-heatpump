@@ -384,5 +384,135 @@
     "readOnly": "Deze grenswaardenbank is alleen-lezen.",
     "unconfirmedPosition": "parameterfunctie onbevestigd",
     "unconfirmedPositionHelp": "Diagnostische bankpositie L61–L74. In de vastgelegde dump zijn de grenzen 0..0 en de bijbehorende vlagbits 0; een parameterfunctie is niet bevestigd."
+  },
+  "charts": {
+    "title": "Grafieken",
+    "subtitle": "Meetwaarden van __name__ van de laatste 31 dagen. De app bewaart per 5 minuten de laagste, de gemiddelde en de hoogste waarde.",
+    "since": "De opname begint op __time__.",
+    "loading": "Meetwaarden ophalen…",
+    "messages": {
+      "off": "De app bewaart nu geen meetwaarden. Zet in Homey bij de instellingen van de warmtepomp ‘Meetwaarden bewaren’ aan.",
+      "empty": "Er zijn nog geen meetwaarden. De eerste staan hier binnen enkele minuten nadat de warmtepomp verbonden is.",
+      "failed": "De meetwaarden zijn nu niet op te halen. De pagina probeert het over een minuut opnieuw.",
+      "stale": "Bijwerken lukt nu niet. Dit zijn de meetwaarden tot __time__.",
+      "noSeries": "Kies hierboven een weergave of ten minste één reeks."
+    },
+    "controls": {
+      "period": "Periode",
+      "view": "Weergave",
+      "previous": "Eerdere periode",
+      "next": "Latere periode",
+      "zoomOut": "Uitzoomen",
+      "back": "Terug",
+      "csv": "CSV opslaan",
+      "choose": "Zelf reeksen kiezen",
+      "band": "Laagste en hoogste waarde tonen"
+    },
+    "periods": [
+      "6 uur",
+      "24 uur",
+      "3 dagen",
+      "7 dagen",
+      "31 dagen"
+    ],
+    "hint": "Sleep over de grafiek om in te zoomen. Wijs een moment aan of tik erop voor de waarden.",
+    "chartLabel": "Grafieken. Met de pijltjestoetsen links en rechts leest u de waarden per moment.",
+    "resolution": "één punt per __duration__",
+    "minutes": "__n__ minuten",
+    "hours": "__n__ uur",
+    "views": {
+      "overview": "Overzicht",
+      "refrigerant": "Koudecircuit",
+      "control": "Regeling",
+      "costs": "Kosten"
+    },
+    "notes": {
+      "refrigerant": "Condensatie en verdamping zijn de verzadigingstemperaturen bij hoge en lage druk. Aurora I en II geven via Modbus deze temperaturen door, niet de druk.",
+      "control": "De stooklijn en de correctie met haar P- en I-deel zijn er alleen bij de positionele regeling.",
+      "costs": "De kosten zijn het verbruik maal de prijs van dat moment."
+    },
+    "series": {
+      "supply": "Aanvoer",
+      "return": "Retour",
+      "indoor": "Binnen",
+      "indoorTarget": "Gewenst binnen",
+      "dhw": "Tapwater",
+      "outdoor": "Buiten",
+      "compressor": "Compressor",
+      "compressorTarget": "Doelfrequentie",
+      "fan": "Ventilator",
+      "heatPower": "Warmte",
+      "power": "Stroom",
+      "cop": "COP",
+      "flow": "Waterstroom",
+      "pumpPwm": "Pomp",
+      "discharge": "Persgas",
+      "condensation": "Condensatie",
+      "suction": "Zuiggas",
+      "evaporation": "Verdamping",
+      "outerCoil": "Buitenbatterij",
+      "eev": "EEV",
+      "evi": "EVI",
+      "curve": "Stooklijn",
+      "advice": "Geadviseerde aanvoer",
+      "correction": "Correctie",
+      "proportional": "P-deel",
+      "integral": "I-deel",
+      "price": "Stroomprijs",
+      "cost": "Kosten"
+    },
+    "panels": {
+      "temperature": "Temperatuur (°C)",
+      "control": "Aanvoer volgens de regeling (°C)",
+      "correction": "Correctie op de stooklijn (°C)",
+      "frequency": "Compressor en ventilator (Hz)",
+      "refrigerant": "Koudecircuit (°C)",
+      "valves": "Expansieventielen (stappen)",
+      "power": "Vermogen (kW)",
+      "cop": "COP",
+      "flow": "Waterstroom (L/min)",
+      "pump": "Pompsturing (%)",
+      "price": "Stroomprijs (€ per kWh)",
+      "cost": "Stroomkosten (€ per uur)"
+    },
+    "units": {
+      "steps": "stappen",
+      "perHour": "per uur",
+      "perKwh": "per kWh"
+    },
+    "range": "__low__ tot __high__",
+    "notMeasured": "Niet gemeten",
+    "totals": {
+      "title": "Deze periode",
+      "heat": "Warmte",
+      "energy": "Stroom",
+      "cop": "COP",
+      "cost": "Stroomkosten",
+      "price": "Gemiddelde prijs per kWh",
+      "starts": "Compressorstarts",
+      "runtime": "Draaiuren compressor",
+      "defrosting": "Ontdooien",
+      "outdoor": "Buiten, gemiddeld",
+      "measured": "Gemeten"
+    },
+    "days": {
+      "title": "Per dag",
+      "hint": "Klik op een dag om die in de grafiek te zien. ‘Gemeten’ is het deel van de dag waarin de app meetwaarden kreeg; totalen van een dag met minder dan 100% zijn te laag.",
+      "day": "Dag"
+    },
+    "csv": {
+      "time": "Tijd",
+      "utc": "Tijd (UTC)",
+      "measured": "Gemeten (s)",
+      "min": "laagste",
+      "average": "gemiddeld",
+      "max": "hoogste",
+      "energy": "Stroom (kWh)",
+      "heat": "Warmte (kWh)",
+      "cost": "Kosten (€)",
+      "starts": "Compressorstarts",
+      "runtime": "Draaitijd compressor (s)",
+      "defrosting": "Ontdooien (deel van de tijd)"
+    }
   }
 }
