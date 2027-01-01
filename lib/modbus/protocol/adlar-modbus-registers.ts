@@ -1005,7 +1005,7 @@ export const P_PARAMETERS = {
     desc: ' COP: lagere waarde = beter COP bij mild weer',
   },
   P58_heatingMinFreq_neg10to0: {
-    address: 0x013A, min: 15, max: 60, unit: 'Hz', name: 'Heating min freq (-10°C  ambient < 0°C)',
+    address: 0x013A, min: 15, max: 60, unit: 'Hz', name: 'Heating min freq (-10°C ≤ ambient < 0°C)',
   },
   P59_heatingMinFreq_below10: {
     address: 0x013B, min: 15, max: 60, unit: 'Hz', name: 'Heating min freq (ambient < -10°C)',
@@ -1032,7 +1032,7 @@ export const P_PARAMETERS = {
     desc: ' COP: lagere waarde = beter COP bij mild weer',
   },
   P64_hotWaterMinFreq_neg10to0: {
-    address: 0x0140, min: 15, max: 60, unit: 'Hz', name: 'Hot water min freq (-10°C  ambient < 0°C)',
+    address: 0x0140, min: 15, max: 60, unit: 'Hz', name: 'Hot water min freq (-10°C ≤ ambient < 0°C)',
   },
   P65_hotWaterMinFreq_below10: {
     address: 0x0141, min: 15, max: 60, unit: 'Hz', name: 'Hot water min freq (ambient < -10°C)',

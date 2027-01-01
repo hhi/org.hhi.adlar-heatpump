@@ -359,13 +359,35 @@ test('every recorded setting is read regularly and has a name, and values have t
   assert.equal(tuyaSettings.length, 8);
   const every = [...settings, ...aurora3Settings, ...tuyaSettings];
   for (const language of ['en', 'nl', 'de', 'fr']) {
-    const { names, options, origins } = JSON.parse(fs.readFileSync(path.join(__dirname, `../../locales/${language}.json`), 'utf8')).charts.settings;
+    const {
+      names, options, origins, groups,
+    } = JSON.parse(fs.readFileSync(path.join(__dirname, `../../locales/${language}.json`), 'utf8')).charts.settings;
     assert.deepEqual(Object.keys(names).sort(), every.map(({ code }) => code).sort(), language);
+    assert.deepEqual(Object.keys(groups).sort(), [...new Set(every.map(({ group }) => group))].sort(), language);
     assert.deepEqual(Object.keys(options).sort(), [...new Set(every.map((setting) => setting.options).filter(Boolean))].sort(), language);
     for (const origin of ['flow', 'capability', 'adaptive', 'dashboard', 'settings', 'app', 'pump-adjusted', 'external', 'external-offline']) {
       assert.ok(origins[origin], `${language} ${origin}`);
     }
   }
+
+  // The list on the page: the settings of one group follow each other, each with the name of the manufacturer
+  for (const list of [settings, aurora3Settings, tuyaSettings]) {
+    const groups = list.map(({ group }) => group).filter((group, i, all) => group !== all[i - 1]);
+    assert.equal(new Set(groups).size, groups.length);
+    assert.deepEqual(list.filter(({ factoryName }) => !factoryName), []);
+  }
+  const detail = (code) => {
+    const { group, factoryName, range } = every.find((setting) => setting.code === code);
+    return [group, factoryName, range];
+  };
+  assert.deepEqual(detail('P58'), ['heatingCompressor', 'Heating min freq (-10°C ≤ ambient < 0°C)', [15, 60]]);
+  assert.deepEqual(detail('0x0301'), ['operation', 'Heating Set Temperature', [15, 60]]);
+  assert.deepEqual(detail('L28'), ['curves', 'Heating low temp curve coefficient k', [-5, 0]], 'the unit of its value, not of the register');
+  assert.deepEqual(detail('P116'), ['water', 'Temp control mode', null], 'each value has a meaning');
+  assert.deepEqual(detail('0x0306'), ['operation', 'Indoor Temperature Set Point', null], 'not in the documentation');
+  assert.deepEqual(detail('4-2103.4'), ['operation', 'Silent mode', null]);
+  assert.deepEqual(detail('4-2105'), ['dhw', 'DHW Mode Water Temperature Setting', null], 'not confirmed');
+  assert.deepEqual(detail('DPS 101'), ['temperatures', 'Hot Water Set Temp', null]);
 
   const value = (address, raw) => {
     const [setting] = overviewOf({ [address]: raw }).settings;
@@ -400,7 +422,7 @@ test('Aurora III: register 4-2103 gives three settings, and only the ones that c
     changes: [change(2103, null, 0x0020), change(2103, 0x0020, 0x0068), change(2103, 0x0068, 0x0069), change(2110, 180, 0x10000 - 15), change(9999, 1, 2)],
   });
   assert.deepEqual(settings.map(({ code, value, options }) => [code, value, options]), [
-    ['4-2103.3', 1, 'offOn'], ['4-2103.4', 2, 'silent'], ['4-2103.6', 1, 'offOn'], ['4-2110', -1.5, null],
+    ['4-2103.4', 2, 'silent'], ['4-2103.6', 1, 'offOn'], ['4-2103.3', 1, 'offOn'], ['4-2110', -1.5, null],
   ]);
   assert.deepEqual(changes.map(({ code, from, to }) => [code, from, to]), [
     ['4-2103.3', null, 0], ['4-2103.4', null, 2], ['4-2103.6', null, 0], ['4-2103.3', 0, 1], ['4-2103.6', 0, 1], ['4-2110', 18, -1.5],

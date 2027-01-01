@@ -1,10 +1,10 @@
-/* global window */
+/* global window, document */
 /* eslint-disable no-use-before-define -- the tables and the controls refer to each other. */
 
 'use strict';
 
 /**
- * Page with charts: the changed settings, comparing two moments, and the period before and after a change
+ * Page with charts: all settings, the changed ones, comparing two moments, and the period before and after a change
  * (v3.20.0, ADR-073). charts.js draws the charts and gives the functions in `page`; this part only reads as well.
  */
 window.adlarChartSettings = (page) => {
@@ -17,6 +17,8 @@ window.adlarChartSettings = (page) => {
   const MAX_CHOSEN = 4;
   const ROWS = 100;
   const MAX_LINES = 200;
+  /** On a telephone only the first group of the list is open */
+  const NARROW = 600;
   /** Below this part of the time, totals are clearly too low */
   const ALMOST_ALL = 0.95;
   const EFFECT_ROWS = [
@@ -33,6 +35,11 @@ window.adlarChartSettings = (page) => {
   let withAutomatic = false;
   let withEqual = false;
   let rows = ROWS;
+  /** The groups of the list that the user opened or closed */
+  const openGroups = new Map();
+  /** What the list shows now: the same content is not built again */
+  let listed = '';
+  let items = new Map();
 
   const texts = () => page.texts().settings;
   const keyOf = (change) => `${change.time} ${change.code}`;
@@ -148,10 +155,10 @@ window.adlarChartSettings = (page) => {
 
   /** The values of a chosen setting as steps: { from, to, value }, null where it was not known. */
   function steps(code, from, to) {
-    const list = [];
-    let at = from;
+    let at = Math.min(to, Math.max(from, settingOf(code).since));
+    const list = at > from ? [{ from, to: at, value: null }] : [];
     for (const change of overview.changes) {
-      if (change.code !== code || change.time <= from || change.time > to) continue;
+      if (change.code !== code || change.time <= at || change.time > to) continue;
       list.push({ from: at, to: change.time, value: valueAt(code, at) });
       at = change.time;
     }
@@ -286,7 +293,6 @@ window.adlarChartSettings = (page) => {
     const automatic = overview ? overview.changes.filter((change) => data.isAutomatic(overview, change)).length : 0;
     $('automatic-choice').hidden = !automatic || chosen.length > 0;
     $('automatic-label').textContent = fill(words.automatic, { n: number(automatic, 0) });
-    $('search').hidden = !known.length;
 
     const list = shownChanges().reverse();
     if (!list.length) {
@@ -326,68 +332,118 @@ window.adlarChartSettings = (page) => {
 
   // ── Choosing settings ────────────────────────────────────────────────────
 
-  let found = [];
-  let active = 0;
-
-  function closeResults() {
-    $('results').hidden = true;
-    $('search').setAttribute('aria-expanded', 'false');
-    $('search').setAttribute('aria-activedescendant', '');
-  }
-
   function toggle(code) {
     if (chosen.includes(code)) chosen = chosen.filter((other) => other !== code);
     else if (chosen.length < MAX_CHOSEN) chosen = [...chosen, code];
     else return;
     rows = ROWS;
-    $('search').value = '';
-    closeResults();
     showChosen();
     page.render();
     showChanges();
     showMoments();
   }
 
-  function showChosen() {
-    $('chosen').replaceChildren(...chosen.map((code) => {
-      const button = el('button', { type: 'button', textContent: `${shortName(code)} ×`, onclick: () => toggle(code) });
-      button.setAttribute('aria-label', fill(texts().search.remove, { setting: fullName(code) }));
-      return button;
-    }));
+  /** The focus stays on the button or the group it is on, or goes to the next one when that is gone. */
+  function replace(place, children) {
+    const stops = () => [...place.querySelectorAll('button, summary')];
+    const before = stops();
+    const at = before.indexOf(document.activeElement);
+    place.replaceChildren(...children);
+    if (at < 0) return;
+    const after = stops();
+    const stop = after.find(({ key }) => key === before[at].key) ?? after[Math.min(at, after.length - 1)];
+    stop?.focus({ preventScroll: true });
   }
 
-  function showResults() {
-    if (!overview) return;
+  function showChosen() {
     const words = texts().search;
-    const terms = $('search').value.trim().toLowerCase().split(/\s+/);
-    const count = (code) => overview.changes.filter((change) => change.code === code).length;
-    found = overview.settings
-      .filter(({ code, address }) => terms.every((term) => `${code} ${name(code)} ${address}`.toLowerCase().includes(term)))
-      .map(({ code, address }) => ({ code, address, changes: count(code) }))
-      .sort((a, b) => Number(b.changes > 0) - Number(a.changes > 0)); // the changed ones first
-    active = Math.max(0, Math.min(active, found.length - 1));
-    const isFull = chosen.length >= MAX_CHOSEN;
-    const items = found.map(({ code, address, changes }, i) => {
-      const isChosen = chosen.includes(code);
-      const note = isChosen ? words.isChosen : (changes && fill(words.count, { n: changes })) || '';
-      const item = el(
-        'div', { id: `result-${i}`, className: i === active ? 'active' : '' }, el('b', { textContent: code }),
-        el('span', { textContent: name(code) }), el('small', { textContent: [hasNumber(code) ? address : '', note].filter(Boolean).join(' · ') }),
-      );
-      item.setAttribute('role', 'option');
-      item.setAttribute('aria-selected', String(isChosen));
-      item.setAttribute('aria-disabled', String(isFull && !isChosen));
-      // Not the click itself: that comes after the field has lost the focus, and then the list is gone
-      item.onpointerdown = (event) => event.preventDefault();
-      item.onclick = () => toggle(code);
-      return item;
+    const buttons = () => chosen.map((code) => {
+      const button = el('button', {
+        type: 'button', key: code, textContent: `${shortName(code)} ×`, onclick: () => toggle(code),
+      });
+      button.setAttribute('aria-label', fill(words.remove, { setting: fullName(code) }));
+      return button;
     });
-    if (isFull) items.unshift(hint(words.full));
-    if (!found.length) items.push(hint(words.none));
-    $('results').replaceChildren(...items);
-    $('results').hidden = false;
-    $('search').setAttribute('aria-expanded', 'true');
-    $('search').setAttribute('aria-activedescendant', found.length ? `result-${active}` : '');
+    replace($('chosen'), buttons());
+    replace($('picked'), [...buttons(), ...(chosen.length ? [el('button', {
+      type: 'button', key: 'up', className: 'up', textContent: words.show, onclick: () => $('stack').scrollIntoView({ block: 'end', behavior: 'smooth' }),
+    })] : [])]);
+    $('full').textContent = words.full;
+    $('full').hidden = chosen.length < MAX_CHOSEN;
+    for (const [code, item] of items) {
+      item.setAttribute('aria-pressed', String(chosen.includes(code)));
+      item.setAttribute('aria-disabled', String(chosen.length >= MAX_CHOSEN && !chosen.includes(code)));
+    }
+  }
+
+  // ── All settings ─────────────────────────────────────────────────────────
+
+  function listItem({
+    code, address, factoryName, range, unit,
+  }, changes) {
+    const words = texts().current;
+    const limits = range && `${fill(words.range, { min: plainValue(range[0]), max: plainValue(range[1]) })}${unit ? `\u00a0${unit}` : ''}`;
+    const facts = [factoryName, hasNumber(code) ? address : '', limits].filter(Boolean).join(' · ');
+    const item = el(
+      'button',
+      {
+        type: 'button', key: code, className: 'setting', onclick: () => toggle(code),
+      },
+      el('b', { textContent: code }), el('span', { textContent: name(code) }), el('strong', { textContent: valueText(code, settingOf(code).value) }),
+      el('small', { textContent: facts }),
+    );
+    const last = changes[changes.length - 1];
+    if (last) {
+      item.append(el('small', {
+        className: 'last',
+        textContent: [
+          fill(words.last, { time: when(last.time), from: valueText(code, last.from) }), originText(last.origin),
+          changes.length > 1 ? fill(words.count, { n: number(changes.length, 0) }) : '',
+        ].filter(Boolean).join(' · '),
+      }));
+    }
+    return item;
+  }
+
+  /** All settings with their value now, in groups; the search box leaves out the others. */
+  function showList() {
+    const words = texts();
+    const known = overview?.settings ?? [];
+    $('current').hidden = !known.length;
+    if (!known.length) return;
+    $('current-title').textContent = `${words.current.title} (${known.length})`;
+    // Of the last measurement, or of a change that the app saw after it
+    const measured = data.lastMeasured(page.model());
+    const time = Math.max(measured ?? 0, ...overview.changes.slice(-1).map((change) => change.time));
+    $('current-hint').textContent = `${time ? `${fill(words.current.time, { time: when(time) })} ` : ''}${words.current.hint}`;
+
+    const query = ($('search').value ?? '').trim().toLowerCase();
+    if (listed === `${received} ${query}`) return;
+    listed = `${received} ${query}`;
+    const terms = query.split(/\s+/);
+    const isFound = ({ code, address, factoryName }) => terms.every((term) => (
+      `${code} ${name(code)} ${factoryName} ${address}`.toLowerCase().includes(term)));
+    const changesOf = (code) => overview.changes.filter((change) => change.code === code);
+    items = new Map();
+    const groups = [...new Set(known.map(({ group }) => group))].map((group, i) => {
+      const settings = known.filter((setting) => setting.group === group);
+      const found = settings.filter(isFound);
+      if (!found.length) return null;
+      const changed = settings.filter(({ code }) => changesOf(code).length).length;
+      const count = [number(settings.length, 0), changed ? fill(words.current.changed, { n: changed }) : ''].filter(Boolean).join(' · ');
+      for (const setting of found) items.set(setting.code, listItem(setting, changesOf(setting.code)));
+      const details = el(
+        'details', { open: Boolean(query) || (openGroups.get(group) ?? (i === 0 || window.innerWidth > NARROW)) },
+        el('summary', { key: group }, words.groups[group] ?? group, el('small', { textContent: count })), ...found.map(({ code }) => items.get(code)),
+      );
+      // Searching opens the groups, but that is not a choice of the user
+      if (!query) details.ontoggle = () => openGroups.set(group, details.open);
+      return details;
+    }).filter(Boolean);
+    replace($('groups'), groups);
+    $('not-found').textContent = words.search.none;
+    $('not-found').hidden = groups.length > 0;
+    showChosen();
   }
 
   function addControls() {
@@ -412,32 +468,15 @@ window.adlarChartSettings = (page) => {
     const search = $('search');
     search.placeholder = words.search.placeholder;
     search.setAttribute('aria-label', words.search.label);
-    $('chosen').setAttribute('aria-label', words.search.chosen);
-    const open = () => {
-      active = 0;
-      showResults();
-    };
-    search.onfocus = open;
-    search.oninput = open;
-    search.onclick = open;
-    search.onblur = closeResults;
-    search.onkeydown = (event) => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        active += event.key === 'ArrowDown' ? 1 : -1;
-        showResults();
-        $(`result-${active}`)?.scrollIntoView({ block: 'nearest' });
-      } else if (event.key === 'Enter' && !$('results').hidden && found[active]) {
-        event.preventDefault();
-        toggle(found[active].code);
-      } else if (event.key === 'Escape') closeResults();
-    };
+    for (const id of ['chosen', 'picked']) $(id).setAttribute('aria-label', words.search.chosen);
+    search.oninput = showList;
   }
 
   function showAll() {
     showMoments();
     showEffect();
     showChanges();
+    showList();
   }
 
   /** New settings from the app; true when something is different. */

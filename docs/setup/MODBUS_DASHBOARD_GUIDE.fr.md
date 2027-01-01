@@ -66,7 +66,10 @@ La page `/grafieken` montre ce que l’application a enregistré elle-même, ave
   commande apparaît en 5 minutes environ, une modification pendant l’arrêt de l’application dès que la connexion est
   rétablie.
 - Les ajustements automatiques de la température de consigne sont d’abord masqués ; une case à cocher les affiche.
-- Cherchez un réglage par numéro, nom ou adresse pour voir son évolution sous les graphiques, quatre au maximum.
+- **Réglages actuels** montre chaque réglage suivi par l’application, avec sa valeur, le nom donné par le fabricant,
+  l’adresse, la plage autorisée si elle est connue, et la dernière modification. Cherchez par numéro, nom ou adresse.
+  Cliquez sur un réglage pour voir son évolution sous les graphiques, quatre au maximum. Pour le modifier, utilisez la
+  page **Expert**.
 - **Choisir les séries** ne propose que les valeurs fournies par votre pompe à chaleur.
 - Aurora III transmet le ventilateur en tours par minute et la pression en kPa. L’échelle de la pression n’a pas encore
   été confirmée par une mesure : utilisez ces courbes pour l’évolution, pas pour la valeur exacte.

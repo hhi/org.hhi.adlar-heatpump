@@ -200,7 +200,7 @@ test('who changed a setting: a Flow, live monitoring, Homey, the heat pump, the 
   await report(first, { ...SETTINGS, ...MEASURED });
   const { settings } = await get(first, '/api/history/settings');
   assert.deepEqual(settings.map(({ code, value, unit }) => [code, value, unit]), [
-    ['DPS 1', 1, ''], ['DPS 2', 1, ''], ['DPS 4', 35, '°C'], ['DPS 5', 0, ''], ['DPS 10', 0, ''], ['DPS 11', 1, ''], ['DPS 13', 0, ''], ['DPS 101', 50, '°C'],
+    ['DPS 1', 1, ''], ['DPS 2', 1, ''], ['DPS 5', 0, ''], ['DPS 10', 0, ''], ['DPS 4', 35, '°C'], ['DPS 101', 50, '°C'], ['DPS 13', 0, ''], ['DPS 11', 1, ''],
   ]);
   assert.deepEqual(await changes(first), [], 'the first reading is not a change');
 

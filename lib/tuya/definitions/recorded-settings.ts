@@ -11,8 +11,11 @@ import { SettingsRecord } from '../../shared/settings-history';
 import type { SettingsOverview } from '../../shared/history-routes';
 import type { RegisterOrigin } from '../../modbus/protocol/modbus-tcp-service';
 import type { WriteOrigin } from '../../modbus/protocol/write-origin';
+import { AdlarMapping } from './adlar-mapping';
 
 interface Definition {
+  /** The part of the list on the page, in charts.settings.groups */
+  group: string;
   unit: string;
   /** The texts for the values, in charts.settings.options */
   options: string | null;
@@ -24,20 +27,28 @@ const HEATING_CURVE = 13;
 const TARGET_TEMPERATURE = 4;
 const CURVES = ['OFF', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8'];
 
+/** In the order of the list on the page */
 const SETTINGS = new Map<number, Definition>([
-  [1, { unit: '', options: 'offOn' }],
+  [1, { group: 'operation', unit: '', options: 'offOn' }],
   [2, {
+    group: 'operation',
     unit: '',
     options: 'tuyaMode',
     // "heatign" is how the heat pump spells it
     values: ['cold', 'heating', 'floor_heating', 'hot_water', 'cold_and_hotwater', 'heating_and_hot_water', 'floor_heatign_and_hot_water'],
   }],
-  [TARGET_TEMPERATURE, { unit: '°C', options: null }],
-  [5, { unit: '', options: 'tuyaOperation', values: ['ECO', 'Normal', 'Boost'] }],
-  [10, { unit: '', options: null }],
-  [11, { unit: '', options: 'tuyaCurve', values: CURVES }],
-  [HEATING_CURVE, { unit: '', options: 'tuyaCurve', values: CURVES }],
-  [101, { unit: '°C', options: null }],
+  [5, {
+    group: 'operation', unit: '', options: 'tuyaOperation', values: ['ECO', 'Normal', 'Boost'],
+  }],
+  [10, { group: 'operation', unit: '', options: null }],
+  [TARGET_TEMPERATURE, { group: 'temperatures', unit: '°C', options: null }],
+  [101, { group: 'temperatures', unit: '°C', options: null }],
+  [HEATING_CURVE, {
+    group: 'temperatures', unit: '', options: 'tuyaCurve', values: CURVES,
+  }],
+  [11, {
+    group: 'temperatures', unit: '', options: 'tuyaCurve', values: CURVES,
+  }],
 ]);
 
 export const TUYA_RECORDED_SETTINGS: ReadonlySet<number> = new Set(SETTINGS.keys());
@@ -55,10 +66,15 @@ export function describeSettings(record: SettingsRecord): SettingsOverview {
   const code = (dps: number) => `DPS ${dps}`;
   const hasCurve = (record.values.get(HEATING_CURVE)?.value ?? 0) !== 0;
   return {
-    settings: [...SETTINGS].filter(([dps]) => record.values.has(dps)).map(([dps, { unit, options, values }]) => ({
+    settings: [...SETTINGS].filter(([dps]) => record.values.has(dps)).map(([dps, {
+      group, unit, options, values,
+    }]) => ({
       code: code(dps),
       address: code(dps),
+      group,
+      factoryName: AdlarMapping.dps[`dps_${dps}`]?.name ?? '',
       unit,
+      range: null,
       options,
       isText: values !== undefined,
       followsCurve: dps === TARGET_TEMPERATURE && hasCurve,

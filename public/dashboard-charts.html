@@ -67,16 +67,22 @@
       <section class="card">
         <h2 id="changes-title"></h2>
         <p class="hint" id="changes-hint"></p>
-        <div class="search">
-          <input type="search" id="search" role="combobox" aria-expanded="false" aria-controls="results" autocomplete="off" hidden>
-          <div id="results" role="listbox" hidden></div>
-        </div>
-        <div id="chosen" role="group"></div>
+        <div class="picked" id="chosen" role="group"></div>
         <label id="automatic-choice" hidden><input type="checkbox" id="automatic"> <span id="automatic-label"></span></label>
         <div class="scroll list" id="changes"></div>
       </section>
     </div>
   </div>
+
+  <section class="card" id="current" hidden>
+    <h2 id="current-title"></h2>
+    <p class="hint" id="current-hint"></p>
+    <input type="search" id="search" autocomplete="off">
+    <div class="picked" id="picked" role="group"></div>
+    <p class="hint notice" id="full" role="status" hidden></p>
+    <div class="groups" id="groups"></div>
+    <p class="hint" id="not-found" role="status" hidden></p>
+  </section>
 
   <section class="card">
     <h2 id="days-title"></h2>

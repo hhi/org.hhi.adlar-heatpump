@@ -449,15 +449,23 @@
         "more": "Afficher __n__ de plus",
         "marker": "__time__ : __setting__ de __from__ à __to__"
       },
+      "current": {
+        "title": "Réglages actuels",
+        "time": "Situation : __time__.",
+        "hint": "Cliquez sur un réglage pour afficher son évolution dans le graphique, quatre au maximum. Aucune modification n’est possible ici.",
+        "range": "__min__ à __max__",
+        "last": "__time__ : était __from__",
+        "changed": "__n__ modifié(s)",
+        "count": "modifié __n__×"
+      },
       "search": {
         "placeholder": "Rechercher par numéro, nom ou adresse",
         "label": "Rechercher un réglage",
         "chosen": "Réglages choisis, dans le graphique",
         "none": "Aucun réglage trouvé.",
         "full": "Vous en avez déjà choisi quatre. Retirez-en un d’abord.",
-        "count": "modifié __n__×",
-        "isChosen": "choisi",
-        "remove": "Ne plus afficher __setting__"
+        "remove": "Ne plus afficher __setting__",
+        "show": "Vers le graphique"
       },
       "origins": {
         "flow": "Flow",
@@ -470,6 +478,23 @@
         "external": "Hors de l’application",
         "external-offline": "Hors de l’application, pendant une interruption",
         "unknown": "Inconnu"
+      },
+      "groups": {
+        "operation": "Commande",
+        "curves": "Courbes de chauffe",
+        "hysteresis": "Hystérésis et dégivrage",
+        "heatingCompressor": "Compresseur en chauffage",
+        "coolingCompressor": "Compresseur en refroidissement",
+        "dhwCompressor": "Compresseur pour l’eau chaude",
+        "silent": "Mode silencieux",
+        "water": "Eau et pompe",
+        "circulation": "Circulation d’eau chaude",
+        "protection": "Protection et réfrigérant",
+        "energy": "Énergie et résistances électriques",
+        "dhw": "Eau chaude et appoint",
+        "zone1": "Zone 1",
+        "zone2": "Zone 2",
+        "temperatures": "Températures et courbes"
       },
       "names": {
         "0x0300": "Température de consigne, refroidissement",

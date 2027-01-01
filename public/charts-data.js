@@ -73,6 +73,14 @@
   const hasValue = (model, id) => has(model.values[id].average);
   const hasTotal = (model, id) => has(model.totals[id]);
 
+  /** Until when something was measured, or null */
+  function lastMeasured({
+    n, now, start, step, seconds,
+  }) {
+    for (let i = n - 1; i >= 0; i--) if (seconds[i]) return Math.min(now, start + (i + 1) * step);
+    return null;
+  }
+
   const indexOf = (model, time) => Math.max(0, Math.min(model.n, Math.round((time - model.start) / model.step)));
 
   /** Lowest, average and highest of one value over records i0 up to i1, or null. */
@@ -321,5 +329,6 @@
     csv,
     hasValue,
     hasTotal,
+    lastMeasured,
   };
 })();

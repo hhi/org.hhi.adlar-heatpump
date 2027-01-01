@@ -64,7 +64,9 @@ De pagina `/grafieken` toont wat de app zelf heeft opgenomen, met een punt per 5
 - De tijd in de lijst is het moment waarop de app de wijziging zag. Een wijziging op het bedieningspaneel verschijnt
   binnen ongeveer 5 minuten, een wijziging terwijl de app uit stond zodra er weer verbinding is.
 - Automatische aanpassingen van de ingestelde temperatuur zijn eerst verborgen; met een vinkje maakt u ze zichtbaar.
-- Zoek een instelling op nummer, naam of adres om haar verloop onder de grafieken te zien, hooguit vier tegelijk.
+- **Huidige instellingen** toont elke instelling die de app volgt, met de waarde, de naam van de fabrikant, het adres, het
+  toegestane bereik als dat bekend is, en de laatste wijziging. Zoek op nummer, naam of adres. Klik op een instelling om
+  haar verloop onder de grafieken te zien, hooguit vier tegelijk. Wijzigen doet u op de pagina **Expert**.
 - Onder **Zelf reeksen kiezen** staan alleen de meetwaarden die uw warmtepomp levert.
 - Aurora III geeft de ventilator in toeren per minuut en de druk in kPa. De schaal van de druk is nog niet met een
   meting bevestigd: gebruik die lijnen voor het verloop, niet voor de precieze waarde.

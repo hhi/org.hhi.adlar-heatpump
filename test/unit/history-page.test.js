@@ -466,10 +466,16 @@ test('every page of Aurora I/II and III has the tab, and every language has all 
   assert.deepEqual(series.map(([, id]) => id).sort(), Object.keys(texts.en.series).sort());
 });
 
+const findAll = (node, matches) => (typeof node === 'string' ? [] : [
+  ...(matches(node) ? [node] : []), ...node.children.flatMap((child) => findAll(child, matches)),
+]);
+
 /** The page itself with a small imitation of the browser; `reply` is the file and the clock of the app. */
 async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {}) {
   const texts = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'locales/nl.json'), 'utf8')).charts;
-  const node = () => ({
+  let active = null;
+  const node = (tag) => ({
+    tag,
     children: [],
     style: { setProperty() {} },
     dataset: {},
@@ -487,6 +493,8 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {})
       this.children.unshift(...items);
     },
     replaceChildren(...items) {
+      // As in a browser: an element that goes away loses the focus
+      if (active && active !== this && findAll(this, (item) => item === active).length) active = null;
       this.children = items;
     },
     setAttribute(name, value) {
@@ -501,12 +509,20 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {})
     setPointerCapture() {},
     scrollIntoView() {},
     contains: () => true,
+    // Only used for lists of tags
+    querySelectorAll(tags) {
+      return findAll(this, (item) => tags.split(', ').includes(item.tag));
+    },
+    focus() {
+      // eslint-disable-next-line @typescript-eslint/no-this-alias -- this is the element that has the focus
+      active = this;
+    },
   });
   const elements = {};
   const timers = [];
   const window = {
     adlarChartData: chart,
-    innerWidth: 1000,
+    innerWidth: browser.innerWidth ?? 1000,
     URLSearchParams,
     location: { search: browser.search ?? '' },
     localStorage: { getItem: () => browser.language ?? null },
@@ -519,6 +535,9 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {})
   };
   const document = {
     documentElement: {},
+    get activeElement() {
+      return active;
+    },
     getElementById: (id) => {
       elements[id] ??= node();
       return elements[id];
@@ -550,6 +569,7 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {})
   await settle();
   return {
     elements,
+    focused: () => active,
     window,
     requests,
     range: () => elements.range.textContent,
@@ -618,9 +638,6 @@ test('Back returns to exactly the period before, step by step, and a period unti
 });
 
 const textOf = (node) => (typeof node === 'string' ? node : [node.textContent, ...node.children.map(textOf)].filter(Boolean).join(' '));
-const findAll = (node, matches) => (typeof node === 'string' ? [] : [
-  ...(matches(node) ? [node] : []), ...node.children.flatMap((child) => findAll(child, matches)),
-]);
 
 test('changed settings on the page: markers, the list, two moments, before and after, searching and a new change', async () => {
   const now = Date.UTC(2026, 11, 30, 12, 2);
@@ -631,14 +648,16 @@ test('changed settings on the page: markers, the list, two moments, before and a
     records.push({ at: at(minutes), values: { supply: isAfter ? [35, 35, 35] : [30, 31, 32], outdoor: [5, 5, 5] }, totals: { energy: isAfter ? 40 : 50, heat: 200 } });
   }
   const setting = (code, value, rest = {}) => ({
-    code, address: '0x0139', unit: '', options: null, followsCurve: false, value, since: at(9 * 24 * 60), ...rest,
+    code, address: '0x0139', group: 'operation', factoryName: '', unit: '', range: null, options: null, followsCurve: false, value, since: at(9 * 24 * 60), ...rest,
   });
   const change = (minutes, code, from, to, origin) => ({
     time: at(minutes), code, from, to, origin,
   });
   const settings = {
     settings: [
-      setting('P57', 22, { unit: 'Hz' }), setting('0x0301', 37, { unit: '°C', followsCurve: true, address: '0x0301' }), setting('0x0305', 1, { options: 'offOn' }), setting('P26', 4),
+      setting('P57', 22, {
+        unit: 'Hz', group: 'heatingCompressor', factoryName: 'Heating min freq', range: [15, 60],
+      }), setting('0x0301', 37, { unit: '°C', followsCurve: true, address: '0x0301' }), setting('0x0305', 1, { options: 'offOn' }), setting('P26', 4),
     ],
     changes: [
       change(900, '0x0301', 35, 36, 'adaptive'), change(600, 'P57', 32, 22, 'dashboard'), change(300, '0x0301', 36, 37, 'external'),
@@ -694,10 +713,8 @@ test('changed settings on the page: markers, the list, two moments, before and a
   assert.deepEqual(lines(), []);
 
   // Choosing a setting: its own chart, and its automatic changes in the list
-  elements.search.value = 'verwarmen 0x0301';
-  elements.search.oninput();
-  assert.equal(elements.results.children.length, 1);
-  elements.search.onkeydown({ key: 'Enter', preventDefault() {} });
+  const items = () => findAll(elements.groups, (node) => node.className === 'setting');
+  items().find((item) => /^0x0301/.test(textOf(item))).onclick();
   assert.equal(list().length, 2);
   assert.ok(findAll(elements.stack, (node) => /^0x0301 · Ingestelde temperatuur verwarmen \(°C\)$/.test(node.textContent)).length === 1);
   elements.chosen.children[0].onclick();
@@ -712,12 +729,145 @@ test('changed settings on the page: markers, the list, two moments, before and a
   await page.refresh();
   assert.equal(list().length, 3);
 
+  // The list of all settings has the change as well
+  assert.match(textOf(items().find((item) => /P26/.test(textOf(item)))), /4 .*: was 5 · Flow$/);
+
   // An app that does not have the settings: the charts work without them
   const without = await openPage({ records, now, settings: null });
   assert.equal(findAll(without.elements.stack, (node) => /^marker/.test(node.className ?? '')).length, 0);
   assert.ok(textOf(without.elements.changes));
+  assert.equal(without.elements.current.hidden, true);
   without.drag(300, 300);
   assert.match(textOf(without.elements.moments), /29 dec, 20:05.*31,0/);
+});
+
+test('the list of all settings: value, factory name, limits and last change, in groups that can be searched', async () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const at = (minutes) => now - 2 * MINUTE - minutes * MINUTE;
+  // Without a connection since 11:00
+  const records = Array.from({ length: 300 }, (_, i) => ({ at: at(65 + i * 5), values: { supply: [30, 31, 32] } }));
+  const setting = (code, address, group, factoryName, value, rest = {}) => ({
+    code, address, group, factoryName, unit: '', range: null, options: null, followsCurve: false, value, since: at(9 * 24 * 60), ...rest,
+  });
+  const change = (minutes, code, from, to, origin) => ({
+    time: at(minutes), code, from, to, origin,
+  });
+  const settings = {
+    settings: [
+      setting('0x0305', '0x0305', 'operation', 'On/Off', 1, { options: 'offOn' }),
+      setting('L28', '0x0811', 'curves', 'Heating low temp curve coefficient k', -0.5, { range: [-5, 0] }),
+      setting('P57', '0x0139', 'heatingCompressor', 'Heating min freq (ambient > 0°C)', 22, { unit: 'Hz', range: [15, 60] }),
+      setting('P58', '0x013A', 'heatingCompressor', 'Heating min freq (-10°C ≤ ambient < 0°C)', 35, { unit: 'Hz', range: [15, 60] }),
+      setting('P62', '0x013E', 'dhwCompressor', 'Hot water target freq lower', 40, { unit: 'Hz' }),
+    ],
+    changes: [change(900, 'P57', null, 32, 'external-offline'), change(600, 'P57', 32, 22, 'dashboard'), change(500, 'P62', null, 40, 'flow')],
+  };
+  const reply = { records, now, settings };
+  const page = await openPage(reply);
+  const { elements } = page;
+  const items = () => findAll(elements.groups, (node) => node.className === 'setting');
+  const item = (code) => items().find((node) => node.children[0].textContent === code);
+  const groups = () => elements.groups.children.map((node) => [textOf(node.children[0]), node.open]);
+  const search = (text) => {
+    elements.search.value = text;
+    elements.search.oninput();
+  };
+
+  assert.equal(elements.current.hidden, false);
+  assert.equal(elements['current-title'].textContent, 'Huidige instellingen (5)');
+  assert.match(elements['current-hint'].textContent, /^Stand van wo 30 dec.* 12:00\. Klik op een instelling/);
+  assert.deepEqual(groups(), [
+    ['Bediening 1', true], ['Stooklijnen 1', true], ['Compressor bij verwarmen 2 · 1 gewijzigd', true], ['Compressor bij tapwater 1 · 1 gewijzigd', true],
+  ]);
+  assert.equal(textOf(item('0x0305')), '0x0305 Aan/uit aan (1) On/Off');
+  assert.equal(textOf(item('L28')), 'L28 Eigen stooklijn, helling k −0,5 Heating low temp curve coefficient k · 0x0811 · −5 tot 0');
+  assert.match(textOf(item('P57')), new RegExp('^P57 Minimale frequentie verwarmen, buiten boven 0 °C 22\u00a0Hz Heating min freq \\(ambient > 0°C\\) · 0x0139 · '
+    + '15 tot 60\u00a0Hz wo 30 dec.* 03:00: was 32\u00a0Hz · Live monitoring · 2× gewijzigd$'));
+  assert.match(textOf(item('P62')), /: was — · Flow$/, 'the value before it is not known');
+
+  // Searching: by number, name, name of the manufacturer and address; it also opens a closed group
+  elements.groups.children[2].open = false;
+  elements.groups.children[2].ontoggle();
+  for (const [text, found] of [['min freq', ['P57', 'P58']], ['TAPWATER', ['P62']], ['0x013a', ['P58']], ['p57 verwarmen', ['P57']], ['L28', ['L28']], ['xyz', []]]) {
+    search(text);
+    assert.deepEqual(items().map((node) => node.children[0].textContent), found, text);
+    assert.ok(groups().every(([, open]) => open));
+    assert.equal(elements['not-found'].hidden, found.length > 0);
+  }
+  search(' ');
+  assert.deepEqual(groups().map(([, open]) => open), [true, true, false, true], 'the closed group stays closed');
+
+  // A click puts the setting in the chart, four at most; the same item stays, so the focus does too
+  const codes = ['0x0305', 'L28', 'P57', 'P58', 'P62'];
+  const first = item('0x0305');
+  codes.forEach((code) => item(code).onclick());
+  const pressed = () => codes.filter((code) => item(code).attributes['aria-pressed'] === 'true');
+  assert.deepEqual(pressed(), codes.slice(0, 4));
+  assert.equal(item('0x0305'), first);
+  assert.equal(elements.full.hidden, false);
+  assert.equal(item('P62').attributes['aria-disabled'], 'true');
+  assert.equal(elements.picked.children.length, 5, 'the four, and the button to the chart');
+  assert.equal(elements.chosen.children.length, 4);
+  elements.picked.children[3].onclick();
+  first.onclick();
+  assert.deepEqual(pressed(), ['L28', 'P57']);
+  assert.equal(elements.full.hidden, true);
+
+  // Nothing new: the list is left alone. A new change: it has the new value, and the choice stays
+  await page.refresh();
+  assert.equal(item('0x0305'), first);
+  item('P57').focus();
+  settings.changes.push(change(-1, 'P58', 35, 30, 'flow'));
+  settings.settings[3].value = 30;
+  await page.refresh();
+  assert.notEqual(item('0x0305'), first, 'the list is new');
+  assert.equal(page.focused(), item('P57'), 'the keyboard stays where it is');
+  assert.match(textOf(item('P58')), /30\u00a0Hz.*was 35\u00a0Hz · Flow$/);
+  assert.match(elements['current-hint'].textContent, / 13:01\. /);
+  assert.deepEqual(pressed(), ['L28', 'P57']);
+
+  // Also on the name of a group and on a button of a chosen setting; removing that one goes on to the next
+  elements.groups.children[1].children[0].focus();
+  settings.settings[3].value = 31;
+  await page.refresh();
+  assert.equal(page.focused(), elements.groups.children[1].children[0]);
+  elements.picked.children[0].focus();
+  settings.settings[3].value = 32;
+  await page.refresh();
+  assert.equal(page.focused(), elements.picked.children[0]);
+  page.focused().onclick();
+  assert.deepEqual(pressed(), ['P57']);
+  assert.equal(page.focused(), elements.picked.children[0]);
+
+  // A telephone: only the first group is open
+  const telephone = await openPage({ records, now, settings }, 'Hz', 310, { innerWidth: 390 });
+  assert.deepEqual(telephone.elements.groups.children.map(({ open }) => open), [true, false, false, false]);
+});
+
+test('the line of a setting starts when the app got to know it, not at its first change', async () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const at = (minutes) => now - 2 * MINUTE - minutes * MINUTE;
+  const records = Array.from({ length: 100 }, (_, i) => ({ at: at(5 + i * 5), values: { supply: [30, 31, 32] } }));
+  const setting = (code, value) => ({
+    code, address: code, group: 'operation', factoryName: '', unit: '', range: null, options: null, followsCurve: false, value, since: at(480),
+  });
+  const settings = {
+    settings: [setting('P57', 22), setting('P58', 35)],
+    changes: [{
+      time: at(240), code: 'P57', from: 32, to: 22, origin: 'flow',
+    }],
+  };
+  const page = await openPage({ records, now, settings });
+  findAll(page.elements.groups, (node) => node.className === 'setting').forEach((item) => item.onclick());
+  const [changed, same] = page.elements.stack.children.filter((node) => node.className === 'panel').slice(-2)
+    .map((panel) => findAll(panel, (node) => node.attributes?.stroke === 'var(--neutral)').map(({ attributes }) => attributes.d));
+  const points = ([line]) => [...line.matchAll(/([ML])([\d.]+) ([\d.]+)/g)].map(([, command, x, y]) => [command, Number(x), Number(y)]);
+  const [[start, from, high], [, step], [, sameStep, low], [, until]] = points(changed);
+  assert.equal(start, 'M');
+  assert.equal(step, sameStep);
+  assert.ok(high < low, 'from 32 to 22');
+  close(step - from, until - step, 2, 'four hours with each value');
+  assert.deepEqual(points(same).map(([, x]) => x), [from, until]);
 });
 
 test('Aurora III: the fan in revolutions per minute and the pressure have their own charts', async () => {
@@ -748,7 +898,7 @@ test('Tuya: the chosen language and heat pump go along, several can be chosen, a
   const now = Date.UTC(2026, 11, 30, 12, 2);
   const records = Array.from({ length: 300 }, (_, i) => ({ at: now - 2 * MINUTE - (i + 1) * 5 * MINUTE, values: { supply: [30, 31, 32] } }));
   const setting = (code, options, value) => ({
-    code, address: code, unit: '', options, isText: true, followsCurve: false, value, since: now - DAY,
+    code, address: code, group: 'temperatures', factoryName: 'Heating curve setting', unit: '', range: null, options, isText: true, followsCurve: false, value, since: now - DAY,
   });
   const settings = {
     settings: [setting('DPS 2', 'tuyaMode', 5), setting('DPS 13', 'tuyaCurve', 3)],
@@ -771,6 +921,8 @@ test('Tuya: the chosen language and heat pump go along, several can be chosen, a
   page.elements.device.onchange();
   assert.equal(page.window.location.search, '?device=a');
   assert.match(textOf(page.elements.changes), /DPS 13 · Stooklijn.*uit → H3.*Flow/);
+  // The number of a datapoint is also its address: once is enough
+  assert.match(textOf(page.elements.groups), /DPS 13 Stooklijn H3 Heating curve setting .*: was uit · Flow$/);
 
   // One heat pump: no choice, and the page keeps asking for the same one
   const single = await openPage({ records, now }, 'Hz', 1000, { info: { devices: [devices[0]], device: 'a' } });

@@ -98,6 +98,12 @@ meedoen en geeft ze een naam, eenheid en schaal.
    gemaakt.
 8. **De pagina** haalt `GET /api/history/settings` elke minuut op, los van de meetwaarden. Mislukt dat, dan blijven de
    grafieken werken. Vóór en na een wijziging zijn even lang: hele uren, hooguit 3 dagen.
+9. **De lijst met huidige instellingen** komt uit hetzelfde antwoord en vraagt dus geen extra verkeer. De driver bepaalt de
+   groepen en hun volgorde, en geeft de naam van de fabrikant mee (`factoryName`). Het bereik staat er alleen bij getallen
+   waarvan de documentatie beide grenzen geeft; niet bij Aurora III, want die grenzen zijn van Aurora II overgenomen en niet
+   bevestigd. Standaardwaarden ontbreken, want voor de meeste registers zijn die niet bekend.
+10. **Stand van de lijst:** het einde van het laatste gemeten punt, of de laatste wijziging als die later is. Zonder
+    verbinding blijft die tijd staan.
 
 ## 7. Aurora III
 

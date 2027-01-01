@@ -63,7 +63,9 @@ The page `/grafieken` shows what the app has recorded itself, with one point per
 - The time in the list is the moment the app saw the change. A change on the control panel appears within about 5
   minutes, a change while the app was off as soon as it is connected again.
 - Automatic adjustments of the set temperature are hidden at first; a checkbox shows them.
-- Search a setting by number, name or address to see its course below the charts, four at most.
+- **Current settings** shows every setting that the app follows, with its value, the name used by the manufacturer, the
+  address, the allowed range if it is known, and the last change. Search by number, name or address. Click a setting to
+  see its course below the charts, four at most. To change a setting, use the page **Expert**.
 - **Choose series** only lists the measured values that your heat pump delivers.
 - Aurora III reports the fan in revolutions per minute and the pressure in kPa. The scale of the pressure has not been
   confirmed by a measurement yet: use those lines for the trend, not for the exact value.

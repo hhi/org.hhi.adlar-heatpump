@@ -65,8 +65,10 @@ Die Seite `/grafieken` zeigt, was die App selbst aufgezeichnet hat, mit einem Pu
 - Die Zeit in der Liste ist der Moment, in dem die App die Änderung bemerkt hat. Eine Änderung am Bedienfeld erscheint
   innerhalb von etwa 5 Minuten, eine Änderung bei ausgeschalteter App, sobald wieder eine Verbindung besteht.
 - Automatische Anpassungen der Solltemperatur sind zunächst ausgeblendet; mit einem Häkchen zeigen Sie sie an.
-- Suchen Sie eine Einstellung nach Nummer, Name oder Adresse, um ihren Verlauf unter den Diagrammen zu sehen,
-  höchstens vier gleichzeitig.
+- **Aktuelle Einstellungen** zeigt jede Einstellung, die die App verfolgt, mit dem Wert, dem Namen des Herstellers, der
+  Adresse, dem zulässigen Bereich, falls er bekannt ist, und der letzten Änderung. Suchen Sie nach Nummer, Name oder
+  Adresse. Klicken Sie auf eine Einstellung, um ihren Verlauf unter den Diagrammen zu sehen, höchstens vier
+  gleichzeitig. Ändern können Sie sie auf der Seite **Expert**.
 - Unter **Reihen selbst wählen** stehen nur die Messwerte, die Ihre Wärmepumpe liefert.
 - Aurora III meldet den Lüfter in Umdrehungen pro Minute und den Druck in kPa. Die Skalierung des Drucks ist noch nicht
   durch eine Messung bestätigt: Nutzen Sie diese Linien für den Verlauf, nicht für den genauen Wert.

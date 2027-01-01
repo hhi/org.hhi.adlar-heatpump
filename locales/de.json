@@ -449,15 +449,23 @@
         "more": "Weitere __n__ anzeigen",
         "marker": "__time__: __setting__ von __from__ auf __to__"
       },
+      "current": {
+        "title": "Aktuelle Einstellungen",
+        "time": "Stand: __time__.",
+        "hint": "Klicken Sie auf eine Einstellung, um ihren Verlauf im Diagramm zu zeigen, höchstens vier. Ändern ist hier nicht möglich.",
+        "range": "__min__ bis __max__",
+        "last": "__time__: war __from__",
+        "changed": "__n__ geändert",
+        "count": "__n__× geändert"
+      },
       "search": {
         "placeholder": "Nach Nummer, Name oder Adresse suchen",
         "label": "Einstellung suchen",
         "chosen": "Gewählte Einstellungen, im Diagramm",
         "none": "Keine Einstellung gefunden.",
         "full": "Sie haben bereits vier gewählt. Entfernen Sie zuerst eine.",
-        "count": "__n__× geändert",
-        "isChosen": "gewählt",
-        "remove": "__setting__ nicht mehr anzeigen"
+        "remove": "__setting__ nicht mehr anzeigen",
+        "show": "Zum Diagramm"
       },
       "origins": {
         "flow": "Flow",
@@ -470,6 +478,23 @@
         "external": "Außerhalb der App",
         "external-offline": "Außerhalb der App, während einer Unterbrechung",
         "unknown": "Unbekannt"
+      },
+      "groups": {
+        "operation": "Bedienung",
+        "curves": "Heizkurven",
+        "hysteresis": "Hysterese und Abtauen",
+        "heatingCompressor": "Kompressor beim Heizen",
+        "coolingCompressor": "Kompressor beim Kühlen",
+        "dhwCompressor": "Kompressor bei Warmwasser",
+        "silent": "Leisemodus",
+        "water": "Wasser und Pumpe",
+        "circulation": "Warmwasserzirkulation",
+        "protection": "Schutz und Kältemittel",
+        "energy": "Energie und Elektroheizstäbe",
+        "dhw": "Warmwasser und Zusatzheizung",
+        "zone1": "Zone 1",
+        "zone2": "Zone 2",
+        "temperatures": "Temperaturen und Heizkurven"
       },
       "names": {
         "0x0300": "Solltemperatur Kühlen",

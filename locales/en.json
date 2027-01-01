@@ -565,15 +565,23 @@
         "more": "Show __n__ more",
         "marker": "__time__: __setting__ from __from__ to __to__"
       },
+      "current": {
+        "title": "Current settings",
+        "time": "As of __time__.",
+        "hint": "Click a setting to show it in the chart, four at most. Settings cannot be changed here.",
+        "range": "__min__ to __max__",
+        "last": "__time__: was __from__",
+        "changed": "__n__ changed",
+        "count": "changed __n__×"
+      },
       "search": {
         "placeholder": "Search by number, name or address",
         "label": "Search for a setting",
         "chosen": "Chosen settings, in the chart",
         "none": "No setting found.",
         "full": "You have already chosen four. Remove one first.",
-        "count": "changed __n__×",
-        "isChosen": "chosen",
-        "remove": "Stop showing __setting__"
+        "remove": "Stop showing __setting__",
+        "show": "Go to the chart"
       },
       "origins": {
         "flow": "Flow",
@@ -586,6 +594,23 @@
         "external": "Outside the app",
         "external-offline": "Outside the app, while not connected",
         "unknown": "Unknown"
+      },
+      "groups": {
+        "operation": "Control",
+        "curves": "Heating curves",
+        "hysteresis": "Hysteresis and defrosting",
+        "heatingCompressor": "Compressor for heating",
+        "coolingCompressor": "Compressor for cooling",
+        "dhwCompressor": "Compressor for hot water",
+        "silent": "Silent mode",
+        "water": "Water and pump",
+        "circulation": "Hot water circulation",
+        "protection": "Protection and refrigerant",
+        "energy": "Energy and electric heaters",
+        "dhw": "Hot water and backup heater",
+        "zone1": "Zone 1",
+        "zone2": "Zone 2",
+        "temperatures": "Temperatures and curves"
       },
       "names": {
         "0x0300": "Set temperature, cooling",

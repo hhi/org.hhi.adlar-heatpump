@@ -112,24 +112,36 @@ tr.differs td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 #changes td, #changes th { text-align: left; vertical-align: baseline; }
 .list { max-height: 460px; overflow-y: auto; }
 .list thead th { position: sticky; top: 0; background: var(--card); z-index: 1; }
-.search { position: relative; margin-top: 0.6rem; }
-.search input { font: inherit; font-size: 0.82rem; width: 100%; min-height: 36px; padding: 0.35rem 0.6rem; color: var(--ink); background: var(--button); border: 1px solid var(--line); border-radius: 6px; }
-#results { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow-y: auto; background: var(--tip); border: 1px solid var(--zero); border-radius: 8px; padding: 0.25rem; box-shadow: 0 6px 20px var(--shadow); }
-#results div { display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem; align-items: baseline; padding: 0.4rem 0.5rem; border-radius: 5px; font-size: 0.8rem; cursor: pointer; }
-#results div.active, #results div:hover { background: var(--row); }
-#results div[aria-disabled=true] { opacity: 0.5; cursor: default; }
-#results small { color: var(--muted); }
-#results p { padding: 0.3rem 0.5rem; margin: 0; }
-#chosen { display: flex; flex-wrap: wrap; gap: 6px; }
-#chosen button { margin-top: 0.5rem; }
+.picked { display: flex; flex-wrap: wrap; gap: 6px; }
+.picked button { margin-top: 0.5rem; }
+
+/* All settings with their value now */
+#search { font: inherit; font-size: 0.82rem; width: 100%; min-height: 36px; margin-top: 0.6rem; padding: 0.35rem 0.6rem; color: var(--ink); background: var(--button); border: 1px solid var(--line); border-radius: 6px; }
+.picked .up { color: var(--link); background: none; border-color: transparent; }
+.groups { columns: 2; column-gap: 1.5rem; margin-top: 0.6rem; }
+.groups details { break-inside: avoid; margin-bottom: 0.9rem; }
+.groups summary { cursor: pointer; font-size: 0.82rem; font-weight: 600; color: var(--strong); padding: 0.45rem 0; border-bottom: 1px solid var(--card-line); }
+.groups summary small { font-weight: 400; color: var(--muted); margin-left: 0.4rem; }
+.setting { display: grid; grid-template-columns: 3.7rem minmax(0, 1fr) fit-content(45%); gap: 0 0.6rem; align-items: baseline; width: 100%; padding: 0.4rem 0.3rem; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--row); border-radius: 0; }
+.setting:focus-visible { outline-offset: -2px; }
+.setting > b { font-size: 0.76rem; font-weight: 600; color: var(--link); }
+.setting > strong { text-align: right; color: var(--strong); font-variant-numeric: tabular-nums; }
+.setting small { grid-column: 2 / -1; font-size: 0.73rem; line-height: 1.4; color: var(--muted); }
+.setting .last { color: var(--ink); }
+.setting .last::before { content: '↻ '; content: '↻ ' / ''; color: var(--accent); }
+.setting[aria-pressed=true] { background: var(--pressed); box-shadow: inset 3px 0 0 var(--accent); }
+.setting[aria-pressed=true] > *, .setting[aria-pressed=true] > *::before { color: var(--pressed-ink); }
+.setting[aria-disabled=true] { cursor: default; }
+
 #automatic-choice { display: flex; align-items: center; gap: 6px; margin-top: 0.6rem; min-height: 28px; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
 
 @media (max-width: 1000px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
+  .groups { columns: 1; }
 }
 @media (max-width: 600px) {
   .marker { min-height: 28px; }
-  .search input, .device select { font-size: 16px; min-height: 40px; }
+  #search, .device select { font-size: 16px; min-height: 40px; }
   /* Both moments and the difference next to each other, and a change in two lines, without scrolling sideways */
   #moments table, #effect table { font-size: 0.72rem; table-layout: fixed; }
   #moments thead th:first-child { width: 31%; }

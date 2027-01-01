@@ -36,7 +36,13 @@ export interface SettingsOverview {
     /** P57, or the address of a setting without a number; also the key of its name in the texts */
     code: string;
     address: string;
+    /** The part of the list it is in, in charts.settings.groups; the settings of one group follow each other */
+    group: string;
+    /** The name in the documentation of the manufacturer */
+    factoryName: string;
     unit: string;
+    /** The lowest and the highest value, for a number of which the documentation gives both */
+    range: [lowest: number, highest: number] | null;
     /** The texts for the values, in charts.settings.options */
     options: string | null;
     /** The heat pump uses a text for the value: the number is only how the history keeps it */

@@ -565,15 +565,23 @@
         "more": "Nog __n__ tonen",
         "marker": "__time__: __setting__ van __from__ naar __to__"
       },
+      "current": {
+        "title": "Huidige instellingen",
+        "time": "Stand van __time__.",
+        "hint": "Klik op een instelling om haar verloop in de grafiek te zetten, hooguit vier. Wijzigen kan hier niet.",
+        "range": "__min__ tot __max__",
+        "last": "__time__: was __from__",
+        "changed": "__n__ gewijzigd",
+        "count": "__n__× gewijzigd"
+      },
       "search": {
         "placeholder": "Zoek op nummer, naam of adres",
         "label": "Zoek een instelling",
         "chosen": "Gekozen instellingen, in de grafiek",
         "none": "Geen instelling gevonden.",
         "full": "U hebt er al vier gekozen. Haal er eerst een weg.",
-        "count": "__n__× gewijzigd",
-        "isChosen": "gekozen",
-        "remove": "__setting__ niet meer tonen"
+        "remove": "__setting__ niet meer tonen",
+        "show": "Naar de grafiek"
       },
       "origins": {
         "flow": "Flow",
@@ -586,6 +594,23 @@
         "external": "Buiten de app",
         "external-offline": "Buiten de app, tijdens onderbreking",
         "unknown": "Onbekend"
+      },
+      "groups": {
+        "operation": "Bediening",
+        "curves": "Stooklijnen",
+        "hysteresis": "Hysterese en ontdooien",
+        "heatingCompressor": "Compressor bij verwarmen",
+        "coolingCompressor": "Compressor bij koelen",
+        "dhwCompressor": "Compressor bij tapwater",
+        "silent": "Stille modus",
+        "water": "Water en pomp",
+        "circulation": "Tapwatercirculatie",
+        "protection": "Beveiliging en koudemiddel",
+        "energy": "Energie en elektrische elementen",
+        "dhw": "Tapwater en bijverwarming",
+        "zone1": "Zone 1",
+        "zone2": "Zone 2",
+        "temperatures": "Temperaturen en stooklijnen"
       },
       "names": {
         "0x0300": "Ingestelde temperatuur koelen",
