@@ -204,6 +204,9 @@
     .filter-search::placeholder { color: #94a3b8; }
     .poll-filters button { border-color: #e2e8f0; color: #475569; background: #f8fafc; }
     .filter-count, .range-summary { color: #475569; }
+    .filter-out-of-range, .range-summary strong, .range-warning { color: #b45309; }
+    .value-source.cache { color: #0369a1; }
+    .value-source.direct { color: #15803d; }
     .toolbar .btn-read, .toolbar .btn-expand { background: #f1f5f9; border-color: #e2e8f0; color: #1e293b; }
     .toolbar .btn-read:hover, .toolbar .btn-expand:hover { background: #e2e8f0; }
     [data-tip]::after { background: #ffffff; border-color: #e2e8f0; color: #0f172a; }

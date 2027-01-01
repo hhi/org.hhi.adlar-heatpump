@@ -67,7 +67,8 @@ Homey-capabilities bijwerken, bijvoorbeeld een keuzelijst en een statusweergave.
 | Wijzigingen | `/changelog` | Doorzoekbaar overzicht per DPS, huidige/vorige waarde en wijzigingsstatistieken |
 | Stooklijn | `/heating-curve` | Geselecteerde Tuya-curve, buitentemperatuur, actuele doeltemperatuur en beschikbare informatie over adaptieve regeling |
 
-Navigatie, licht/donkermodus en mobiele indeling sluiten aan op Aurora II.
+Navigatie, licht/donkermodus en mobiele indeling sluiten aan op Aurora II. De balk rechts in de navigatie
+(`public/page-bar.js`) is voor alle drie de drivers dezelfde: weergave, verbinding, tijd van de laatste meting en appversie.
 Dashboard blijft een compact technisch overzicht; Live groepeert de gegevens
 voor dagelijks gebruik. Nog niet gerealiseerde pagina's worden niet als
 werkende navigatielinks aangeboden.

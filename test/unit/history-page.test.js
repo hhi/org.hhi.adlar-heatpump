@@ -520,6 +520,7 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {})
   });
   const elements = {};
   const timers = [];
+  const connections = [];
   const window = {
     adlarChartData: chart,
     innerWidth: browser.innerWidth ?? 1000,
@@ -527,6 +528,7 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {})
     location: { search: browser.search ?? '' },
     localStorage: { getItem: () => browser.language ?? null },
     innerHeight: 800,
+    adlarPageBar: { showTexts() {}, watch: (url) => connections.push(url) },
     addEventListener() {},
     setInterval: (run) => timers.push(run),
     ResizeObserver: class {
@@ -572,6 +574,7 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {})
     focused: () => active,
     window,
     requests,
+    connections,
     range: () => elements.range.textContent,
     drag(from, to) {
       const { pointerdown, pointerup } = elements.stack.listeners;
@@ -917,6 +920,7 @@ test('Tuya: the chosen language and heat pump go along, several can be chosen, a
   assert.deepEqual(links.map(({ textContent }) => textContent), ['Live', 'Controls']);
   assert.equal(page.elements['device-choice'].hidden, false);
   assert.deepEqual([page.elements.device.value, ...page.elements.device.children.map(({ textContent }) => textContent)], ['b', 'Home', 'Shed']);
+  assert.deepEqual(page.connections, ['/api/devices/b/snapshot'], 'the bar shows the connection of the chosen one');
   page.elements.device.value = 'a';
   page.elements.device.onchange();
   assert.equal(page.window.location.search, '?device=a');
@@ -931,11 +935,13 @@ test('Tuya: the chosen language and heat pump go along, several can be chosen, a
   // The chosen one is no longer there
   const gone = await openPage({ records, now }, 'Hz', 1000, { search: '?device=x', info: { devices: [devices[0]], device: 'x', connected: false } });
   assert.equal(gone.elements['device-choice'].hidden, false);
+  assert.deepEqual(gone.connections, [null]);
 
   // Modbus: the addresses without anything behind them
   const modbus = await openPage({ records, now });
   assert.deepEqual(modbus.requests, ['/api/history/info', '/api/history', '/api/history/settings']);
   assert.equal(modbus.elements.device.children.length, 0);
+  assert.deepEqual(modbus.connections, ['/api/snapshot']);
 });
 
 test('a telephone: the numbers on the axis of the pressure are completely visible', async () => {

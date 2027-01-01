@@ -5,8 +5,8 @@ import path from 'path';
 import {
   DashboardAccessGuard, assertOwnOrigin, describeRequestError, limitReceiveTime, readDashboardBody, setRequestErrorHeaders,
 } from '../../shared/dashboard-access';
-import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashboard-favicon';
-import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
+import { serveDashboardFavicon, withDashboardHead } from '../../shared/dashboard-favicon';
+import { DASHBOARD_PAGE_STYLES, DASHBOARD_STYLES } from '../../shared/dashboard-styles';
 import { HistoryPage, serveHistory } from '../../shared/history-routes';
 import { DashboardError } from './dashboard-error';
 import {
@@ -216,14 +216,14 @@ export class TuyaDashboardService {
       this.json(res, 200, readers[resource]()); return;
     }
     const pages = Object.keys(DASHBOARD_PAGE_STYLES);
-    const sharedStyle = Object.values(DASHBOARD_PAGE_STYLES).find((name) => route === `/styles/${name}`);
+    const sharedStyle = DASHBOARD_STYLES.find((name) => route === `/styles/${name}`);
     if (method === 'GET' && sharedStyle) {
       const css = await fs.promises.readFile(path.join(this.options.appDir, 'public', 'styles', sharedStyle));
       res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
       res.end(css);
       return;
     }
-    if (method === 'GET' && (route === '/schema-renderer.js' || route === '/access-code.js')) {
+    if (method === 'GET' && ['/schema-renderer.js', '/access-code.js', '/page-bar.js'].includes(route)) {
       const js = await fs.promises.readFile(path.join(this.options.appDir, 'public', route.slice(1)));
       res.writeHead(200, {
         'Content-Type': 'text/javascript; charset=utf-8',
@@ -245,10 +245,10 @@ export class TuyaDashboardService {
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
     });
-    res.end(file === 'index.html' ? withDashboardFavicon(content.toString('utf8')
+    res.end(file === 'index.html' ? withDashboardHead(content.toString('utf8')
       .replace('<!-- PAGE_STYLE -->', `<link rel="stylesheet" href="/styles/${DASHBOARD_PAGE_STYLES[route]}">`)
       .replace('data-page="dashboard"', `data-page="${route.slice(1) || 'dashboard'}"`)
-      .replace(/<title>.*?<\/title>/, route === '/processchema' ? '<title>Adlar Aurora I/II (Tuya) — Processchema</title>' : '<title>Aurora I/II · Tuya</title>')) : content);
+      .replace(/<title>.*?<\/title>/, route === '/processchema' ? '<title>Adlar Aurora I/II (Tuya) — Processchema</title>' : '<title>Aurora I/II · Tuya</title>'), this.options.appDir) : content);
   }
 }
 

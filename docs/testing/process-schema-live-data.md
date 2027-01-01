@@ -79,7 +79,8 @@ data, gelijktijdige updates, prijsbeschikbaarheid en timeropruiming.
 
 ## Gelijke presentatie
 
-De processchema’s gebruiken dezelfde themaknoppen (Dark, Light en Auto) rechts in de navigatiebalk.
+Elke pagina heeft rechts in de navigatiebalk dezelfde balk (`public/page-bar.js`): Dark, Light en Auto, de verbinding,
+de tijd van de laatste meting en de appversie. Het processchema zet daar Live en Demo voor.
 De paginatitel en schematitel volgen `Adlar Aurora <model> (<protocol>) — Processchema`; Tuya
 gebruikt de ingestelde paginataal. Tuya behoudt de apparaatnaam en taalkeuze als extra context.
 Alle dashboardpagina’s verwijzen naar `/favicon.png`, dat een 32×32 PNG van het bestaande logo uit `assets/icon.svg`

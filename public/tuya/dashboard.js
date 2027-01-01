@@ -419,20 +419,12 @@
   function buildToolbar() {
     $('toolbar').replaceChildren();
     if (page === 'processchema' && window.AdlarSchemaRenderer) {
-      const bar = el('div', undefined, 'nav-right');
       const modeGroup = el('div', undefined, 'schema-toolbar');
       [['live', '⚡ Live', true], ['demo', '📊 Demo', false]].forEach(([m, lbl, act]) => {
         const b = el('button', lbl, `schema-btn${act ? ' active' : ''}`);
         b.type = 'button'; b.dataset.setMode = m; modeGroup.append(b);
       });
-      const themeGroup = el('div', undefined, 'schema-toolbar');
-      [['dark', '🌙 Dark', false], ['light', '☀️ Light', false], ['auto', '⚙️ Auto', true]].forEach(([th, lbl, act]) => {
-        const b = el('button', lbl, `schema-btn${act ? ' active' : ''}`);
-        b.type = 'button'; b.dataset.setTheme = th; themeGroup.append(b);
-      });
-      bar.append(modeGroup, themeGroup);
-      bar.append($('connection'));
-      $('nav').append(bar);
+      window.adlarPageBar.add(modeGroup);
       window.AdlarSchemaRenderer.wireToolbar();
       return;
     }
@@ -505,15 +497,16 @@
       if (token !== generation) return;
       [snapshot, capabilities, payload] = results;
       $('error').hidden = true;
-      $('connection').textContent = t(snapshot.status.connectionState);
-      $('connection').className = `status-connection ${snapshot.status.connectionState}`;
+      window.adlarPageBar.showConnection(snapshot.status.connectionState, snapshot);
       $('alarm').hidden = snapshot.status.faultActive === null || Number(snapshot.status.faultActive) === 0;
       $('alarm').textContent = `${t('fault')}: ${format(snapshot.status.faultActive)}`;
-      $('freshness').textContent = `${t('received')}: ${time(snapshot.data.timestamp)}${snapshot.data.freshness === 'stale' ? ` · ${t('stale')}` : ''}`;
       $('footnote').textContent = `${t('age_note')}${snapshot.adaptiveEnabled ? ` ${t('adaptive_note')}` : ''}`;
       renderPage(); updateActualValues(); await showCommands(token);
     } catch (error) {
-      if (token === generation) showError(`${t('fetch_error')} ${error.message}`);
+      if (token === generation) {
+        window.adlarPageBar.showConnection('unreachable');
+        showError(`${t('fetch_error')} ${error.message}`);
+      }
     }
     if (token === generation && !document.hidden) timer = window.setTimeout(() => refresh(token), 5000);
   }
@@ -532,14 +525,17 @@
   async function init() {
     texts = await request('/api/texts');
     document.documentElement.lang = language;
+    window.adlarPageBar.showTexts();
     document.title = page === 'processchema' ? `Adlar Aurora I/II (Tuya) — ${t(page)}` : `${t(page)} — ${t('app_title')}`;
     $('title').textContent = t(page);
     $('language-label').textContent = t('language'); $('language').value = language;
     $('close-dialog').textContent = t('close'); $('close-dialog').addEventListener('click', () => $('control-dialog').close());
-    pages.forEach((key) => {
+    const links = pages.map((key) => {
       const a = el('a', t(key), key === page ? 'active' : ''); a.href = key === 'dashboard' ? '/' : `/${key}`;
-      if (key === page) a.setAttribute('aria-current', 'page'); $('nav').append(a);
+      if (key === page) a.setAttribute('aria-current', 'page');
+      return a;
     });
+    $('nav').prepend(...links); // the bar with the connection and the version stays at the right
     buildToolbar();
     const devices = await request('/api/devices');
     $('language').addEventListener('change', () => {
@@ -552,6 +548,7 @@
     window.addEventListener('pagehide', () => {
       generation += 1; window.clearTimeout(timer);
     });
+    if (!devices.length) window.adlarPageBar.showConnection(null);
     if (devices.length) {
       useDevice(devices[0]);
     } else if (page === 'processchema' && window.AdlarSchemaRenderer) {

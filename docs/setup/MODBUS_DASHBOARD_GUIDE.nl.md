@@ -48,6 +48,18 @@ Als een poort al in gebruik is, pas dan **Poort live monitoring** aan, sla de in
 | `/grafieken` | **Grafieken** | Meetwaarden van de laatste 31 dagen met zoomen, totalen per periode en per dag, en opslaan als CSV. | ✓ | ✓ |
 | `/heating-curve` | **Stooklijneditor** | Visuele simulator en editor voor een eigen lineaire stooklijn (curve slope & offset). | ✓ | — |
 
+### De balk rechtsboven
+
+Elke pagina heeft rechtsboven dezelfde balk, ook die van Aurora I/II via Tuya:
+
+- **Dark**, **Light** of **Auto**. Auto volgt de stand van uw apparaat. Uw browser onthoudt de keuze per dashboard.
+- De verbinding met de warmtepomp: verbonden, hapert of niet verbonden. **Homey niet bereikbaar** betekent dat de app
+  zelf niet antwoordt.
+- **Bijgewerkt**: de tijd van de laatste meting. Is die ouder dan een minuut, dan staat er **Verouderd**.
+- De versie van de app.
+
+Op een smal scherm staan alleen de pictogrammen van Dark, Light en Auto in de balk.
+
 ### Grafieken (Aurora I/II en Aurora III)
 
 De pagina `/grafieken` toont wat de app zelf heeft opgenomen, met een punt per 5 minuten.
@@ -75,7 +87,6 @@ De pagina `/grafieken` toont wat de app zelf heeft opgenomen, met een punt per 5
 - Stond Homey of de app uit, dan blijft er een gat. **Gemeten** geeft aan welk deel van de tijd is gemeten.
 - De tijden volgen de tijdzone van Homey, ook in het CSV-bestand.
 - Met de instelling **Meetwaarden bewaren** zet u de opname uit. De app wist dan de bewaarde waarden en wijzigingen.
-- De pagina volgt de lichte of donkere stand van uw apparaat.
 
 ---
 

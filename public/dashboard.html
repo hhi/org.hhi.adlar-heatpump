@@ -5,17 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Adlar Aurora II — Modbus Register Dashboard</title>
   <link rel="stylesheet" href="/styles/dashboard.css">
+  <link rel="stylesheet" href="/styles/page-bar.css">
+  <script src="/page-bar.js"></script>
 </head>
 <body>
-
-<header>
-  <h1>Adlar Modbus — Register Dashboard</h1>
-  <div id="indicator">
-    <span id="indicator-dot"></span>
-    <span id="indicator-text">Ophalen...</span>
-    <span id="quality-badge">—</span>
-  </div>
-</header>
 
 <nav>
   <a href="/" class="active">Dashboard</a>
@@ -27,6 +20,10 @@
   <a href="/heating-curve">Stooklijn</a>
   <a href="/processchema">Processchema</a>
 </nav>
+
+<header>
+  <h1>Adlar Modbus — Register Dashboard</h1>
+</header>
 
 <main>
   <div id="no-data" hidden>Wachten op eerste Modbus-poll...</div>
@@ -100,16 +97,6 @@ function tableHtml(rows) {
 
 function sectionHeader(label) {
   return `<div class="section-header">${escHtml(label)}</div>`;
-}
-
-// ── Quality badge ─────────────────────────────────────────────────────────────
-function updateQualityBadge(snap) {
-  const badge = document.getElementById('quality-badge');
-  if (!badge) return;
-  const q = snap.diagnostics?.connectionQuality ?? null;
-  if (!q) { badge.textContent = '—'; badge.className = ''; return; }
-  badge.textContent = q;
-  badge.className = `q-${q}`;
 }
 
 // ── Snapshot → rijen ─────────────────────────────────────────────────────────
@@ -236,24 +223,6 @@ function buildRows(snap) {
   return sections;
 }
 
-// ── Indicator ────────────────────────────────────────────────────────────────
-function updateIndicator(ts) {
-  const dot  = document.getElementById('indicator-dot');
-  const text = document.getElementById('indicator-text');
-  const age  = Date.now() - ts;
-
-  if (age < 30_000) {
-    dot.className = 'green';
-    text.textContent = `Bijgewerkt: ${new Date(ts).toLocaleTimeString()}`;
-  } else if (age < 120_000) {
-    dot.className = 'orange';
-    text.textContent = `Verouderd: ${new Date(ts).toLocaleTimeString()}`;
-  } else {
-    dot.className = 'red';
-    text.textContent = `Geen data: ${new Date(ts).toLocaleTimeString()}`;
-  }
-}
-
 // ── Render ───────────────────────────────────────────────────────────────────
 function render(snap) {
   document.getElementById('no-data').hidden = true;
@@ -262,17 +231,11 @@ function render(snap) {
     sectionHeader(s.label) + tableHtml(s.rows)
   ).join('');
   document.getElementById('dashboard').innerHTML = html;
-  updateIndicator(snap.ts);
-  updateQualityBadge(snap);
 }
 
 function showNoData() {
   document.getElementById('no-data').hidden = false;
   document.getElementById('dashboard').innerHTML = '';
-  const dot  = document.getElementById('indicator-dot');
-  const text = document.getElementById('indicator-text');
-  dot.className = '';
-  text.textContent = 'Wachten op eerste Modbus-poll...';
 }
 
 // ── Poll loop ────────────────────────────────────────────────────────────────
@@ -291,10 +254,6 @@ async function refresh() {
     render(snap);
   } catch (err) {
     console.error('DashboardClient: fetch fout', err);
-    const dot  = document.getElementById('indicator-dot');
-    const text = document.getElementById('indicator-text');
-    dot.className = 'red';
-    text.textContent = 'Verbindingsfout';
   }
 }
 

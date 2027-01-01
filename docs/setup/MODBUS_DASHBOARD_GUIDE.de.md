@@ -48,6 +48,19 @@ Wenn ein Port bereits belegt ist, ändern Sie den **Port für Live-Monitoring**,
 | `/grafieken` | **Diagramme** | Messwerte der letzten 31 Tage mit Zoom, Summen je Zeitraum und je Tag sowie Speichern als CSV. | ✓ | ✓ |
 | `/heating-curve` | **Heizkurven-Editor** | Visueller Simulator und Editor für individuelle Heizkurven. | ✓ | — |
 
+### Die Leiste oben rechts
+
+Jede Seite hat oben rechts dieselbe Leiste, auch die von Aurora I/II über Tuya:
+
+- **Dark**, **Light** oder **Auto**. Auto folgt der Darstellung Ihres Geräts. Ihr Browser merkt sich die Wahl pro
+  Dashboard.
+- Die Verbindung mit der Wärmepumpe: verbunden, instabil oder nicht verbunden. **Homey nicht erreichbar** bedeutet, dass
+  die App selbst nicht antwortet.
+- **Aktualisiert**: die Zeit der letzten Messung. Ist sie älter als eine Minute, steht dort **Veraltet**.
+- Die Version der App.
+
+Auf einem schmalen Bildschirm zeigt die Leiste nur die Symbole von Dark, Light und Auto.
+
 ### Diagramme (Aurora I/II und Aurora III)
 
 Die Seite `/grafieken` zeigt, was die App selbst aufgezeichnet hat, mit einem Punkt je 5 Minuten.
@@ -78,7 +91,6 @@ Die Seite `/grafieken` zeigt, was die App selbst aufgezeichnet hat, mit einem Pu
 - Die Zeiten folgen der Zeitzone von Homey, auch in der CSV-Datei.
 - Mit der Einstellung **Messwerte aufzeichnen** schalten Sie die Aufzeichnung aus. Die App löscht dann die
   gespeicherten Werte und Änderungen.
-- Die Seite folgt der hellen oder dunklen Darstellung Ihres Geräts.
 
 ---
 

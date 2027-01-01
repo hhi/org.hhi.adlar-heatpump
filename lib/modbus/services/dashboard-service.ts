@@ -14,13 +14,13 @@ import {
   DashboardAccessGuard, DashboardRequestError, assertOwnOrigin, describeRequestError, limitReceiveTime,
   readDashboardBody, setRequestErrorHeaders,
 } from '../../shared/dashboard-access';
-import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashboard-favicon';
+import { serveDashboardFavicon, withDashboardHead } from '../../shared/dashboard-favicon';
 import parameterDescription, { parameterName, suspectedLParameter, unknownControlRegister } from '../protocol/parameter-descriptions';
 import {
   ParameterBankRange, parameterBankAddresses, parameterBankWord, validParameterBankRead, PARAMETER_LIMIT_BANKS,
 } from '../protocol/parameter-bank-service';
 import parameterBankTexts from '../protocol/parameter-bank-texts';
-import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
+import { DASHBOARD_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
 import { HistoryPage, HistorySource, serveHistory } from '../../shared/history-routes';
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
@@ -149,7 +149,7 @@ export interface DashboardServiceOptions {
 }
 
 /** Scripts of the pages, in public/. */
-const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js', '/response-stats.js']);
+const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js', '/response-stats.js', '/page-bar.js']);
 
 const HISTORY_PAGE: HistoryPage = { hasHeatingCurve: true, fanUnit: 'Hz' };
 
@@ -392,7 +392,7 @@ export class DashboardService {
       return;
     }
 
-    if (method === 'GET' && Object.values(DASHBOARD_PAGE_STYLES).some((name) => url === `/styles/${name}`)) {
+    if (method === 'GET' && DASHBOARD_STYLES.some((name) => url === `/styles/${name}`)) {
       await this._serveFile(res, url.slice(1));
       return;
     }
@@ -913,7 +913,7 @@ export class DashboardService {
           if (filename.endsWith('.css')) contentType = 'text/css; charset=utf-8';
           if (filename.endsWith('.js')) contentType = 'text/javascript; charset=utf-8';
           res.writeHead(200, { 'Content-Type': contentType });
-          res.end(filename.endsWith('.html') ? withDashboardFavicon(content.toString('utf8')) : content);
+          res.end(filename.endsWith('.html') ? withDashboardHead(content.toString('utf8'), this.appDir) : content);
         }
         resolve();
       });

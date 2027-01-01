@@ -48,6 +48,19 @@ If a port is already in use, change **Live monitoring port**, save the setting, 
 | `/grafieken` | **Charts** | Measured values of the last 31 days with zooming, totals per period and per day, and saving as CSV. | ✓ | ✓ |
 | `/heating-curve` | **Heating Curve Editor** | Visual simulator and configuration tool for custom heating curves. | ✓ | — |
 
+### The Bar at the Top Right
+
+Every page has the same bar at the top right, including those of Aurora I/II via Tuya:
+
+- **Dark**, **Light** or **Auto**. Auto follows the setting of your device. Your browser remembers the choice per
+  dashboard.
+- The connection with the heat pump: connected, unstable or not connected. **Homey not reachable** means that the app
+  itself does not answer.
+- **Updated**: the time of the last reading. When that is more than a minute old, it says **Outdated**.
+- The version of the app.
+
+On a narrow screen the bar only shows the icons of Dark, Light and Auto.
+
 ### Charts (Aurora I/II and Aurora III)
 
 The page `/grafieken` shows what the app has recorded itself, with one point per 5 minutes.
@@ -74,7 +87,6 @@ The page `/grafieken` shows what the app has recorded itself, with one point per
 - If Homey or the app was off, there is a gap. **Measured** shows which part of the time was measured.
 - Times follow the time zone of Homey, also in the CSV file.
 - The setting **Record measured values** turns the recording off. The app then deletes the stored values and changes.
-- The page follows the light or dark setting of your device.
 
 ---
 

@@ -10,8 +10,8 @@ import {
   DashboardAccessGuard, DashboardRequestError, assertOwnOrigin, describeRequestError, limitReceiveTime,
   readDashboardBody, setRequestErrorHeaders,
 } from '../../shared/dashboard-access';
-import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashboard-favicon';
-import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
+import { serveDashboardFavicon, withDashboardHead } from '../../shared/dashboard-favicon';
+import { DASHBOARD_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
 import { HistoryPage, HistorySource, serveHistory } from '../../shared/history-routes';
 import { DataSnapshot, pollGroupsForAddress } from '../protocol/adlar3-modbus-service';
@@ -132,7 +132,7 @@ export interface DashboardServiceOptions {
 }
 
 /** Scripts of the pages, in public/. */
-const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js', '/response-stats.js']);
+const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js', '/response-stats.js', '/page-bar.js']);
 
 const HISTORY_PAGE: HistoryPage = { hasHeatingCurve: false, fanUnit: 'rpm' };
 
@@ -429,7 +429,7 @@ export class DashboardService {
     }
 
     // Shared stylesheets & processchema
-    const sharedStyle = Object.values(DASHBOARD_PAGE_STYLES).find((name) => url === `/styles/${name}`);
+    const sharedStyle = DASHBOARD_STYLES.find((name) => url === `/styles/${name}`);
     if (method === 'GET' && sharedStyle) {
       await this._serveSharedPublicFile(res, path.join('styles', sharedStyle), 'text/css; charset=utf-8');
       return;
@@ -476,7 +476,7 @@ export class DashboardService {
           res.end(`Error loading ${filename}`);
         } else {
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-          res.end(filename.endsWith('.html') ? withDashboardFavicon(content.toString('utf8')) : content);
+          res.end(filename.endsWith('.html') ? withDashboardHead(content.toString('utf8'), this.appDir) : content);
         }
         resolve();
       });

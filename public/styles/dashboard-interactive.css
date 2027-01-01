@@ -16,8 +16,8 @@
   .write-card { background: #0d1624; border: 1px solid #22334f; border-radius: 10px; padding: 1.25rem; }
   .write-card label { display: block; font-size: 0.8rem; font-weight: 600; color: #5a7a9a; margin-bottom: 0.5rem; }
   .write-row { display: flex; gap: 0.5rem; align-items: center; }
-  .write-row input { flex: 1; background: #080d18; border: 1px solid #22334f; border-radius: 6px; color: #dde8f8; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
-  .write-row input:focus { outline: none; border-color: #3b82f6; }
+  .write-row input, .write-row select { flex: 1; background: #080d18; border: 1px solid #22334f; border-radius: 6px; color: #dde8f8; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
+  .write-row input:focus, .write-row select:focus { outline: none; border-color: #3b82f6; }
   .write-row .unit { font-size: 0.8rem; color: #5a7a9a; white-space: nowrap; }
   .btn { padding: 0.5rem 1rem; border-radius: 6px; border: none; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -70,7 +70,7 @@
     .section-title { color: #1d4ed8; border-bottom-color: #cbd5e1; }
     .write-card, .write-grid .write-card { background: #ffffff; border-color: #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
     .write-card label { color: #64748b; }
-    .write-row input { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+    .write-row input, .write-row select { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
     .write-row .unit { color: #64748b; }
     .range-hint { color: #94a3b8; }
     nav { background: #ffffff; border-bottom-color: #cbd5e1; }

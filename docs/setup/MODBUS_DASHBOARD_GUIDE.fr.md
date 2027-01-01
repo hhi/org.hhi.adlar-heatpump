@@ -48,6 +48,19 @@ Si un port est déjà utilisé, modifiez le **Port de la surveillance en direct*
 | `/grafieken` | **Graphiques** | Valeurs mesurées des 31 derniers jours avec zoom, totaux par période et par jour, et enregistrement en CSV. | ✓ | ✓ |
 | `/heating-curve` | **Éditeur de courbe de chauffe** | Simulateur et outil de configuration pour courbes personnalisées. | ✓ | — |
 
+### La barre en haut à droite
+
+Chaque page a la même barre en haut à droite, y compris celles d'Aurora I/II via Tuya :
+
+- **Dark**, **Light** ou **Auto**. Auto suit le mode de votre appareil. Votre navigateur retient le choix par tableau de
+  bord.
+- La connexion avec la pompe à chaleur : connectée, instable ou non connectée. **Homey injoignable** signifie que
+  l'application elle-même ne répond pas.
+- **Mis à jour** : l'heure de la dernière mesure. Si elle date de plus d'une minute, la barre indique **Obsolète**.
+- La version de l'application.
+
+Sur un écran étroit, la barre n'affiche que les icônes de Dark, Light et Auto.
+
 ### Graphiques (Aurora I/II et Aurora III)
 
 La page `/grafieken` montre ce que l’application a enregistré elle-même, avec un point toutes les 5 minutes.
@@ -79,7 +92,6 @@ La page `/grafieken` montre ce que l’application a enregistré elle-même, ave
 - Les heures suivent le fuseau horaire de Homey, y compris dans le fichier CSV.
 - Le réglage **Enregistrer les valeurs mesurées** arrête l’enregistrement. L’application supprime alors les valeurs et
   les modifications conservées.
-- La page suit le mode clair ou sombre de votre appareil.
 
 ---
 

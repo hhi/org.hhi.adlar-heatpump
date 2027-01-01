@@ -14,7 +14,7 @@ import de from '../../locales/de.json';
 import en from '../../locales/en.json';
 import fr from '../../locales/fr.json';
 import nl from '../../locales/nl.json';
-import { withDashboardFavicon } from './dashboard-favicon';
+import { withDashboardHead } from './dashboard-favicon';
 import { HISTORY_TOTALS, HISTORY_VALUES } from './measurement-history';
 
 const TEXTS: Record<string, typeof en.charts> = {
@@ -107,7 +107,7 @@ export async function serveHistory(
       'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
     });
     if (type === 'text/html') {
-      const html = withDashboardFavicon(content.toString('utf8'));
+      const html = withDashboardHead(content.toString('utf8'), path.dirname(publicDir));
       res.end(page.hasHeatingCurve ? html : html.replace(/\s*<a href="\/heating-curve">.*?<\/a>/, ''));
     } else res.end(content);
     return true;
