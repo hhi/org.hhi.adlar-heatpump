@@ -3,7 +3,8 @@
  *
  * Every insight has two texts: the insight itself (what was found, also shown on the device)
  * and the recommendation (what the user can do with it). Flows can show both next to each other,
- * so they must never be the same text.
+ * so they must never be the same text, and the recommendation does not repeat what the insight
+ * already says, such as the number of hours for pre-heating.
  */
 
 export interface BuildingInsightTexts {
@@ -25,9 +26,7 @@ export interface BuildingInsightTexts {
   advice: {
     nothingToDo: string;
     checkInsulation: string;
-    startPreHeating: (hours: number) => string;
-    /** With a calculated time, which holds at the highest measured heating power */
-    startPreHeatingFullPower: (hours: number) => string;
+    startPreHeating: string;
     startPreHeatingEarly: string;
     storageUseless: string;
     storageLimited: string;
@@ -66,9 +65,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
     advice: {
       nothingToDo: 'Je hoeft niets te doen.',
       checkInsulation: 'Laat de isolatie van dak, muren en ramen controleren.',
-      startPreHeating: (hours) => `Begin ongeveer ${hours} uur van tevoren met verwarmen voor 2 °C warmer.`,
-      startPreHeatingFullPower: (hours) => `Begin ongeveer ${hours} uur van tevoren met verwarmen op vol vermogen voor 2 °C warmer.`,
-      startPreHeatingEarly: 'Begin ruim op tijd met verwarmen: 2 °C warmer duurt bij dit weer 2 dagen of langer.',
+      startPreHeating: 'Begin zo lang van tevoren met verwarmen.',
+      startPreHeatingEarly: 'Begin ruim op tijd met verwarmen.',
       storageUseless: 'Warmte vooraf opslaan heeft weinig zin.',
       storageLimited: 'Warmte vooraf opslaan levert weinig op.',
       storageUseCheapHours: 'Verwarm extra in goedkope uren.',
@@ -104,9 +102,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
     advice: {
       nothingToDo: 'You do not need to do anything.',
       checkInsulation: 'Have the insulation of the roof, walls and windows checked.',
-      startPreHeating: (hours) => `Start heating about ${hours} ${hours === 1 ? 'hour' : 'hours'} ahead to get 2 °C warmer.`,
-      startPreHeatingFullPower: (hours) => `Start heating at full power about ${hours} ${hours === 1 ? 'hour' : 'hours'} ahead to get 2 °C warmer.`,
-      startPreHeatingEarly: 'Start heating well ahead: getting 2 °C warmer takes 2 days or more in this weather.',
+      startPreHeating: 'Start heating that far ahead.',
+      startPreHeatingEarly: 'Start heating well ahead.',
       storageUseless: 'Storing heat in advance is of little use.',
       storageLimited: 'Storing heat in advance gains little.',
       storageUseCheapHours: 'Heat extra during cheap hours.',
@@ -142,9 +139,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
     advice: {
       nothingToDo: 'Sie müssen nichts tun.',
       checkInsulation: 'Lassen Sie die Dämmung von Dach, Wänden und Fenstern prüfen.',
-      startPreHeating: (hours) => `Beginnen Sie etwa ${hours} ${hours === 1 ? 'Stunde' : 'Stunden'} vorher mit dem Heizen, um 2 °C wärmer zu werden.`,
-      startPreHeatingFullPower: (hours) => `Beginnen Sie etwa ${hours} ${hours === 1 ? 'Stunde' : 'Stunden'} vorher, mit voller Leistung zu heizen, um 2 °C wärmer zu werden.`,
-      startPreHeatingEarly: 'Beginnen Sie frühzeitig mit dem Heizen: 2 °C wärmer dauert bei diesem Wetter 2 Tage oder länger.',
+      startPreHeating: 'Beginnen Sie so lange vorher mit dem Heizen.',
+      startPreHeatingEarly: 'Beginnen Sie frühzeitig mit dem Heizen.',
       storageUseless: 'Wärme im Voraus zu speichern ist kaum sinnvoll.',
       storageLimited: 'Wärme im Voraus zu speichern bringt wenig.',
       storageUseCheapHours: 'Heizen Sie in günstigen Stunden zusätzlich.',
@@ -180,9 +176,8 @@ const TEXTS: Record<'nl' | 'en' | 'de' | 'fr', BuildingInsightTexts> = {
     advice: {
       nothingToDo: 'Vous n\'avez rien à faire.',
       checkInsulation: 'Faites contrôler l\'isolation du toit, des murs et des fenêtres.',
-      startPreHeating: (hours) => `Commencez à chauffer environ ${hours} ${hours === 1 ? 'heure' : 'heures'} à l'avance pour gagner 2 °C.`,
-      startPreHeatingFullPower: (hours) => `Commencez à chauffer à pleine puissance environ ${hours} ${hours === 1 ? 'heure' : 'heures'} à l'avance pour gagner 2 °C.`,
-      startPreHeatingEarly: 'Commencez à chauffer bien à l\'avance : gagner 2 °C prend 2 jours ou plus par ce temps.',
+      startPreHeating: 'Commencez à chauffer aussi longtemps à l\'avance.',
+      startPreHeatingEarly: 'Commencez à chauffer bien à l\'avance.',
       storageUseless: 'Stocker de la chaleur à l\'avance n\'est guère utile.',
       storageLimited: 'Stocker de la chaleur à l\'avance rapporte peu.',
       storageUseCheapHours: 'Chauffez davantage pendant les heures bon marché.',

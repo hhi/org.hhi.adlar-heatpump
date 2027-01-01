@@ -96,7 +96,7 @@ for (const { id } of manifest.drivers.filter((driver) => driver.id !== TUYA)) {
       learned.push(outdoor);
     };
     let counted = 0;
-    if (coordinator._recordDefrost24h) coordinator._recordDefrost24h = () => counted++;
+    coordinator._recordDefrost24h = () => counted++;
 
     const snapshots = [];
     const { onSnapshot } = coordinator;
@@ -130,7 +130,7 @@ for (const { id } of manifest.drivers.filter((driver) => driver.id !== TUYA)) {
     await device.setStoreValue('external_outdoor_temp_timestamp', Date.now());
     await defrost(undefined);
     assert.deepEqual(learned, [0, -4, 2.5]);
-    if (counted > 0) assert.equal(counted, 4); // the counter of Aurora I/II counts every defrost
+    assert.equal(counted, 4); // the counter counts every defrost
     await fake.stopDevice(device);
   });
 }

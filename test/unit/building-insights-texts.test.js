@@ -63,14 +63,14 @@ const OUTCOMES = [
   ['insulation: as expected', 'detectInsulationInsights', { model: { C: 20, UA: 0.3 } },
     '✅ Binnen verwachting', 'Je hoeft niets te doen.'],
   ['pre-heating: from the classes', 'detectPreHeatingInsights', { model: { C: 15, UA: 0.3 } },
-    'Zeer langzaam (~24 uur voor 2°C)', 'Begin ongeveer 24 uur van tevoren met verwarmen voor 2 °C warmer.'],
+    'Zeer langzaam (~24 uur voor 2°C)', 'Begin zo lang van tevoren met verwarmen.'],
   ['pre-heating: at this weather', 'detectPreHeatingInsights', { model: { C: 15, UA: 0.3 }, conditions: WEATHER },
     'Ongeveer 7 uur voor 2°C, bij 10°C buiten en vol vermogen',
-    'Begin ongeveer 7 uur van tevoren met verwarmen op vol vermogen voor 2 °C warmer.'],
+    'Begin zo lang van tevoren met verwarmen.'],
   ['pre-heating: not within 48 hours', 'detectPreHeatingInsights',
     { model: { C: 15, UA: 0.3 }, conditions: { ...WEATHER, outdoorTemp: -10, maxHeatingPowerKw: 3 } },
     '2 dagen of langer voor 2°C, bij -10°C buiten en vol vermogen',
-    'Begin ruim op tijd met verwarmen: 2 °C warmer duurt bij dit weer 2 dagen of langer.'],
+    'Begin ruim op tijd met verwarmen.'],
   ['storage: small and leaking', 'detectThermalStorageInsights', { model: { C: 5, UA: 0.8 } },
     '🔴 Kleine buffer • Veel verlies', 'Warmte vooraf opslaan heeft weinig zin.'],
   ['storage: small', 'detectThermalStorageInsights', { model: { C: 9, UA: 0.1 } },
@@ -97,6 +97,7 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
         const { insight, recommendation } = triggers[0].tokens;
         assert.ok(insight && recommendation, `${lang}: both texts are filled`);
         assert.ok(!recommendation.includes(insight) && !insight.includes(recommendation), `${lang}: ${insight}`);
+        if (detector === 'detectPreHeatingInsights') assert.doesNotMatch(recommendation, /\d/, 'the insight already names the time');
         if (lang === 'nl') assert.deepStrictEqual([insight, recommendation], [dutchInsight, dutchRecommendation]);
         seen.insight.add(insight);
         seen.recommendation.add(recommendation);
@@ -118,8 +119,7 @@ for (const driver of ['tuya', 'modbus', 'aurora3']) {
 
 test('one hour is singular, and an unknown language gets English', () => {
   const { getBuildingInsightTexts } = require('../../.homeybuild/lib/shared/adaptive/building-insight-texts');
-  assert.match(getBuildingInsightTexts('en').advice.startPreHeating(1), / 1 hour ahead/);
-  assert.match(getBuildingInsightTexts('de').advice.startPreHeating(1), / 1 Stunde vorher/);
-  assert.match(getBuildingInsightTexts('fr').advice.startPreHeating(1), / 1 heure à/);
+  assert.match(getBuildingInsightTexts('en').preHeatNow(4, 1), /^About 1 hour for/);
+  assert.match(getBuildingInsightTexts('en').preHeatNow(4, 2), /^About 2 hours for/);
   assert.strictEqual(getBuildingInsightTexts('sv'), getBuildingInsightTexts('en'));
 });

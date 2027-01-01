@@ -503,7 +503,7 @@ export class BuildingInsightsService {
 
     // The table by building type, only while the time cannot be calculated
     let insight = texts.preHeat[category] ?? texts.preHeatOther(hoursFor2DegC);
-    let recommendation = texts.advice.startPreHeating(hoursFor2DegC);
+    let recommendation = texts.advice.startPreHeating;
 
     // G14 (ADR-062 B7): the time for 2 °C at the current weather and the measured heating power.
     // v3.19.3: instead of the table, which could name three times as many hours in the same sentence
@@ -515,7 +515,6 @@ export class BuildingInsightsService {
       if (hoursNow < 48) {
         const hours = Math.max(1, Math.round(hoursNow));
         insight = texts.preHeatNow(outdoor, hours);
-        recommendation = texts.advice.startPreHeatingFullPower(hours);
       } else {
         // Not within 48 hours in this weather: a number of hours would be a false promise
         insight = texts.preHeatNowLong(outdoor);
