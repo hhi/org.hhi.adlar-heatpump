@@ -26,17 +26,17 @@
             <h3>Stooklijn instellingen</h3>
             <div class="slider-container">
                 <label for="l28-slider"><strong>L28</strong> Hellingsgraad:</label>
-                <input type="range" id="l28-slider" class="slider" min="-10" max="10" step="0.5" value="-5">
-                <span class="value-display" id="l28-value">-5</span>
+                <input type="range" id="l28-slider" class="slider" min="-10" max="10" step="0.5" value="-5" disabled>
+                <span class="value-display" id="l28-value">…</span>
             </div>
             <div class="slider-container">
                 <label for="l29-slider"><strong>L29</strong> Set temp bij -15°C buiten:</label>
-                <input type="range" id="l29-slider" class="slider" min="25" max="75" step="1" value="55">
-                <span class="value-display" id="l29-value">55°C</span>
+                <input type="range" id="l29-slider" class="slider" min="25" max="75" step="1" value="55" disabled>
+                <span class="value-display" id="l29-value">…</span>
             </div>
         </div>
 
-        <canvas id="graph" width="700" height="400"></canvas>
+        <canvas id="graph" width="700" height="400" hidden></canvas>
 
         <div class="prereqs" id="prereqs-section">
             <h3>Randvoorwaarden custom stooklijn</h3>
@@ -44,7 +44,7 @@
 
             <div class="prereq-row">
                 <label class="toggle-label" for="toggle-preset">
-                    <input type="checkbox" id="toggle-preset" class="toggle-input">
+                    <input type="checkbox" id="toggle-preset" class="toggle-input" disabled>
                     <span class="toggle-switch"></span>
                     <span class="toggle-text"><strong>Stel stooklijn in op HL8</strong> &mdash; Heating Curve Setting (0x0314 = 18)</span>
                 </label>
@@ -56,26 +56,24 @@
 
             <div class="prereq-row">
                 <label class="toggle-label" for="toggle-l27">
-                    <input type="checkbox" id="toggle-l27" class="toggle-input">
+                    <input type="checkbox" id="toggle-l27" class="toggle-input" disabled>
                     <span class="toggle-switch"></span>
                     <span class="toggle-text"><strong>Activeer custom stooklijn (L27=0)</strong> &mdash; warmtepomp gebruikt L28/L29 in plaats van preset</span>
                 </label>
                 <div class="prereq-feedback" id="l27-feedback"></div>
             </div>
 
-            <div class="prereqs-status missing" id="prereqs-status">
-                Beide randvoorwaarden moeten actief zijn voor correcte werking.
-            </div>
+            <div class="prereqs-status" id="prereqs-status">Waarden ophalen…</div>
         </div>
 
         <div class="apply-section">
             <strong>Toepassen op warmtepomp</strong>
             <p class="apply-desc">Schrijft de huidige slider-waarden als L28/L29 naar de warmtepomp via Modbus.</p>
-            <button type="button" class="apply-btn" id="apply-btn">Toepassen op warmtepomp</button>
+            <button type="button" class="apply-btn" id="apply-btn" disabled>Toepassen op warmtepomp</button>
             <div class="feedback" id="apply-feedback"></div>
         </div>
 
-        <div class="info">
+        <div class="info" id="curve-info" hidden>
             <h3>Stooklijn eigenschappen</h3>
             <p><strong>Referentie-punt:</strong> (-15°C, <span id="ref-temp">55</span>°C)</p>
             <p><strong>Richtingscoëfficiënt:</strong> <span id="slope-display">-5</span> per 10°C = <span id="slope-decimal">-0.5</span></p>
@@ -258,13 +256,12 @@
 
         l28Slider.addEventListener('input', updateGraph);
         l29Slider.addEventListener('input', updateGraph);
-        updateDisplay(-5, 55);
-        drawGraph(-5, 55);
 
         // ── Randvoorwaarden ──────────────────────────────────────────────────────
 
-        let presetOk = false;
-        let l27Ok = false;
+        // null: nog niet bekend
+        let presetOk = null;
+        let l27Ok = null;
 
         const prereqsSection  = document.getElementById('prereqs-section');
         const prereqsStatus   = document.getElementById('prereqs-status');
@@ -275,6 +272,7 @@
         const l27Feedback     = document.getElementById('l27-feedback');
 
         function updatePrereqsUI() {
+            if (presetOk === null || l27Ok === null) return;
             const bothOk = presetOk && l27Ok;
             prereqsSection.classList.toggle('prereqs-ok', bothOk);
             prereqsStatus.classList.toggle('all-ok', bothOk);
@@ -357,77 +355,94 @@
             updatePrereqsUI();
         });
 
-        // ── Initieel laden met retry ─────────────────────────────────────────────
+        // ── Waarden laden ────────────────────────────────────────────────────────
 
+        // De app leest deze registers al regelmatig, dus de pagina toont wat de app het laatst las. Alleen wat de app
+        // nog niet kent, vraagt ze aan de warmtepomp, die soms seconden nodig heeft. Elk onderdeel blijft geblokkeerd
+        // totdat zijn eigen waarde bekend is, zodat er nooit een standaardwaarde als instelling staat.
         const loadStatus = document.getElementById('load-status');
-        const MAX_ATTEMPTS = 5;
+        const curveInfo  = document.getElementById('curve-info');
+        const applyBtn   = document.getElementById('apply-btn');
         const RETRY_DELAY_MS = 3000;
+        const REGISTERS = { preset: 0x0314, l27: 0x0810, l28: 0x0811, l29: 0x0812 };
+        const values = {};
 
-        async function loadDeviceValues(attempt = 1) {
-            if (attempt > 1) {
-                loadStatus.textContent = `Verbinding niet beschikbaar, opnieuw proberen in 3s… (${attempt - 1}/${MAX_ATTEMPTS})`;
-            } else {
-                loadStatus.textContent = 'Waarden ophalen…';
-            }
+        function showValue(name, rawValue) {
+            if (name in values || !Number.isFinite(rawValue)) return;
+            values[name] = rawValue > 0x7FFF ? rawValue - 0x10000 : rawValue;
 
-            try {
-                const [rPreset, rL27, r28, r29] = await Promise.all([
-                    fetch('/api/expert/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: 0x0314, isCoil: false, multiply: 1 }) }),
-                    fetch('/api/expert/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: 0x0810, isCoil: false, multiply: 1 }) }),
-                    fetch('/api/expert/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: 0x0811, isCoil: false, multiply: 0.1 }) }),
-                    fetch('/api/expert/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: 0x0812, isCoil: false, multiply: 1 }) }),
-                ]);
-
-                if (!rPreset.ok || !rL27.ok || !r28.ok || !r29.ok) throw new Error('Verbinding mislukt');
-
-                const [dPreset, dL27, d28, d29] = await Promise.all([
-                    rPreset.json(), rL27.json(), r28.json(), r29.json(),
-                ]);
-
-                if (!dPreset.ok || !dL27.ok || !d28.ok || !d29.ok) throw new Error('Register niet beschikbaar');
-
-                // Sliders — val back op defaults als beide registers op 0 staan (niet geconfigureerd)
-                const l28Raw = d28.rawValue > 0x7FFF ? d28.rawValue - 0x10000 : d28.rawValue;
-                const l29Val = d29.rawValue;
-                const useDefaults = l28Raw === 0 && l29Val === 0;
-                const l28 = useDefaults ? -5 : l28Raw;
-                const l29 = useDefaults ? 55 : l29Val;
-                l28Slider.value = l28;
-                l29Slider.value = l29;
-                updateDisplay(l28, l29);
-                drawGraph(l28, l29);
-
-                // Randvoorwaarden
-                const presetVal = dPreset.rawValue;
-                const l27Val   = dL27.rawValue;
-                presetOk = presetVal === 18;
-                l27Ok    = l27Val === 0;
+            if (name === 'preset') {
+                presetOk = values.preset === 18;
                 togglePreset.checked = presetOk;
-                toggleL27.checked    = l27Ok;
-                updatePrereqsUI();
-
-                const presetLabel = presetVal === 18 ? 'HL8 (18)' : `waarde ${presetVal}`;
-                loadStatus.textContent = `Geladen — Preset=${presetLabel}, L27=${l27Val}, L28=${l28Raw} (helling ${(l28Raw / 10).toFixed(1)}), L29=${l29Val}°C`;
-
-            } catch (e) {
-                if (attempt < MAX_ATTEMPTS) {
-                    setTimeout(() => loadDeviceValues(attempt + 1), RETRY_DELAY_MS);
-                } else {
-                    loadStatus.textContent = `Kon waarden niet ophalen (${e.message}) — standaardwaarden getoond`;
-                }
+                togglePreset.disabled = false;
+            } else if (name === 'l27') {
+                l27Ok = values.l27 === 0;
+                toggleL27.checked = l27Ok;
+                toggleL27.disabled = false;
+            } else if ('l28' in values && 'l29' in values) {
+                // Beide registers op 0 betekent: nog niet ingesteld
+                const useDefaults = values.l28 === 0 && values.l29 === 0;
+                l28Slider.value = useDefaults ? -5 : values.l28;
+                l29Slider.value = useDefaults ? 55 : values.l29;
+                updateGraph();
+                canvas.hidden = false;
+                curveInfo.hidden = false;
+                l28Slider.disabled = false;
+                l29Slider.disabled = false;
+                applyBtn.disabled = false;
             }
+            updatePrereqsUI();
         }
 
+        const missingNames = () => Object.keys(REGISTERS).filter((name) => !(name in values));
+
+        async function showCachedValues() {
+            const response = await fetch('/api/register-cache', { cache: 'no-store' });
+            if (!response.ok) throw new Error('Nog geen verbinding');
+            const cached = new Map((await response.json())
+                .filter((entry) => !entry.isCoil)
+                .map((entry) => [entry.address, entry.rawValue]));
+            for (const name of missingNames()) showValue(name, cached.get(REGISTERS[name]));
+        }
+
+        async function readFromHeatPump(name) {
+            const response = await fetch('/api/expert/read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    address: REGISTERS[name], isCoil: false, multiply: 1, includeParameterRange: false,
+                }),
+            });
+            const data = await response.json();
+            if (data.ok) showValue(name, data.rawValue);
+        }
+
+        async function loadDeviceValues() {
+            try {
+                await showCachedValues();
+                await Promise.allSettled(missingNames().map(readFromHeatPump));
+            } catch { /* de app is nog niet bereikbaar of nog niet verbonden */ }
+
+            if (missingNames().length) {
+                loadStatus.textContent = 'Nog niet alle waarden zijn gelezen; de pagina probeert het vanzelf opnieuw…';
+                setTimeout(loadDeviceValues, RETRY_DELAY_MS);
+                return;
+            }
+            const { preset, l27, l28, l29 } = values;
+            const presetLabel = preset === 18 ? 'HL8 (18)' : `waarde ${preset}`;
+            loadStatus.textContent = `Geladen — Preset=${presetLabel}, L27=${l27}, L28=${l28} (helling ${(l28 / 10).toFixed(1)}), L29=${l29}°C`;
+        }
+
+        loadStatus.textContent = 'Waarden ophalen…';
         loadDeviceValues();
 
         // Herteken canvas bij wisselen van systeem-thema
         window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-            drawGraph(parseFloat(l28Slider.value), parseInt(l29Slider.value, 10));
+            if (!canvas.hidden) drawGraph(parseFloat(l28Slider.value), parseInt(l29Slider.value, 10));
         });
 
         // ── Toepassen op warmtepomp ───────────────────────────────────────────────
 
-        const applyBtn      = document.getElementById('apply-btn');
         const applyFeedback = document.getElementById('apply-feedback');
 
         applyBtn.addEventListener('click', async () => {
