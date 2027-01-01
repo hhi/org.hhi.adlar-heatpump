@@ -45,10 +45,10 @@ Wenn ein Port bereits belegt ist, ändern Sie den **Port für Live-Monitoring**,
 | `/live` | **Capabilities nach Kategorie** | Alle aktiven Homey-Capabilities nach Kategorien gegliedert. | ✓ | ✓ |
 | `/expert` | **Experten-Registeransicht** | Vollständige Modbus-Registertabelle mit Lese- und Schreibwerkzeugen. | ✓ | ✓ |
 | `/changelog` | **Registeränderungen** | Echtzeit-Protokoll der Registeränderungen und Polling-Empfehlungen. | ✓ | ✓ |
-| `/grafieken` | **Diagramme** | Messwerte der letzten 31 Tage mit Zoom, Summen je Zeitraum und je Tag sowie Speichern als CSV. | ✓ | — |
+| `/grafieken` | **Diagramme** | Messwerte der letzten 31 Tage mit Zoom, Summen je Zeitraum und je Tag sowie Speichern als CSV. | ✓ | ✓ |
 | `/heating-curve` | **Heizkurven-Editor** | Visueller Simulator und Editor für individuelle Heizkurven. | ✓ | — |
 
-### Diagramme (Aurora I/II)
+### Diagramme (Aurora I/II und Aurora III)
 
 Die Seite `/grafieken` zeigt, was die App selbst aufgezeichnet hat, mit einem Punkt je 5 Minuten.
 
@@ -60,13 +60,16 @@ Die Seite `/grafieken` zeigt, was die App selbst aufgezeichnet hat, mit einem Pu
 - Die Schaltflächen über dem Diagramm sind geänderte Einstellungen. Wählen Sie eine, um den Zeitraum davor und danach
   zu vergleichen: gleich lange Zeiträume von höchstens 3 Tagen.
 - Die Liste **Geänderte Einstellungen** nennt den alten und neuen Wert und wer die Änderung vorgenommen hat. Die App
-  verfolgt 57 Einstellungen, die sie regelmäßig liest; die übrigen P-Werte stehen nicht in der Liste.
+  verfolgt die Einstellungen, die sie regelmäßig liest: 57 bei Aurora I/II und 16 bei Aurora III. Die übrigen P-Werte
+  stehen nicht in der Liste.
 - Die Zeit in der Liste ist der Moment, in dem die App die Änderung bemerkt hat. Eine Änderung am Bedienfeld erscheint
   innerhalb von etwa 5 Minuten, eine Änderung bei ausgeschalteter App, sobald wieder eine Verbindung besteht.
 - Automatische Anpassungen der Solltemperatur sind zunächst ausgeblendet; mit einem Häkchen zeigen Sie sie an.
 - Suchen Sie eine Einstellung nach Nummer, Name oder Adresse, um ihren Verlauf unter den Diagrammen zu sehen,
   höchstens vier gleichzeitig.
 - Unter **Reihen selbst wählen** stehen nur die Messwerte, die Ihre Wärmepumpe liefert.
+- Aurora III meldet den Lüfter in Umdrehungen pro Minute und den Druck in kPa. Die Skalierung des Drucks ist noch nicht
+  durch eine Messung bestätigt: Nutzen Sie diese Linien für den Verlauf, nicht für den genauen Wert.
 - Der COP eines Zeitraums ist die Summe der Wärme geteilt durch die Summe des Stroms. Die Linie zeigt nur dann einen
   COP, wenn in diesem Punkt mindestens 20 Wh Strom verbraucht wurden.
 - War Homey oder die App ausgeschaltet, bleibt eine Lücke. **Gemessen** zeigt, welcher Teil der Zeit gemessen wurde.

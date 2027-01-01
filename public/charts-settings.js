@@ -42,8 +42,10 @@ window.adlarChartSettings = (page) => {
   // ── Text ─────────────────────────────────────────────────────────────────
 
   const name = (code) => texts().names[code] ?? code;
-  const hasNumber = (code) => !code.startsWith('0x');
-  const fullName = (code) => (hasNumber(code) ? `${code} · ${name(code)}` : name(code));
+  /** P57 or L29; other settings only have an address */
+  const hasNumber = (code) => /^[PL]\d/.test(code);
+  /** With the text of the marker, so that one finds the row of a button */
+  const fullName = (code) => `${code} · ${name(code)}`;
   const shortName = (code) => (hasNumber(code) ? code : name(code));
   const plainValue = (value) => number(value, Number.isInteger(value) ? 0 : 1);
   function valueText(code, value) {

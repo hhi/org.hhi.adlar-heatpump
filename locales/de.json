@@ -313,6 +313,7 @@
     },
     "notes": {
       "refrigerant": "Kondensation und Verdampfung sind die Sättigungstemperaturen bei hohem und niedrigem Druck. Aurora I und II melden über Modbus diese Temperaturen, nicht den Druck.",
+      "pressure": "Aurora III meldet den Druck. Die Skalierung ist noch nicht durch eine Messung bestätigt: Nutzen Sie die Linien für den Verlauf, nicht für den genauen Wert.",
       "control": "Die Heizkurve und die Korrektur mit ihrem P- und I-Anteil gibt es nur bei der positionellen Regelung.",
       "costs": "Die Kosten sind der Verbrauch mal dem Preis zu diesem Zeitpunkt."
     },
@@ -336,6 +337,8 @@
       "suction": "Sauggas",
       "evaporation": "Verdampfung",
       "outerCoil": "Außenwärmetauscher",
+      "highPressure": "Hochdruck",
+      "lowPressure": "Niederdruck",
       "eev": "EEV",
       "evi": "EVI",
       "curve": "Heizkurve",
@@ -351,7 +354,10 @@
       "control": "Vorlauf laut Regelung (°C)",
       "correction": "Korrektur der Heizkurve (°C)",
       "frequency": "Kompressor und Lüfter (Hz)",
+      "compressor": "Kompressor (Hz)",
+      "fan": "Lüfter (Umdrehungen pro Minute)",
       "refrigerant": "Kältekreis (°C)",
+      "pressure": "Druck (kPa)",
       "valves": "Expansionsventile (Schritte)",
       "power": "Leistung (kW)",
       "cop": "COP",
@@ -362,6 +368,7 @@
     },
     "units": {
       "steps": "Schritte",
+      "rpm": "U/min",
       "perHour": "je Stunde",
       "perKwh": "je kWh"
     },
@@ -520,7 +527,23 @@
         "L33": "Leistung Elektroheizstab 1 in der Leitung",
         "L34": "Leistung Elektroheizstab 2 in der Leitung",
         "L35": "Leistung Elektroheizstab Heizen",
-        "L36": "Leistung externe Wasserpumpe"
+        "L36": "Leistung externe Wasserpumpe",
+        "4-2100": "Betriebsmodus",
+        "4-2101": "Zonen ein/aus",
+        "4-2102": "Warmwasserfunktion",
+        "4-2103.3": "Erzwungene elektrische Zusatzheizung",
+        "4-2103.4": "Leisemodus",
+        "4-2103.6": "Desinfektionsfunktion",
+        "4-2105": "Solltemperatur Warmwasser",
+        "4-2106": "Zone 1, Solltemperatur Kühlen",
+        "4-2107": "Zone 1, Solltemperatur Heizen",
+        "4-2108": "Zone 1, Solltemperatur Kühlen im Automatikbetrieb",
+        "4-2109": "Zone 1, Solltemperatur Heizen im Automatikbetrieb",
+        "4-2110": "Zone 2, Solltemperatur Kühlen",
+        "4-2111": "Zone 2, Solltemperatur Heizen",
+        "4-2112": "Zone 2, Solltemperatur Kühlen im Automatikbetrieb",
+        "4-2113": "Zone 2, Solltemperatur Heizen im Automatikbetrieb",
+        "4-2114": "Sollwert Raumtemperatur"
       },
       "options": {
         "offOn": {
@@ -578,6 +601,23 @@
           "1": "dauerhaft",
           "2": "in Intervallen",
           "3": "nach Temperaturdifferenz"
+        },
+        "hvacMode": {
+          "0": "aus",
+          "1": "Kühlen",
+          "2": "Heizen",
+          "4": "Automatik"
+        },
+        "zones": {
+          "0": "alle Zonen aus",
+          "1": "Zone 1 ein",
+          "2": "Zone 2 ein",
+          "3": "beide Zonen ein"
+        },
+        "silent": {
+          "0": "aus",
+          "1": "Stufe 1",
+          "2": "Stufe 2"
         }
       }
     }

@@ -71,4 +71,5 @@ De beelden zijn vastgelegd op 29 november 2026.
 | [Live](dashboard-catalog/images/aurora-iii/03-live.jpg) | `/live` | Actuele apparaatwaarden per categorie. |
 | [Expert](dashboard-catalog/images/aurora-iii/04-expert.jpg) | `/expert` | De registergroepen van Aurora III opzoeken in de adresweergave. |
 | [Change Log](dashboard-catalog/images/aurora-iii/05-change-log.jpg) | `/changelog` | Registerwaarden en wijzigingen bekijken. Dit beeld toont alle waargenomen registers. |
+| Grafieken | `/grafieken` | Meetwaarden en gewijzigde instellingen van de laatste 31 dagen, met totalen per periode en per dag. |
 | [Processchema](dashboard-catalog/images/aurora-iii/06-processchema.jpg) | `/processchema` | Koudemiddel- en watercircuit met actuele waarden, historie en stooklijnwerkpunt. |

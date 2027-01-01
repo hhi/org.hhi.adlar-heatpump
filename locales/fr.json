@@ -313,6 +313,7 @@
     },
     "notes": {
       "refrigerant": "La condensation et l’évaporation sont les températures de saturation à haute et à basse pression. Via Modbus, Aurora I et II transmettent ces températures, pas la pression.",
+      "pressure": "Aurora III transmet la pression. Son échelle n’a pas encore été confirmée par une mesure : utilisez les courbes pour l’évolution, pas pour la valeur exacte.",
       "control": "La courbe de chauffe et la correction avec ses parts P et I n’existent qu’avec la régulation positionnelle.",
       "costs": "Les coûts sont la consommation multipliée par le prix du moment."
     },
@@ -336,6 +337,8 @@
       "suction": "Gaz d’aspiration",
       "evaporation": "Évaporation",
       "outerCoil": "Échangeur extérieur",
+      "highPressure": "Haute pression",
+      "lowPressure": "Basse pression",
       "eev": "EEV",
       "evi": "EVI",
       "curve": "Courbe de chauffe",
@@ -351,7 +354,10 @@
       "control": "Départ selon la régulation (°C)",
       "correction": "Correction de la courbe de chauffe (°C)",
       "frequency": "Compresseur et ventilateur (Hz)",
+      "compressor": "Compresseur (Hz)",
+      "fan": "Ventilateur (tours par minute)",
       "refrigerant": "Circuit frigorifique (°C)",
+      "pressure": "Pression (kPa)",
       "valves": "Détendeurs (pas)",
       "power": "Puissance (kW)",
       "cop": "COP",
@@ -362,6 +368,7 @@
     },
     "units": {
       "steps": "pas",
+      "rpm": "tr/min",
       "perHour": "par heure",
       "perKwh": "par kWh"
     },
@@ -520,7 +527,23 @@
         "L33": "Puissance de la résistance 1 du circuit",
         "L34": "Puissance de la résistance 2 du circuit",
         "L35": "Puissance de la résistance, chauffage",
-        "L36": "Puissance de la pompe à eau externe"
+        "L36": "Puissance de la pompe à eau externe",
+        "4-2100": "Mode de fonctionnement",
+        "4-2101": "Zones marche/arrêt",
+        "4-2102": "Fonction eau chaude",
+        "4-2103.3": "Appoint électrique forcé",
+        "4-2103.4": "Mode silencieux",
+        "4-2103.6": "Fonction de désinfection",
+        "4-2105": "Température de consigne, eau chaude",
+        "4-2106": "Zone 1, température de consigne, refroidissement",
+        "4-2107": "Zone 1, température de consigne, chauffage",
+        "4-2108": "Zone 1, température de consigne, refroidissement en automatique",
+        "4-2109": "Zone 1, température de consigne, chauffage en automatique",
+        "4-2110": "Zone 2, température de consigne, refroidissement",
+        "4-2111": "Zone 2, température de consigne, chauffage",
+        "4-2112": "Zone 2, température de consigne, refroidissement en automatique",
+        "4-2113": "Zone 2, température de consigne, chauffage en automatique",
+        "4-2114": "Température ambiante de consigne"
       },
       "options": {
         "offOn": {
@@ -578,6 +601,23 @@
           "1": "continue",
           "2": "par intervalles",
           "3": "selon l’écart de température"
+        },
+        "hvacMode": {
+          "0": "arrêt",
+          "1": "refroidissement",
+          "2": "chauffage",
+          "4": "automatique"
+        },
+        "zones": {
+          "0": "toutes les zones à l’arrêt",
+          "1": "zone 1 en marche",
+          "2": "zone 2 en marche",
+          "3": "les deux zones en marche"
+        },
+        "silent": {
+          "0": "arrêt",
+          "1": "niveau 1",
+          "2": "niveau 2"
         }
       }
     }

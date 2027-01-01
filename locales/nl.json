@@ -428,6 +428,7 @@
     },
     "notes": {
       "refrigerant": "Condensatie en verdamping zijn de verzadigingstemperaturen bij hoge en lage druk. Aurora I en II geven via Modbus deze temperaturen door, niet de druk.",
+      "pressure": "Aurora III geeft de druk door. De schaal daarvan is nog niet met een meting bevestigd: gebruik de lijnen voor het verloop, niet voor de precieze waarde.",
       "control": "De stooklijn en de correctie met haar P- en I-deel zijn er alleen bij de positionele regeling.",
       "costs": "De kosten zijn het verbruik maal de prijs van dat moment."
     },
@@ -451,6 +452,8 @@
       "suction": "Zuiggas",
       "evaporation": "Verdamping",
       "outerCoil": "Buitenbatterij",
+      "highPressure": "Hoge druk",
+      "lowPressure": "Lage druk",
       "eev": "EEV",
       "evi": "EVI",
       "curve": "Stooklijn",
@@ -466,7 +469,10 @@
       "control": "Aanvoer volgens de regeling (°C)",
       "correction": "Correctie op de stooklijn (°C)",
       "frequency": "Compressor en ventilator (Hz)",
+      "compressor": "Compressor (Hz)",
+      "fan": "Ventilator (toeren per minuut)",
       "refrigerant": "Koudecircuit (°C)",
+      "pressure": "Druk (kPa)",
       "valves": "Expansieventielen (stappen)",
       "power": "Vermogen (kW)",
       "cop": "COP",
@@ -477,6 +483,7 @@
     },
     "units": {
       "steps": "stappen",
+      "rpm": "toeren/min",
       "perHour": "per uur",
       "perKwh": "per kWh"
     },
@@ -635,7 +642,23 @@
         "L33": "Vermogen elektrisch element 1 in de leiding",
         "L34": "Vermogen elektrisch element 2 in de leiding",
         "L35": "Vermogen elektrisch element verwarmen",
-        "L36": "Vermogen externe waterpomp"
+        "L36": "Vermogen externe waterpomp",
+        "4-2100": "Bedrijfsmodus",
+        "4-2101": "Zones aan/uit",
+        "4-2102": "Tapwaterfunctie",
+        "4-2103.3": "Geforceerde elektrische bijverwarming",
+        "4-2103.4": "Stille modus",
+        "4-2103.6": "Desinfectiefunctie",
+        "4-2105": "Ingestelde temperatuur tapwater",
+        "4-2106": "Zone 1, ingestelde temperatuur koelen",
+        "4-2107": "Zone 1, ingestelde temperatuur verwarmen",
+        "4-2108": "Zone 1, ingestelde temperatuur koelen in automatisch",
+        "4-2109": "Zone 1, ingestelde temperatuur verwarmen in automatisch",
+        "4-2110": "Zone 2, ingestelde temperatuur koelen",
+        "4-2111": "Zone 2, ingestelde temperatuur verwarmen",
+        "4-2112": "Zone 2, ingestelde temperatuur koelen in automatisch",
+        "4-2113": "Zone 2, ingestelde temperatuur verwarmen in automatisch",
+        "4-2114": "Ingestelde ruimtetemperatuur"
       },
       "options": {
         "offOn": {
@@ -693,6 +716,23 @@
           "1": "doorlopend",
           "2": "met tussenpozen",
           "3": "op temperatuurverschil"
+        },
+        "hvacMode": {
+          "0": "uit",
+          "1": "koelen",
+          "2": "verwarmen",
+          "4": "automatisch"
+        },
+        "zones": {
+          "0": "alle zones uit",
+          "1": "zone 1 aan",
+          "2": "zone 2 aan",
+          "3": "beide zones aan"
+        },
+        "silent": {
+          "0": "uit",
+          "1": "niveau 1",
+          "2": "niveau 2"
         }
       }
     }

@@ -1,12 +1,12 @@
 # ADR-073: Meetwaarden en instellingen van 31 dagen bewaren in eigen bestanden
 
-**Status:** Geïmplementeerd voor Aurora I/II via Modbus, met een pagina in live monitoring
+**Status:** Geïmplementeerd voor Aurora I/II en Aurora III via Modbus, met een pagina in live monitoring
 **Datum:** 2026-12-31
 **Beslissers:** -
 **Versie:** 3.20.0
 **Gerelateerd:** [ADR-072](ADR-072-BEREKENDE-WAARDEN.md)
 
-**Raakt:** Aurora I/II via Modbus. Aurora III en Tuya volgen later met dezelfde indeling.
+**Raakt:** Aurora I/II en Aurora III via Modbus. Tuya volgt later met dezelfde indeling.
 
 ## 1. Aanleiding
 
@@ -56,7 +56,7 @@ verandert nooit; een nieuwe reeks krijgt een vrije kolom. Een andere versie in d
 ## 5. De pagina met grafieken
 
 `/grafieken` staat in `public/dashboard-charts.html`; `charts-data.js` rekent en `charts.js` tekent. De routes staan
-in `lib/shared/history-routes.ts`, zodat Aurora III en Tuya ze later kunnen gebruiken.
+in `lib/shared/history-routes.ts`; Aurora I/II en Aurora III delen ze, en Tuya kan ze later gebruiken.
 
 1. **De browser krijgt het hele bestand en rekent zelf** (`GET /api/history`, 2,3 MB). Omzetten naar JSON kost Homey
    ruim twintig keer zoveel tijd als inlezen. `GET /api/history/info` geeft de teksten, de tijdzone en de kolommen.
@@ -99,7 +99,25 @@ meedoen en geeft ze een naam, eenheid en schaal.
 8. **De pagina** haalt `GET /api/history/settings` elke minuut op, los van de meetwaarden. Mislukt dat, dan blijven de
    grafieken werken. Vóór en na een wijziging zijn even lang: hele uren, hooguit 3 dagen.
 
-## 7. Gevolgen
+## 7. Aurora III
+
+De indeling, de pagina en de regels hierboven gelden ook voor Aurora III. Dit verschilt:
+
+1. **Meetwaarden:** hoge en lage druk in kPa in plaats van de verzadigingstemperaturen, elk in een eigen kolom. De schaal is
+   nog niet op een echte warmtepomp nagegaan; de pagina meldt dat. Het debiet komt in m³/h en wordt opgeslagen in L/min.
+2. **Ventilator:** toeren per minuut in plaats van Hz, dus een eigen grafiek. `/api/history/info` geeft de eenheid door in
+   `fanUnit`. De kolom is dezelfde.
+3. **Instellingen:** 16, uit de bedieningsregisters 4-2100 tot en met 4-2114, behalve het gereserveerde 4-2104
+   (`lib/aurora3/protocol/recorded-settings.ts`). De app leest ze elke 30 seconden. Register 4-2103 bevat drie instellingen in
+   zijn bits: het bestand bewaart het register, de pagina toont alleen de instellingen die echt wijzigden.
+4. **Herkomst:** de app onthoudt nu ook bij Aurora III wie een register schreef. Dat dient alleen de geschiedenis; de
+   wijzigingslog in live monitoring is niet veranderd.
+5. **Stooklijn:** Aurora III heeft geen pagina daarvoor, dus die link ontbreekt bij de grafieken. Haar eigen klimaatcurve staat
+   in uitvoerregisters en past de ingestelde temperaturen niet aan; geen enkele wijziging van buiten telt dus als automatisch.
+
+Alles is alleen met een nagebootste Aurora III gecontroleerd.
+
+## 8. Gevolgen
 
 - Geen extra verkeer met de warmtepomp en geen nieuwe capabilities.
 - Zomer- en wintertijd hebben geen invloed, want de tijd is UTC.

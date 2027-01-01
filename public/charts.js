@@ -16,8 +16,8 @@
   const PERIODS = [6 * HOUR, DAY, 3 * DAY, 7 * DAY, 31 * DAY];
   /** Number of records in one point of the line */
   const POINT_SIZES = [1, 2, 3, 4, 6, 12, 24, 36, 48, 72, 144];
-  const LEFT_WIDE = 44;
-  const LEFT_NARROW = 34;
+  /** Room for the numbers on the axis, also 2.000 kPa */
+  const left = 44;
 
   // unit: 'C' | 'Hz' | …, decimals in the tooltip, panel, colour, group. A target has a dashed line in the same colour.
   const SERIES = {
@@ -34,12 +34,14 @@
     integral: ['°C', 2, 'correction', 'amber', 'control'],
     compressor: ['Hz', 0, 'frequency', 'green', 'overview'],
     compressorTarget: ['Hz', 0, 'frequency', 'green', 'refrigerant', { dashed: true }],
-    fan: ['Hz', 0, 'frequency', 'violet', 'overview'],
+    fan: ['Hz', 0, 'frequency', 'violet', 'overview'], // Aurora III: rpm, in a chart of its own
     discharge: ['°C', 1, 'refrigerant', 'orange', 'refrigerant'],
     condensation: ['°C', 1, 'refrigerant', 'violet', 'refrigerant'],
     suction: ['°C', 1, 'refrigerant', 'teal', 'refrigerant'],
     evaporation: ['°C', 1, 'refrigerant', 'blue', 'refrigerant'],
     outerCoil: ['°C', 1, 'refrigerant', 'amber', 'refrigerant'],
+    highPressure: ['kPa', 0, 'pressure', 'orange', 'refrigerant'],
+    lowPressure: ['kPa', 0, 'pressure', 'blue', 'refrigerant'],
     eev: ['steps', 0, 'valves', 'blue', 'refrigerant'],
     evi: ['steps', 0, 'valves', 'orange', 'refrigerant'],
     heatPower: ['kW', 2, 'power', 'red', 'overview'],
@@ -52,16 +54,17 @@
   };
   // Decimals in the CSV: the resolution of the file
   const CSV_DECIMALS = {
-    compressor: 1, compressorTarget: 1, fan: 1, pumpPwm: 1, power: 3, eev: 0, evi: 0, price: 3,
+    compressor: 1, compressorTarget: 1, fan: 1, pumpPwm: 1, power: 3, eev: 0, evi: 0, price: 3, highPressure: 0, lowPressure: 0,
   };
   const PANELS = [
-    ['temperature', 190], ['control', 120], ['correction', 100, true], ['frequency', 120, true], ['refrigerant', 180],
-    ['valves', 95, true], ['power', 120, true], ['cop', 95, true], ['flow', 85, true], ['pump', 85, true],
+    ['temperature', 190], ['control', 120], ['correction', 100, true], ['frequency', 120, true], ['fan', 85, true],
+    ['refrigerant', 180], ['pressure', 120, true], ['valves', 95, true], ['power', 120, true], ['cop', 95, true], ['flow', 85, true], ['pump', 85, true],
     ['price', 95, true], ['cost', 95, true],
   ];
   const VIEWS = {
     overview: ['supply', 'return', 'indoor', 'outdoor', 'compressor', 'fan', 'heatPower', 'power', 'cop'],
-    refrigerant: ['compressor', 'compressorTarget', 'fan', 'discharge', 'condensation', 'suction', 'evaporation', 'outerCoil', 'eev', 'evi'],
+    refrigerant: ['compressor', 'compressorTarget', 'fan', 'discharge', 'condensation', 'suction', 'evaporation', 'outerCoil', 'highPressure',
+      'lowPressure', 'eev', 'evi'],
     control: ['supply', 'indoor', 'indoorTarget', 'outdoor', 'curve', 'advice', 'correction', 'proportional', 'integral'],
     costs: ['outdoor', 'power', 'cop', 'price', 'cost'],
   };
@@ -153,7 +156,6 @@
   // ── Drawing ──────────────────────────────────────────────────────────────
 
   let width = 0;
-  let left = LEFT_WIDE;
   let right = 80;
   let points = [];
   let pointMs = 0;
@@ -369,7 +371,8 @@
       chart.append(svg('text', { x: left, y: height / 2 }, texts.notMeasured));
     }
     if (isLast) addTimes(chart, height, ticks);
-    const title = el('h3', { textContent: texts.panels[panel] });
+    const isAlone = panel === 'frequency' && SERIES.fan[2] !== panel;
+    const title = el('h3', { textContent: texts.panels[isAlone ? 'compressor' : panel] });
     // One line in a panel for several series needs its name as well
     if (Object.values(SERIES).filter((series) => series[2] === panel).length > 1) {
       title.append(el('span', { className: 'legend' }, ...ids.map((id) => el('span', {}, key(id), texts.series[id]))));
@@ -389,7 +392,6 @@
     width = stack.clientWidth;
     if (!model || !width) return;
     const narrow = width < 600;
-    left = narrow ? LEFT_NARROW : LEFT_WIDE;
     right = narrow ? 8 : 84;
     calculatePoints();
     const ticks = timeTicks();
@@ -421,7 +423,7 @@
     document.querySelectorAll('#series button').forEach((button) => {
       button.setAttribute('aria-pressed', String(state.on.has(button.dataset.series)));
     });
-    $('note').textContent = texts.notes[active] ?? '';
+    $('note').textContent = texts.notes[active === 'refrigerant' && available.includes('highPressure') ? 'pressure' : active] ?? '';
     $('note').hidden = !$('note').textContent;
     $('previous').disabled = state.from <= model.start;
     $('next').disabled = state.to >= model.end;
@@ -600,7 +602,7 @@
   function saveCsv() {
     const columns = available.filter((id) => !options(id).point).map((id) => {
       const [unit] = SERIES[id];
-      const names = { perKwh: `€ ${texts.units.perKwh}`, steps: texts.units.steps };
+      const names = { perKwh: `€ ${texts.units.perKwh}`, steps: texts.units.steps, rpm: texts.units.rpm };
       return {
         id, name: `${texts.series[id]} (${names[unit] ?? unit})`, scale: options(id).scale, decimals: CSV_DECIMALS[id] ?? 2,
       };
@@ -755,6 +757,7 @@
     if (!previous) {
       texts = info.texts;
       message(texts.loading);
+      if (info.fanUnit === 'rpm') SERIES.fan.splice(0, 3, 'rpm', 0, 'fan');
       addControls();
       isDragging = addPointer();
     }

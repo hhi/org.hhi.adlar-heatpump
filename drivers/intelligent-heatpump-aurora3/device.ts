@@ -16,6 +16,11 @@ import {
   ACCESS_CODE_RENEW_SETTING, ACCESS_CODE_SETTING, ensureAccessCode,
 } from '../../lib/shared/dashboard-access';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
+import { HISTORY_SETTING, MeasurementHistory } from '../../lib/shared/measurement-history';
+import { SettingsHistory } from '../../lib/shared/settings-history';
+import { describeSettings } from '../../lib/aurora3/protocol/recorded-settings';
+import { withDefaultWriteOrigin, withWriteOrigin } from '../../lib/modbus/protocol/write-origin';
+import { resolveHomeyTimezone } from '../../lib/shared/utils/time-format';
 import { THERMAL_POWER } from '../../lib/shared/water-heat';
 import { OIL_RETURN_STATE, OilReturnTracker } from '../../lib/shared/oil-return-tracker';
 import { DEFAULT_MAX_GAP_MS } from '../../lib/shared/compressor-counters';
@@ -173,6 +178,7 @@ interface DeviceSettings {
   adaptive_min_setpoint: number;
   adaptive_max_setpoint: number;
   experimental_zone_onoff: boolean;
+  record_history: boolean;
 }
 /* eslint-enable camelcase */
 
@@ -201,6 +207,9 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       this.triggerFlowCard(cardId, {}).catch(() => {});
     },
   });
+
+  private readonly history = new MeasurementHistory(this, (message) => this.logger.warn(message));
+  private readonly settingsHistory = new SettingsHistory(this, (message) => this.logger.warn(message));
 
   private readonly externalDataTimestamps = new Map<string, number>();
   private internalPowerZeroSamples = 0;
@@ -282,6 +291,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
     this._initCOPCalculators();
     await this._restoreCOPData();
     this.compressorTracker.start();
+    if (settings.record_history ?? true) await this._startHistory();
 
     this.coordinator = new ServiceCoordinator({
       device: this,
@@ -290,6 +300,8 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       onSnapshot: (snapshot) => {
         this._appHost.aurora3Dashboard?.setSnapshot(snapshot);
       },
+      onEnergy: (energyKwh, cost) => this._addEnergyToHistory(energyKwh, cost),
+      onSettingValue: (address, value, origin, previous) => this.settingsHistory.observe(address, value, origin, previous),
     });
 
     this._registerCapabilityListeners();
@@ -398,6 +410,21 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
     }
 
     this.compressorTracker.settingsChanged(changedKeys);
+
+    if (changedKeys.includes(HISTORY_SETTING)) {
+      if (newSettings.record_history ?? true) await this._startHistory();
+      else await this._removeHistory();
+    }
+  }
+
+  private async _startHistory(): Promise<void> {
+    await this.history.start();
+    await this.settingsHistory.start();
+  }
+
+  private async _removeHistory(): Promise<void> {
+    await this.history.remove();
+    await this.settingsHistory.remove();
   }
 
   async onUninit() {
@@ -407,6 +434,8 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       await this._saveCOPData();
       await this._destroyCoordinator();
       this._destroyCOPCalculators();
+      await this.history.stop();
+      await this.settingsHistory.stop();
     } finally {
       await this.closeStore();
     }
@@ -420,6 +449,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       this._destroyCOPCalculators();
     } finally {
       this.discardStore();
+      await this._removeHistory();
     }
   }
 
@@ -577,6 +607,8 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       onSnapshot: (snapshot) => {
         this._appHost.aurora3Dashboard?.setSnapshot(snapshot);
       },
+      onEnergy: (energyKwh, cost) => this._addEnergyToHistory(energyKwh, cost),
+      onSettingValue: (address, value, origin, previous) => this.settingsHistory.observe(address, value, origin, previous),
     });
 
     this._registerCapabilityListeners();
@@ -604,7 +636,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
 
     dashboard.setAccessCodeCallback(() => this.getSetting(ACCESS_CODE_SETTING));
     dashboard.setWriteRegisterCallback(async (addr, rawValue) => {
-      await this.coordinator!.writeRaw(addr, rawValue, false);
+      await withWriteOrigin('dashboard', () => this.coordinator!.writeRaw(addr, rawValue, false));
     });
 
     dashboard.setCapabilityWriteCallback(async (capability, value) => {
@@ -618,7 +650,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       if (!this.hasCapability(capability)) {
         throw new Error(`Capability ${capability} is not available on this device`);
       }
-      await this.triggerCapabilityListener(capability, value);
+      await withWriteOrigin('dashboard', () => this.triggerCapabilityListener(capability, value));
       await this.setCapabilityValue(capability, value);
     });
 
@@ -629,7 +661,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
     });
 
     dashboard.setWriteExpertCallback(async (addr, rawValue, isCoil) => {
-      await this.coordinator!.writeRaw(addr, rawValue, isCoil);
+      await withWriteOrigin('dashboard', () => this.coordinator!.writeRaw(addr, rawValue, isCoil));
     });
 
     dashboard.setGetTemperatureScaleCallback(() => this.coordinator!.getTemperatureScale());
@@ -647,6 +679,16 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
         result[id] = this.getCapabilityValue(id);
       }
       return result;
+    });
+    dashboard.setHistorySource({
+      name: () => this.getName(),
+      timeZone: () => resolveHomeyTimezone(this.homey),
+      isRecording: () => this.history.isActive,
+      read: () => this.history.read(),
+      settings: () => {
+        const record = this.settingsHistory.read();
+        return record && describeSettings(record);
+      },
     });
   }
 
@@ -809,6 +851,64 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
         faults.length > 0 ? faults.join('; ') : '',
       );
     }
+
+    if (from('superfast', 'fast')) this._recordHistory(snap, from('fast'), flowLitersPerMinute(s.waterFlow));
+  }
+
+  private _addEnergyToHistory(energyKwh: number, cost: number | null): void {
+    this.history.add('energy', energyKwh * 1000);
+    if (cost !== null) this.history.add('cost', cost);
+  }
+
+  /** v3.20.0: values for the charts. The superfast group reads only the first ones. */
+  private _recordHistory(snap: DataSnapshot, all: boolean, flow: number | undefined): void {
+    if (!this.history.isActive) return;
+    const { sensors: s, status } = snap;
+    const maxGapMs = Math.max(DEFAULT_MAX_GAP_MS, 3 * 1000 * ((this.getSetting('poll_fast_s') as number | null) ?? 10));
+    this.history.observe({
+      supply: s.aanvoerTA?.value,
+      return: s.retourTE1?.value,
+      compressor: s.compRunningFreq?.value,
+      compressorTarget: s.compTargetFreq?.value,
+      flow,
+      pumpPwm: s.pumpPwm?.value,
+      defrosting: status.defrosting,
+    }, maxGapMs);
+    const { starts, runtimeHours } = this.compressorTracker.counts;
+    this.history.addCounter('starts', starts);
+    this.history.addCounter('runtime', runtimeHours * 3600);
+    if (!all) return;
+
+    const value = (cap: string) => (this.hasCapability(cap) ? this.getCapabilityValue(cap) as number | null : null);
+    // Homey keeps the last value when the sensor or the Flow stops. Same limit as the control: 24 hours unchanged
+    const indoor = value('measure_temperature.indoor');
+    const indoorMeasured = Boolean(indoor)
+      && this.coordinator?.getAdaptiveControl().getExternalTemperatureService().getIndoorStaleness() !== 'stale';
+    const power = this.coordinator?.getEnergyTracking().getCurrentPowerMeasurement()?.value;
+    const prices = this.coordinator?.getAdaptiveControl().getEnergyOptimizer();
+    const price = prices?.getCurrentPrice(Date.now()) ? prices.getEffectivePrice() : null;
+    this.history.observe({
+      outdoor: s.ambientT4?.value,
+      dhw: s.dhwTankTemp?.value,
+      indoor: indoorMeasured ? indoor : null,
+      indoorTarget: value('target_temperature.indoor'),
+      fan: s.fanSpeed?.value,
+      power,
+      heatPower: value(THERMAL_POWER),
+      discharge: s.dischargeTP?.value,
+      suction: s.suctionTH?.value,
+      highPressure: s.highPressure?.value,
+      lowPressure: s.lowPressure?.value,
+      eev: s.eevStep?.value,
+      evi: s.eviStep?.value,
+      outerCoil: s.outerCoilT3?.value,
+      ...this.coordinator?.getAdaptiveControl().getControlTrace(),
+      price,
+    }, maxGapMs);
+    // Measured, also when nothing is used or delivered: 0 instead of a gap
+    if (typeof power === 'number') this.history.add('energy', 0);
+    if (typeof power === 'number' && price !== null) this.history.add('cost', 0);
+    if ([s.aanvoerTA, s.retourTE1, s.waterFlow].every((sensor) => sensor !== undefined)) this.history.add('heat', 0);
   }
 
   /**
@@ -870,7 +970,10 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
 
   private _initCOPCalculators(): void {
     this.copService = new ModbusCOPService({
-      onHeat: (heatWh) => this.compressorTracker.addHeat(heatWh),
+      onHeat: (heatWh) => {
+        this.compressorTracker.addHeat(heatWh);
+        this.history.add('heat', heatWh);
+      },
       isExternalCapabilityFresh: (cap) => {
         const timestamp = this.getExternalDataTimestamp(cap);
         return timestamp > 0 && Date.now() - timestamp <= DeviceConstants.EXTERNAL_DATA_TTL_MS;
@@ -903,7 +1006,12 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
   // ── Capability listeners ───────────────────────────────────────────────────
 
   private _registerCapabilityListeners(): void {
-    this.registerCapabilityListener('onoff', async (value: boolean) => {
+    // A Flow or live monitoring that operates the capability stays the origin of the write
+    const onChange = <T>(capability: string, listener: (value: T) => Promise<void>) => {
+      this.registerCapabilityListener(capability, (value: T) => withDefaultWriteOrigin('capability', () => listener(value)));
+    };
+
+    onChange('onoff', async (value: boolean) => {
       this.logger.debug('Set onoff:', value);
       // Writing zone control register 2101 is pending hardware verification by testers.
       if (this.getSetting('experimental_zone_onoff') !== true) {
@@ -913,13 +1021,13 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       await this.coordinator.setMainSwitch(value);
     });
 
-    this.registerCapabilityListener('adlar_dhw_enabled', async (value: boolean) => {
+    onChange('adlar_dhw_enabled', async (value: boolean) => {
       this.logger.debug('Set DHW function:', value);
       if (!this.coordinator) return;
       await this.coordinator.setFeature('dhw_enabled', value ? 1 : 0);
     });
 
-    this.registerCapabilityListener('adlar_silent_mode', async (value: string) => {
+    onChange('adlar_silent_mode', async (value: string) => {
       this.logger.debug('Set silent mode:', value);
       if (!this.coordinator) return;
       // Official register map: silent level 2 only for R290 heat pumps (Reg 7).
@@ -929,13 +1037,13 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       await this.coordinator.setFeature('silent_mode', parseInt(value, 10));
     });
 
-    this.registerCapabilityListener('adlar_backup_heater_forced', async (value: boolean) => {
+    onChange('adlar_backup_heater_forced', async (value: boolean) => {
       this.logger.debug('Set forced backup heater:', value);
       if (!this.coordinator) return;
       await this.coordinator.setFeature('backup_heater_forced', value ? 1 : 0);
     });
 
-    this.registerCapabilityListener('target_temperature', async (value: number) => {
+    onChange('target_temperature', async (value: number) => {
       this.logger.debug('Set heating setpoint:', value);
       if (value < 15 || value > 60) {
         throw new Error(`Heating setpoint ${value}°C outside supported range 15-60°C`);
@@ -944,14 +1052,14 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       await this.coordinator.setTemperature('heating', value);
     });
 
-    this.registerCapabilityListener('target_temperature.indoor', async (value: number) => {
+    onChange('target_temperature.indoor', async (value: number) => {
       this.logger.debug('Set desired indoor temperature for adaptive control:', value);
       if (value < 15 || value > 25) {
         throw new Error(`Desired indoor temperature ${value}°C outside supported range 15-25°C`);
       }
     });
 
-    this.registerCapabilityListener('target_temperature.cooling', async (value: number) => {
+    onChange('target_temperature.cooling', async (value: number) => {
       this.logger.debug('Set cooling setpoint:', value);
       if (value < 7 || value > 25) {
         throw new Error(`Cooling setpoint ${value}°C outside supported range 7-25°C`);
@@ -960,7 +1068,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       await this.coordinator.setTemperature('cooling', value);
     });
 
-    this.registerCapabilityListener('target_temperature.dhw', async (value: number) => {
+    onChange('target_temperature.dhw', async (value: number) => {
       this.logger.debug('Set DHW setpoint:', value);
       if (value < 20 || value > 75) {
         throw new Error(`DHW setpoint ${value}°C outside supported range 20-75°C`);
@@ -969,7 +1077,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       await this.coordinator.setTemperature('dhw', value);
     });
 
-    this.registerCapabilityListener('target_temperature.floor', async (value: number) => {
+    onChange('target_temperature.floor', async (value: number) => {
       this.logger.debug('Set floor heating setpoint:', value);
       if (value < 20 || value > 60) {
         throw new Error(`Floor heating setpoint ${value}°C outside supported range 20-60°C`);
@@ -978,7 +1086,7 @@ class Aurora3ModbusDevice extends BufferedStoreDevice {
       await this.coordinator.setTemperature('floor', value);
     });
 
-    this.registerCapabilityListener('adlar_mode_aurora3', async (value: string) => {
+    onChange('adlar_mode_aurora3', async (value: string) => {
       this.logger.debug('Set mode:', value);
       if (!this.coordinator) return;
       await this.coordinator.setMode(parseInt(value, 10));

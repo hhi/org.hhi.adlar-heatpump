@@ -15,6 +15,7 @@ const vm = require('node:vm');
 const APP_DIR = path.join(__dirname, '..', '..');
 const { HISTORY_TOTALS, HISTORY_VALUES, MeasurementHistory } = require('../../.homeybuild/lib/shared/measurement-history');
 const { DashboardService } = require('../../.homeybuild/lib/modbus/services/dashboard-service');
+const { DashboardService: Aurora3DashboardService } = require('../../.homeybuild/lib/aurora3/services/dashboard-service');
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -333,8 +334,8 @@ test('the CSV has every 5 minutes with the values of the file, and nothing where
   assert.ok(english[1].startsWith('2026-10-25 02:55,2026-10-25T00:55:00.000Z,298,-1.25,30.50'));
 });
 
-async function startDashboard(source) {
-  const service = new DashboardService({ appDir: APP_DIR, logger: () => {}, port: 0 });
+async function startDashboard(source, Service = DashboardService) {
+  const service = new Service({ appDir: APP_DIR, logger: () => {}, port: 0 });
   if (source) service.setHistorySource(source);
   await service.start();
   const request = (url, options = {}) => new Promise((resolve, reject) => {
@@ -370,6 +371,7 @@ test('the routes give the page, the layout in the language of the browser and th
     assert.equal(page.status, 200);
     assert.match(page.headers['content-type'], /^text\/html/);
     assert.match(page.body.toString(), /href="\/favicon\.png"/);
+    assert.match(page.body.toString(), /href="\/heating-curve"/);
     for (const [, url] of page.body.toString().matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)) {
       assert.equal((await dash.request(url)).status, 200, url);
     }
@@ -408,6 +410,20 @@ test('the routes give the page, the layout in the language of the browser and th
     await dash.stop();
   }
 
+  const aurora3 = await startDashboard({
+    name: () => 'Heat pump', timeZone: () => ZONE, isRecording: () => true, read: async () => content, settings: () => overview,
+  }, Aurora3DashboardService);
+  try {
+    const page = (await aurora3.request('/grafieken')).body.toString();
+    assert.doesNotMatch(page, /heating-curve/);
+    for (const [, url] of page.matchAll(/(?:src|href)="(\/[^"]*)"/g)) assert.equal((await aurora3.request(url)).status, 200, url);
+    assert.equal(JSON.parse((await aurora3.request('/api/history/info')).body).fanUnit, 'rpm');
+    assert.ok((await aurora3.request('/api/history')).body.equals(content));
+    assert.equal((await aurora3.request('/api/history', { method: 'POST', headers: { 'content-type': 'application/json' } })).status, 404);
+  } finally {
+    await aurora3.stop();
+  }
+
   const empty = await startDashboard(null);
   try {
     const info = JSON.parse((await empty.request('/api/history/info')).body);
@@ -419,11 +435,17 @@ test('the routes give the page, the layout in the language of the browser and th
   }
 });
 
-test('every page of Aurora I/II has the tab, and every language has all texts of the page', () => {
+test('every page of Aurora I/II and III has the tab, and every language has all texts of the page', () => {
   const pages = fs.readdirSync(path.join(APP_DIR, 'public')).filter((name) => name.endsWith('.html'));
   assert.equal(pages.length, 8);
   for (const name of pages) {
     assert.match(fs.readFileSync(path.join(APP_DIR, 'public', name), 'utf8'), /<a href="\/grafieken"( class="active")?>Grafieken<\/a>/, name);
+  }
+
+  const aurora3 = fs.readdirSync(path.join(APP_DIR, 'public/aurora3')).filter((name) => name.endsWith('.html'));
+  assert.equal(aurora3.length, 6);
+  for (const name of aurora3) {
+    assert.match(fs.readFileSync(path.join(APP_DIR, 'public/aurora3', name), 'utf8'), /<a href="\/grafieken">Grafieken<\/a>/, name);
   }
 
   const shape = (value, at = '') => (typeof value === 'object'
@@ -436,7 +458,7 @@ test('every page of Aurora I/II has the tab, and every language has all texts of
 
   const source = fs.readFileSync(path.join(APP_DIR, 'public/charts.js'), 'utf8');
   const series = [...source.matchAll(/^ {4}(\w+): \['[^']*', \d, '(\w+)'/gm)];
-  assert.equal(series.length, 28);
+  assert.equal(series.length, 30);
   for (const [, id, panel] of series) {
     assert.ok(texts.en.series[id], id);
     assert.ok(texts.en.panels[panel], panel);
@@ -445,7 +467,7 @@ test('every page of Aurora I/II has the tab, and every language has all texts of
 });
 
 /** The page itself with a small imitation of the browser; `reply` is the file and the clock of the app. */
-async function openPage(reply) {
+async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000) {
   const texts = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'locales/nl.json'), 'utf8')).charts;
   const node = () => ({
     children: [],
@@ -454,7 +476,7 @@ async function openPage(reply) {
     attributes: {},
     listeners: {},
     textContent: '',
-    clientWidth: 1000,
+    clientWidth,
     append(...items) {
       this.children.push(...items);
     },
@@ -505,7 +527,7 @@ async function openPage(reply) {
     return url.endsWith('info') ? {
       ok: true,
       json: async () => ({
-        language: 'nl', texts, connected: true, recording: true, name: 'Heat pump', timeZone: ZONE, ...LAYOUT,
+        language: 'nl', texts, connected: true, recording: true, name: 'Heat pump', timeZone: ZONE, fanUnit, ...LAYOUT,
       }),
     } : { ok: true, arrayBuffer: async () => build(reply.records), headers: { get: () => String(reply.now) } };
   };
@@ -616,6 +638,7 @@ test('changed settings on the page: markers, the list, two moments, before and a
   const page = await openPage(reply);
   const { elements } = page;
   const markers = () => findAll(elements.stack, (node) => /^marker/.test(node.className ?? ''));
+  const names = () => elements.changes.children[0].children[1].children.map((row) => textOf(row.children[1]));
   const list = () => (elements.changes.children[0].children[1]?.children ?? []).map((row) => row.children.map(textOf).slice(1));
   const cells = (id) => Object.fromEntries(findAll(elements[id], (node) => node.children.length > 2 && node.children[0].className === 'wide')
     .map((row) => row.children.map(textOf)).map(([name, ...values]) => [name, values]));
@@ -623,6 +646,8 @@ test('changed settings on the page: markers, the list, two moments, before and a
   assert.deepEqual(markers().map((node) => node.textContent), ['P57', '0x0305']);
   assert.match(markers()[0].title, /03:00.*P57 · Minimale frequentie.*van 32\u00a0Hz naar 22\u00a0Hz/);
   assert.deepEqual(list().map((row) => [row[1], row[2]]), [['uit (0) → aan (1)', 'Flow'], ['32\u00a0Hz → 22\u00a0Hz', 'Live monitoring']]);
+  // The list has the text of every marker, so that one finds the row of a button
+  assert.deepEqual(names(), ['0x0305 · Aan/uit', 'P57 · Minimale frequentie verwarmen, buiten boven 0 °C']);
   assert.match(elements['automatic-label'].textContent, /\(2\)/);
   elements.automatic.checked = true;
   elements.automatic.onchange();
@@ -645,7 +670,7 @@ test('changed settings on the page: markers, the list, two moments, before and a
   assert.deepEqual(lines(), ['A', 'B']);
   assert.deepEqual(cells('moments'), {
     'P57 · Minimale frequentie verwarmen, buiten boven 0 °C': ['32\u00a0Hz', '22\u00a0Hz', '−10'],
-    'Ingestelde temperatuur verwarmen': ['35\u00a0°C', '37\u00a0°C', '+2'],
+    '0x0301 · Ingestelde temperatuur verwarmen': ['35\u00a0°C', '37\u00a0°C', '+2'],
     [Object.keys(cells('moments'))[2]]: ['uit (0)', 'aan (1)', 'anders'],
   });
   elements.moments.children[1].onclick();
@@ -663,7 +688,7 @@ test('changed settings on the page: markers, the list, two moments, before and a
   assert.equal(elements.results.children.length, 1);
   elements.search.onkeydown({ key: 'Enter', preventDefault() {} });
   assert.equal(list().length, 2);
-  assert.ok(findAll(elements.stack, (node) => /^Ingestelde temperatuur verwarmen \(°C\)$/.test(node.textContent)).length === 1);
+  assert.ok(findAll(elements.stack, (node) => /^0x0301 · Ingestelde temperatuur verwarmen \(°C\)$/.test(node.textContent)).length === 1);
   elements.chosen.children[0].onclick();
   assert.equal(list().length, 2);
   assert.deepEqual(markers().map((node) => node.textContent), ['P57', '0x0305']);
@@ -682,6 +707,43 @@ test('changed settings on the page: markers, the list, two moments, before and a
   assert.ok(textOf(without.elements.changes));
   without.drag(300, 300);
   assert.match(textOf(without.elements.moments), /29 dec, 20:05.*31,0/);
+});
+
+test('Aurora III: the fan in revolutions per minute and the pressure have their own charts', async () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const records = Array.from({ length: 300 }, (_, i) => ({
+    at: now - 2 * MINUTE - (i + 1) * 5 * MINUTE,
+    values: {
+      compressor: [50, 50, 50], fan: [640, 650, 660], highPressure: [2400, 2500, 2600], lowPressure: [700, 700, 700], discharge: [70, 70, 70],
+    },
+  }));
+  const titles = (page) => findAll(page.elements.stack, (node) => node.className === 'panel').map((panel) => panel.children[0].textContent);
+  const page = await openPage({ records, now }, 'rpm');
+  assert.deepEqual(titles(page), ['Compressor (Hz)', 'Ventilator (toeren per minuut)']);
+  page.elements.stack.listeners.pointermove({ clientX: 400, clientY: 10 });
+  assert.match(textOf(page.elements.tip), /650\u00a0toeren\/min Ventilator/);
+  const refrigerant = page.elements.views.children.find((button) => button.dataset.view === 'refrigerant');
+  refrigerant.onclick();
+  assert.deepEqual(titles(page), ['Compressor (Hz)', 'Ventilator (toeren per minuut)', 'Koudecircuit (°C)', 'Druk (kPa)']);
+  assert.match(page.elements.note.textContent, /^Aurora III geeft de druk door/);
+
+  const other = await openPage({ records: records.map(({ at, values: { compressor, discharge } }) => ({ at, values: { compressor, fan: [40, 41, 42], discharge } })), now });
+  assert.deepEqual(titles(other), ['Compressor en ventilator (Hz)']);
+  other.elements.views.children.find((button) => button.dataset.view === 'refrigerant').onclick();
+  assert.match(other.elements.note.textContent, /^Condensatie/);
+});
+
+test('a telephone: the numbers on the axis of the pressure are completely visible', async () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const records = Array.from({ length: 300 }, (_, i) => ({
+    at: now - 2 * MINUTE - (i + 1) * 5 * MINUTE, values: { highPressure: [2400, 2500, 2600], lowPressure: [700, 700, 700] },
+  }));
+  const page = await openPage({ records, now }, 'rpm', 310);
+  page.elements.views.children.find((button) => button.dataset.view === 'refrigerant').onclick();
+  const labels = findAll(page.elements.stack, (node) => node.attributes?.['text-anchor'] === 'end' && /^\d\.\d{3}$/.test(node.textContent));
+  assert.ok(labels.length);
+  // In the browser a number of this length is 31.3 pixels wide
+  labels.forEach((label) => assert.ok(Number(label.attributes.x) >= 32, `${label.textContent} ends at ${label.attributes.x}`));
 });
 
 test('every colour of the page has a value for the light and for the dark setting', () => {

@@ -428,6 +428,7 @@
     },
     "notes": {
       "refrigerant": "Condensation and evaporation are the saturation temperatures at high and low pressure. Through Modbus, Aurora I and II report these temperatures, not the pressure.",
+      "pressure": "Aurora III reports the pressure. Its scale has not been confirmed by a measurement yet: use the lines for the trend, not for the exact value.",
       "control": "The heating curve and the correction with its P and I parts are only available with positional control.",
       "costs": "The costs are the consumption times the price at that moment."
     },
@@ -451,6 +452,8 @@
       "suction": "Suction gas",
       "evaporation": "Evaporation",
       "outerCoil": "Outdoor coil",
+      "highPressure": "High pressure",
+      "lowPressure": "Low pressure",
       "eev": "EEV",
       "evi": "EVI",
       "curve": "Heating curve",
@@ -466,7 +469,10 @@
       "control": "Supply according to the control (°C)",
       "correction": "Correction of the heating curve (°C)",
       "frequency": "Compressor and fan (Hz)",
+      "compressor": "Compressor (Hz)",
+      "fan": "Fan (revolutions per minute)",
       "refrigerant": "Refrigerant circuit (°C)",
+      "pressure": "Pressure (kPa)",
       "valves": "Expansion valves (steps)",
       "power": "Power (kW)",
       "cop": "COP",
@@ -477,6 +483,7 @@
     },
     "units": {
       "steps": "steps",
+      "rpm": "rpm",
       "perHour": "per hour",
       "perKwh": "per kWh"
     },
@@ -635,7 +642,23 @@
         "L33": "Power of electric pipe heater 1",
         "L34": "Power of electric pipe heater 2",
         "L35": "Power of the electric heater, heating",
-        "L36": "Power of the external water pump"
+        "L36": "Power of the external water pump",
+        "4-2100": "Operating mode",
+        "4-2101": "Zones on/off",
+        "4-2102": "Hot water function",
+        "4-2103.3": "Forced electric backup heater",
+        "4-2103.4": "Silent mode",
+        "4-2103.6": "Disinfection function",
+        "4-2105": "Set temperature, hot water",
+        "4-2106": "Zone 1, set temperature, cooling",
+        "4-2107": "Zone 1, set temperature, heating",
+        "4-2108": "Zone 1, set temperature, cooling in automatic mode",
+        "4-2109": "Zone 1, set temperature, heating in automatic mode",
+        "4-2110": "Zone 2, set temperature, cooling",
+        "4-2111": "Zone 2, set temperature, heating",
+        "4-2112": "Zone 2, set temperature, cooling in automatic mode",
+        "4-2113": "Zone 2, set temperature, heating in automatic mode",
+        "4-2114": "Set room temperature"
       },
       "options": {
         "offOn": {
@@ -693,6 +716,23 @@
           "1": "continuous",
           "2": "at intervals",
           "3": "on temperature difference"
+        },
+        "hvacMode": {
+          "0": "off",
+          "1": "cooling",
+          "2": "heating",
+          "4": "automatic"
+        },
+        "zones": {
+          "0": "all zones off",
+          "1": "zone 1 on",
+          "2": "zone 2 on",
+          "3": "both zones on"
+        },
+        "silent": {
+          "0": "off",
+          "1": "level 1",
+          "2": "level 2"
         }
       }
     }

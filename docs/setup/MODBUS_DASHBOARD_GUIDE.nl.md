@@ -45,10 +45,10 @@ Als een poort al in gebruik is, pas dan **Poort live monitoring** aan, sla de in
 | `/live` | **Categorieënoverzicht** | Alle actieve Homey capabilities gegroepeerd per categorie. | ✓ | ✓ |
 | `/expert` | **Expert Registerweergave** | Overzicht van alle Modbus-registers met lees- en schrijftools. | ✓ | ✓ |
 | `/changelog` | **Registerwijzigingen** | Logboek van recente registerwijzigingen en polladviezen. | ✓ | ✓ |
-| `/grafieken` | **Grafieken** | Meetwaarden van de laatste 31 dagen met zoomen, totalen per periode en per dag, en opslaan als CSV. | ✓ | — |
+| `/grafieken` | **Grafieken** | Meetwaarden van de laatste 31 dagen met zoomen, totalen per periode en per dag, en opslaan als CSV. | ✓ | ✓ |
 | `/heating-curve` | **Stooklijneditor** | Visuele simulator en editor voor een eigen lineaire stooklijn (curve slope & offset). | ✓ | — |
 
-### Grafieken (Aurora I/II)
+### Grafieken (Aurora I/II en Aurora III)
 
 De pagina `/grafieken` toont wat de app zelf heeft opgenomen, met een punt per 5 minuten.
 
@@ -58,13 +58,16 @@ De pagina `/grafieken` toont wat de app zelf heeft opgenomen, met een punt per 5
   instellingen van beide momenten naast elkaar.
 - De knoppen boven de grafiek zijn gewijzigde instellingen. Kies er een om de periode ervoor en erna te vergelijken:
   even lange periodes van hooguit 3 dagen.
-- De lijst **Gewijzigde instellingen** noemt de oude en nieuwe waarde en wie de wijziging deed. De app volgt 57
-  instellingen die zij regelmatig leest; de overige P-waarden staan niet in de lijst.
+- De lijst **Gewijzigde instellingen** noemt de oude en nieuwe waarde en wie de wijziging deed. De app volgt de
+  instellingen die zij regelmatig leest: 57 bij Aurora I/II en 16 bij Aurora III. De overige P-waarden staan niet in de
+  lijst.
 - De tijd in de lijst is het moment waarop de app de wijziging zag. Een wijziging op het bedieningspaneel verschijnt
   binnen ongeveer 5 minuten, een wijziging terwijl de app uit stond zodra er weer verbinding is.
 - Automatische aanpassingen van de ingestelde temperatuur zijn eerst verborgen; met een vinkje maakt u ze zichtbaar.
 - Zoek een instelling op nummer, naam of adres om haar verloop onder de grafieken te zien, hooguit vier tegelijk.
 - Onder **Zelf reeksen kiezen** staan alleen de meetwaarden die uw warmtepomp levert.
+- Aurora III geeft de ventilator in toeren per minuut en de druk in kPa. De schaal van de druk is nog niet met een
+  meting bevestigd: gebruik die lijnen voor het verloop, niet voor de precieze waarde.
 - De COP van een periode is de som van de warmte gedeeld door de som van de stroom. In de lijn staat alleen een COP
   als er in dat punt minstens 20 Wh stroom is gebruikt.
 - Stond Homey of de app uit, dan blijft er een gat. **Gemeten** geeft aan welk deel van de tijd is gemeten.

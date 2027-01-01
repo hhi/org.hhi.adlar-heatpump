@@ -12,6 +12,7 @@ const { test } = require('node:test');
 
 const { MAX_SETTING_CHANGES, SettingsHistory } = require('../../.homeybuild/lib/shared/settings-history');
 const { ADLAR2_RECORDED_SETTINGS, describeSettings } = require('../../.homeybuild/lib/modbus/protocol/recorded-settings');
+const aurora3 = require('../../.homeybuild/lib/aurora3/protocol/recorded-settings');
 const { ADLAR2_WATCHED_SETTING_REGISTERS } = require('../../.homeybuild/lib/modbus/protocol/watched-registers');
 const registers = require('../../.homeybuild/lib/modbus/protocol/adlar-modbus-registers');
 
@@ -347,10 +348,15 @@ test('every recorded setting is read regularly and has a name, and values have t
   const { settings } = overviewOf(Object.fromEntries([...ADLAR2_RECORDED_SETTINGS].map((address) => [address, 0])));
   assert.equal(settings.length, 57);
   assert.equal(new Set(settings.map(({ code }) => code)).size, 57);
+  const aurora3Settings = aurora3.describeSettings({
+    values: new Map([...aurora3.ADLAR3_RECORDED_SETTINGS].map((address) => [address, { value: 0, since: START }])), changes: [],
+  }).settings;
+  assert.equal(new Set(aurora3Settings.map(({ code }) => code)).size, 16);
+  const every = [...settings, ...aurora3Settings];
   for (const language of ['en', 'nl', 'de', 'fr']) {
     const { names, options, origins } = JSON.parse(fs.readFileSync(path.join(__dirname, `../../locales/${language}.json`), 'utf8')).charts.settings;
-    assert.deepEqual(Object.keys(names).sort(), settings.map(({ code }) => code).sort(), language);
-    assert.deepEqual(Object.keys(options).sort(), [...new Set(settings.map((setting) => setting.options).filter(Boolean))].sort(), language);
+    assert.deepEqual(Object.keys(names).sort(), every.map(({ code }) => code).sort(), language);
+    assert.deepEqual(Object.keys(options).sort(), [...new Set(every.map((setting) => setting.options).filter(Boolean))].sort(), language);
     for (const origin of ['flow', 'capability', 'adaptive', 'dashboard', 'settings', 'app', 'pump-adjusted', 'external', 'external-offline']) {
       assert.ok(origins[origin], `${language} ${origin}`);
     }
@@ -376,4 +382,22 @@ test('every recorded setting is read regularly and has a name, and values have t
   assert.deepEqual(changes, [{
     time: START, code: '0x0302', from: null, to: 50, origin: 'flow',
   }]);
+});
+
+test('Aurora III: register 4-2103 gives three settings, and only the ones that changed are listed', () => {
+  assert.equal(aurora3.ADLAR3_RECORDED_SETTINGS.has(2104), false, 'reserved');
+
+  const change = (address, from, to) => ({
+    time: START, address, from, to, origin: 'external',
+  });
+  const { settings, changes } = aurora3.describeSettings({
+    values: new Map([[2103, 0x0068], [2110, 0x10000 - 15]].map(([address, value]) => [address, { value, since: START }])),
+    changes: [change(2103, null, 0x0020), change(2103, 0x0020, 0x0068), change(2103, 0x0068, 0x0069), change(2110, 180, 0x10000 - 15), change(9999, 1, 2)],
+  });
+  assert.deepEqual(settings.map(({ code, value, options }) => [code, value, options]), [
+    ['4-2103.3', 1, 'offOn'], ['4-2103.4', 2, 'silent'], ['4-2103.6', 1, 'offOn'], ['4-2110', -1.5, null],
+  ]);
+  assert.deepEqual(changes.map(({ code, from, to }) => [code, from, to]), [
+    ['4-2103.3', null, 0], ['4-2103.4', null, 2], ['4-2103.6', null, 0], ['4-2103.3', 0, 1], ['4-2103.6', 0, 1], ['4-2110', 18, -1.5],
+  ]);
 });

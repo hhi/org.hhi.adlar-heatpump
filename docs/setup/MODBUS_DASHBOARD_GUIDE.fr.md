@@ -45,10 +45,10 @@ Si un port est déjà utilisé, modifiez le **Port de la surveillance en direct*
 | `/live` | **Capacités par catégorie** | Toutes les capacités Homey actives regroupées par catégorie. | ✓ | ✓ |
 | `/expert` | **Vue expert des registres** | Tableau complet des registres Modbus avec outils de lecture et d'écriture. | ✓ | ✓ |
 | `/changelog` | **Journal des registres** | Historique des modifications de registres et conseils d'interrogation. | ✓ | ✓ |
-| `/grafieken` | **Graphiques** | Valeurs mesurées des 31 derniers jours avec zoom, totaux par période et par jour, et enregistrement en CSV. | ✓ | — |
+| `/grafieken` | **Graphiques** | Valeurs mesurées des 31 derniers jours avec zoom, totaux par période et par jour, et enregistrement en CSV. | ✓ | ✓ |
 | `/heating-curve` | **Éditeur de courbe de chauffe** | Simulateur et outil de configuration pour courbes personnalisées. | ✓ | — |
 
-### Graphiques (Aurora I/II)
+### Graphiques (Aurora I/II et Aurora III)
 
 La page `/grafieken` montre ce que l’application a enregistré elle-même, avec un point toutes les 5 minutes.
 
@@ -60,13 +60,16 @@ La page `/grafieken` montre ce que l’application a enregistré elle-même, ave
 - Les boutons au-dessus du graphique sont des réglages modifiés. Choisissez-en un pour comparer la période avant et
   après : des périodes de même durée, 3 jours au maximum.
 - La liste **Réglages modifiés** indique l’ancienne et la nouvelle valeur et l’auteur de la modification.
-  L’application suit 57 réglages qu’elle lit régulièrement ; les autres valeurs P ne figurent pas dans la liste.
+  L’application suit les réglages qu’elle lit régulièrement : 57 pour Aurora I/II et 16 pour Aurora III. Les autres
+  valeurs P ne figurent pas dans la liste.
 - L’heure dans la liste est le moment où l’application a vu la modification. Une modification sur le panneau de
   commande apparaît en 5 minutes environ, une modification pendant l’arrêt de l’application dès que la connexion est
   rétablie.
 - Les ajustements automatiques de la température de consigne sont d’abord masqués ; une case à cocher les affiche.
 - Cherchez un réglage par numéro, nom ou adresse pour voir son évolution sous les graphiques, quatre au maximum.
 - **Choisir les séries** ne propose que les valeurs fournies par votre pompe à chaleur.
+- Aurora III transmet le ventilateur en tours par minute et la pression en kPa. L’échelle de la pression n’a pas encore
+  été confirmée par une mesure : utilisez ces courbes pour l’évolution, pas pour la valeur exacte.
 - Le COP d’une période est la somme de la chaleur divisée par la somme de l’électricité. La ligne n’indique un COP que
   si au moins 20 Wh d’électricité ont été consommés dans ce point.
 - Si Homey ou l’application était arrêté, il reste un trou. **Mesuré** indique la part du temps qui a été mesurée.

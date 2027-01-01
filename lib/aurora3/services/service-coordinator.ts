@@ -17,6 +17,7 @@ import {
   ModbusBlockError, ModbusResponseMismatchError, ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode,
 } from '../protocol/modbus-tcp-service';
 import { DeviceFeature } from '../protocol/modbus-runtime-service';
+import type { RecordedRegisterConfig } from '../../modbus/protocol/modbus-tcp-service';
 import { RollingCOPCalculator } from '../../shared/services/rolling-cop-calculator';
 import { type BuildingProfileType } from '../../shared/adaptive/building-model-learner';
 import { formatDayMonthTime, nextLocalMidnight, resolveHomeyTimezone } from '../../shared/utils/time-format';
@@ -34,6 +35,10 @@ export interface ServiceCoordinatorOptions {
   /** Waarschuwingen (niveau WARN), zoals een verworpen Modbus-antwoord */
   warn?: (message: string, ...args: unknown[]) => void;
   onSnapshot?: (snapshot: DataSnapshot) => void;
+  /** Used energy, and its costs when the price is known (v3.20.0) */
+  onEnergy?: (energyKwh: number, cost: number | null) => void;
+  /** Every value of a setting that is read or written, for the history */
+  onSettingValue?: RecordedRegisterConfig['onValue'];
 }
 
 export interface ServiceInitializationResult {
@@ -86,6 +91,8 @@ export class ServiceCoordinator {
 
   // Dashboard snapshot callback (ADR-041a)
   private readonly onSnapshot?: (snapshot: DataSnapshot) => void;
+  private readonly onEnergy?: ServiceCoordinatorOptions['onEnergy'];
+  private readonly onSettingValue?: ServiceCoordinatorOptions['onSettingValue'];
 
   // Event handler references (prevent memory leaks)
   private onHealthDegradedHandler?: (data: { capability: string; healthData: unknown }) => void;
@@ -100,6 +107,8 @@ export class ServiceCoordinator {
     this.logger = options.logger || (() => {});
     this.warn = options.warn || this.logger;
     this.onSnapshot = options.onSnapshot;
+    this.onEnergy = options.onEnergy;
+    this.onSettingValue = options.onSettingValue;
 
     this._initializeServices();
     this._setupEventHandlers();
@@ -147,6 +156,7 @@ export class ServiceCoordinator {
     this.capabilityHealth = new CapabilityHealthService(opts);
     this.energyTracking = new EnergyTrackingService({
       ...opts,
+      onEnergy: this.onEnergy,
       readInternalPower: () => {
         const snapshot = this.getCurrentSnapshot();
         const timestamp = this._lastSuccessfulFastPollAt;
@@ -193,6 +203,7 @@ export class ServiceCoordinator {
           maxReconnects: 0,
         },
         timerProvider,
+        onSettingValue: this.onSettingValue,
       }),
       onData: this._handleModbusData.bind(this),
       onConnected: this._handleConnected.bind(this),

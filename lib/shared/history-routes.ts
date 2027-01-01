@@ -48,6 +48,14 @@ export interface SettingsOverview {
   changes: Array<{ time: number; code: string; from: number | null; to: number; origin: string }>;
 }
 
+/** What differs on the page per type of heat pump */
+export interface HistoryPage {
+  /** Live monitoring has a page for the heating curve */
+  hasHeatingCurve: boolean;
+  /** Aurora III reports the speed of the fan, the others its frequency */
+  fanUnit: 'Hz' | 'rpm';
+}
+
 /** The heat pump of which the page shows the values */
 export interface HistorySource {
   name(): string;
@@ -77,6 +85,7 @@ export async function serveHistory(
   url: string,
   publicDir: string,
   source: HistorySource | null,
+  page: HistoryPage,
 ): Promise<boolean> {
   if (Object.prototype.hasOwnProperty.call(FILES, url)) {
     const [name, type] = FILES[url];
@@ -84,7 +93,10 @@ export async function serveHistory(
     res.writeHead(200, {
       'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
     });
-    res.end(type === 'text/html' ? withDashboardFavicon(content.toString('utf8')) : content);
+    if (type === 'text/html') {
+      const html = withDashboardFavicon(content.toString('utf8'));
+      res.end(page.hasHeatingCurve ? html : html.replace(/\s*<a href="\/heating-curve">.*?<\/a>/, ''));
+    } else res.end(content);
     return true;
   }
 
@@ -99,6 +111,7 @@ export async function serveHistory(
       timeZone: source?.timeZone() ?? 'UTC',
       values: HISTORY_VALUES,
       totals: HISTORY_TOTALS,
+      fanUnit: page.fanUnit,
     });
     return true;
   }

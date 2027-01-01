@@ -22,7 +22,7 @@ import {
 import parameterBankTexts from '../protocol/parameter-bank-texts';
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
-import { HistorySource, serveHistory } from '../../shared/history-routes';
+import { HistoryPage, HistorySource, serveHistory } from '../../shared/history-routes';
 import { DataSnapshot } from '../protocol/adlar2-modbus-service';
 import { ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
 import {
@@ -150,6 +150,8 @@ export interface DashboardServiceOptions {
 
 /** Scripts of the pages, in public/. */
 const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js', '/response-stats.js']);
+
+const HISTORY_PAGE: HistoryPage = { hasHeatingCurve: true, fanUnit: 'Hz' };
 
 /** Routes that write to the heat pump: these require the access code of the device. */
 const WRITE_ROUTES = new Set(['/api/write', '/api/expert/write', '/api/set-diy-curve']);
@@ -533,7 +535,7 @@ export class DashboardService {
     }
 
     // ADR-073: charts of the last 31 days
-    if (method === 'GET' && await serveHistory(req, res, url, this.publicDir, this.historySource)) return;
+    if (method === 'GET' && await serveHistory(req, res, url, this.publicDir, this.historySource, HISTORY_PAGE)) return;
 
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not Found');

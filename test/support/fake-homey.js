@@ -220,7 +220,7 @@ function startModbusServer(registers) {
         const bytes = code <= 2 ? Math.ceil(data.readUInt16BE(at + 10) / 8) : data.readUInt16BE(at + 10) * 2;
         const values = Buffer.alloc(bytes);
         const first = data.readUInt16BE(at + 8);
-        if (code === 3) for (let i = 0; i < bytes / 2; i++) values.writeUInt16BE(registers.get(first + i) ?? 0, i * 2);
+        if (code === 3 || code === 4) for (let i = 0; i < bytes / 2; i++) values.writeUInt16BE(registers.get(first + i) ?? 0, i * 2);
         if (code === 6) registers.set(first, data.readUInt16BE(at + 10));
         const body = code <= 4 ? Buffer.concat([Buffer.from([code, bytes]), values]) : data.subarray(at + 7, at + 12);
         const header = Buffer.from(data.subarray(at, at + 7));

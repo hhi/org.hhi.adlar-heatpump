@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Recording on the real Aurora I/II device: the setting, restarting, deleting, and the totals next to the counters.
+ * Recording on the real devices of Aurora I/II and III: the setting, restarting, deleting, and the totals next to the counters.
  */
 
 const assert = require('node:assert/strict');
@@ -191,6 +191,102 @@ test('an indoor temperature that stays the same for 24 hours becomes a gap, also
   assert.equal(await recorded(24.1), null);
   assert.equal(await recorded(24.1, 20.5), null, 'the same value again is not a change');
   assert.equal(await recorded(24.1, 20.7), 20.7, 'recording goes on with a new value');
+});
+
+test('Aurora III: the values of its registers, the changed settings with who did it, and nothing left after deleting', async () => {
+  const id = 'intelligent-heatpump-aurora3';
+  const [FUNCTIONS, HOT_WATER, HEATING] = [2103, 2105, 2107];
+  const others = all(); // of the devices in the tests before this one
+  const own = () => all().filter((name) => !others.includes(name));
+  const registers = [
+    [38, 0], [42, 300], [43, 355], [46, 487], [49, 0x10000 - 72], [50, 0x10000 - 55], [52, 711], [53, 34], [62, 63], [64, 12],
+    [70, 210], [71, 95], [72, 655], [78, 52], [79, 51], [86, 2410], [87, 735],
+    [2100, 2], [2101, 1], [2102, 1], [FUNCTIONS, 0x0040], [HOT_WATER, 500], [HEATING, 363], [2114, 205],
+  ];
+  registers.forEach(([address, value]) => fake.registers.set(address, value));
+  const saved = await fake.stopDevice(await fake.startDevice(id));
+  Object.assign(saved.settings, { poll_medium_s: 1, poll_fast_s: 1 });
+  let device = await fake.startDevice(id, saved);
+  const base = () => `http://127.0.0.1:${device.homey.app.aurora3Dashboard.listeningPort}`;
+  const read = async () => (await fetch(`${base()}/api/history/settings`)).json();
+  const changes = async (count) => {
+    for (let wait = 0; wait < 200 && (await read()).changes.length < count; wait++) await sleep(25);
+    return (await read()).changes.map(({
+      code, from, to, origin,
+    }) => [code, from, to, origin]);
+  };
+  for (let wait = 0; wait < 200 && (await read()).settings.length < 16; wait++) await sleep(25);
+  assert.deepEqual((await read()).settings.map(({ code, value, unit }) => [code, value, unit]), [
+    ['4-2100', 2, ''], ['4-2101', 1, ''], ['4-2102', 1, ''], ['4-2103.3', 0, ''], ['4-2103.4', 0, ''], ['4-2103.6', 1, ''], ['4-2105', 50, '°C'], ['4-2106', 0, '°C'],
+    ['4-2107', 36.3, '°C'], ['4-2108', 0, '°C'], ['4-2109', 0, '°C'], ['4-2110', 0, '°C'], ['4-2111', 0, '°C'], ['4-2112', 0, '°C'], ['4-2113', 0, '°C'], ['4-2114', 20.5, '°C'],
+  ]);
+
+  // The file has what the registers say, in the units of the page
+  const { HISTORY_VALUES } = require('../../.homeybuild/lib/shared/measurement-history');
+  const { SENSOR_REGISTERS } = require('../../.homeybuild/lib/aurora3/protocol/adlar3-modbus-registers');
+  const expectedValues = [
+    ['outdoor', 'ambientTemp'], ['supply', 'outletWaterTemp'], ['return', 'inletWaterTemp'], ['dhw', 'dhwTankTemp'],
+    ['compressor', 'compressorRunningFreq'], ['compressorTarget', 'compressorTargetFreq'], ['fan', 'fanSpeed'], ['flow', 'waterFlow'],
+    ['pumpPwm', 'pumpPwmOutput'], ['discharge', 'dischargeTemp'], ['suction', 'suctionTemp'], ['eev', 'mainEevOpenDegree'],
+    ['evi', 'auxEevOpenDegree'], ['outerCoil', 'outdoorCoilTemp'], ['highPressure', 'highPressure'], ['lowPressure', 'lowPressure'],
+  ];
+  const last = (content, value) => column(content, HISTORY_VALUES[value][0]).at(-1);
+  let content;
+  for (let wait = 0; wait < 200; wait++) {
+    content = Buffer.from(await (await fetch(`${base()}/api/history`)).arrayBuffer());
+    if (![undefined, -32768].includes(last(content, 'highPressure'))) break;
+    await sleep(25);
+  }
+  for (const [value, name] of expectedValues) {
+    const { address, multiply, dataType } = SENSOR_REGISTERS[name];
+    const raw = fake.registers.get(address);
+    let expected = (dataType === 'S16' && raw > 0x7FFF ? raw - 0x10000 : raw) * multiply;
+    if (value === 'flow') expected = (expected * 1000) / 60;
+    assert.equal(last(content, value), Math.round(expected * HISTORY_VALUES[value][1]), `${value} from ${address}`);
+  }
+  assert.deepEqual([last(content, 'fan'), last(content, 'highPressure')], [6550, 2410]);
+  assert.equal(last(content, 'condensation'), -32768, 'Aurora III has no saturation temperatures');
+
+  const expected = [];
+  const run = (card, args) => device.homey.flow.getActionCard(card).run({ device, ...args });
+  await run('modbus_write_register_aurora3', { address: '2105', value: 520 });
+  expected.push(['4-2105', 50, 52, 'flow']);
+  await device.triggerCapabilityListener('adlar_silent_mode', '1');
+  expected.push(['4-2103.4', 0, 1, 'capability']);
+  const post = (url, body) => fetch(`${base()}${url}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-adlar-access-code': device.getSetting('dashboard_access_code') },
+    body: JSON.stringify(body),
+  });
+  assert.equal((await post('/api/control', { capability: 'adlar_backup_heater_forced', value: true })).status, 200);
+  expected.push(['4-2103.3', 0, 1, 'dashboard']);
+  assert.equal((await post('/api/expert/write', { address: HEATING, rawValue: 400, isCoil: false })).status, 200);
+  expected.push(['4-2107', 36.3, 40, 'dashboard']);
+  assert.deepEqual(await changes(4), expected);
+  await sleep(300); // reading the same values back is not another change
+  assert.deepEqual(await changes(4), expected);
+
+  // The control panel changes two settings in one register, and a reserved bit
+  fake.registers.set(FUNCTIONS, 0x0081);
+  expected.push(['4-2103.3', 1, 0, 'external'], ['4-2103.4', 1, 0, 'external'], ['4-2103.6', 1, 0, 'external']);
+  assert.deepEqual(await changes(7), expected);
+
+  const stopped = await fake.stopDevice(device);
+  fake.registers.set(2114, 215);
+  device = await fake.startDevice(id, stopped);
+  expected.push(['4-2114', 20.5, 21.5, 'external-offline']);
+  assert.deepEqual(await changes(8), expected);
+
+  assert.equal(own().length, 2);
+  await device.userSaves({ record_history: false });
+  assert.deepEqual(own(), []);
+  assert.equal((await fetch(`${base()}/api/history`)).status, 503);
+  await device.userSaves({ record_history: true });
+  assert.ok(own().length >= 1);
+  await device.onDeleted();
+  await fake.stopDevice(device);
+  assert.deepEqual(all(), others, 'its own files are gone, those of other devices stay');
+  fake.registers.clear();
 });
 
 // eslint-disable-next-line mocha/handle-done-callback
