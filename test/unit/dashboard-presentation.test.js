@@ -73,4 +73,18 @@ for (const kind of ['modbus', 'aurora3', 'tuya']) {
     const overview = await request('/');
     assert.match(overview.body, /href="\/favicon.png"/);
   });
+
+  test(`${kind}: every page shows the version of the app and can load the shared bar`, async () => {
+    const { version } = JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8'));
+    for (const url of ['/', '/interactive', '/live', '/expert', '/changelog', '/grafieken', '/processchema', ...(kind === 'aurora3' ? [] : ['/heating-curve'])]) {
+      const page = await request(url);
+      assert.equal(page.status, 200, url);
+      assert.ok(page.body.includes(`<meta name="app-version" content="${version}">`), url);
+      for (const [, file] of page.body.matchAll(/(?:href|src)="(\/[^"]+\.(?:css|js))"/g)) {
+        const answer = await request(file);
+        assert.equal(answer.status, 200, `${url} ${file}`);
+        assert.match(answer.headers['content-type'], file.endsWith('.css') ? /^text\/css/ : /^text\/javascript/, `${url} ${file}`);
+      }
+    }
+  });
 }

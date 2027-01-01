@@ -1,4 +1,4 @@
-/* global document, window, localStorage */
+/* global document, window */
 /* eslint-disable no-use-before-define, max-len */
 
 'use strict';
@@ -1470,18 +1470,6 @@
   }
 
   function wireToolbar() {
-    const savedTheme = localStorage.getItem('adlar-schema-theme') || 'auto';
-    document.documentElement.setAttribute('data-theme', savedTheme);
-    document.querySelectorAll('[data-set-theme]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-set-theme') === savedTheme);
-      btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-set-theme');
-        document.documentElement.setAttribute('data-theme', mode);
-        localStorage.setItem('adlar-schema-theme', mode);
-        document.querySelectorAll('[data-set-theme]').forEach((b) => b.classList.toggle('active', b === btn));
-      });
-    });
-
     document.querySelectorAll('[data-set-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         currentMode = btn.getAttribute('data-set-mode');
@@ -1504,29 +1492,15 @@
         fetch('/api/snapshot'),
         fetch('/api/capabilities'),
       ]);
-      const dot = document.getElementById('conn-dot');
-      const lbl = document.getElementById('conn-label');
-      if (snapRes.status === 204 || !snapRes.ok) {
-        if (dot) dot.className = 'degraded';
-        if (lbl) lbl.textContent = 'Wachten op eerste meting';
-        return;
-      }
+      if (snapRes.status === 204 || !snapRes.ok) return;
       const snap = await snapRes.json();
       const caps = capRes.ok ? await capRes.json() : [];
-      const q = snap?.diagnostics?.connectionQuality || 'online';
-      if (dot) dot.className = q;
-      if (lbl) lbl.textContent = q === 'online' ? 'Verbonden · Live (5 s)' : `Status: ${q}`;
-      if (lbl && currentMode === 'demo') lbl.textContent = 'Voorbeelddata · Demo';
-
       lastLiveVm = normalizeModbus(mountedDriver, snap, caps);
       if (currentMode === 'live') {
         update(lastLiveVm);
       }
     } catch {
-      const dot = document.getElementById('conn-dot');
-      const lbl = document.getElementById('conn-label');
-      if (dot) dot.className = 'offline';
-      if (lbl) lbl.textContent = 'Verbinding verbroken';
+      // The bar at the top shows the connection; the next attempt follows
     }
   }
 

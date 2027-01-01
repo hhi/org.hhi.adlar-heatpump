@@ -69,8 +69,8 @@ in `lib/shared/history-routes.ts`; de drie dashboards delen ze.
    20 Wh stroom per punt; daaronder zegt het getal niets.
 6. **Een reeks die de warmtepomp niet levert, ontbreekt in de keuze.** Een gat blijft een gat, en elke periode
    vermeldt welk deel gemeten is.
-7. **Licht en donker volgen het apparaat**, zoals op de andere pagina's. De lijnkleuren hebben per stand een eigen
-   waarde, gecontroleerd op contrast en kleurenblindheid; wijzig ze niet los van elkaar.
+7. **Licht en donker volgen de keuze in de balk rechtsboven**, zoals op de andere pagina's. De lijnkleuren hebben
+   per stand een eigen waarde, gecontroleerd op contrast en kleurenblindheid; wijzig ze niet los van elkaar.
 
 ## 6. Gewijzigde instellingen
 

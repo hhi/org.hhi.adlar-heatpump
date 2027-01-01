@@ -8,17 +8,18 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
   <!-- PAGE_STYLE -->
   <link rel="stylesheet" href="/dashboard.css">
+  <link rel="stylesheet" href="/styles/page-bar.css">
+  <script src="/page-bar.js"></script>
   <script src="/schema-renderer.js" defer></script>
   <script src="/access-code.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
-<body data-page="dashboard">
+<body data-page="dashboard" data-connection="page">
   <nav id="nav" aria-label="Dashboard"></nav>
   <main>
-    <div class="heading"><div><h1 id="title"></h1><p id="device-name" class="subtitle"></p></div><div id="connection" class="status-connection"></div></div>
+    <div class="heading"><div><h1 id="title"></h1><p id="device-name" class="subtitle"></p></div></div>
     <div class="selectors">
       <label id="language-label" for="language"></label><select id="language"><option value="nl">Nederlands</option><option value="en">English</option></select></div>
-    <p id="freshness" class="muted"></p>
     <p id="alarm" role="alert" hidden></p>
     <p id="error" role="alert" hidden></p>
     <div id="toolbar"></div>

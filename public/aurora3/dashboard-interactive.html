@@ -92,6 +92,8 @@
     nav a.active { background: #e0f2fe; color: #0284c7; border-color: #0284c7; }
   }
 </style>
+<link rel="stylesheet" href="/styles/page-bar.css">
+<script src="/page-bar.js"></script>
 </head>
 <body>
 
@@ -108,9 +110,7 @@
 <p class="subtitle">Adlar Castra / Aurora III &mdash; lees &amp; schrijf veilige gebruikerssetpoints</p>
 
 <div class="status-bar">
-  <span class="dot" id="dot"></span>
   <span id="status-text">Ophalen&hellip;</span>
-  <span style="margin-left:auto;font-size:0.75rem;" id="last-update"></span>
 </div>
 
 <!-- Live overzicht -->
@@ -412,7 +412,6 @@ function fmt(v, decimals = 1) {
 }
 
 async function refresh() {
-  const dot = document.getElementById('dot');
   const statusText = document.getElementById('status-text');
   try {
     const r = await fetch('/api/snapshot');
@@ -420,9 +419,7 @@ async function refresh() {
     if (!r.ok) throw new Error(r.statusText);
     const d = await r.json();
 
-    dot.className = 'dot ok';
-    statusText.textContent = 'Verbonden';
-    document.getElementById('last-update').textContent = 'Bijgewerkt: ' + new Date().toLocaleTimeString('nl-NL');
+    statusText.textContent = '';
 
     const sensors  = d.sensors  ?? {};
     const control  = d.control  ?? {};
@@ -445,8 +442,7 @@ async function refresh() {
     opt2.textContent = opt2.disabled ? 'Niveau 2 (alleen R290)' : 'Niveau 2';
     updateControl('s-backup', 'cur-backup', control.backupHeaterForced, onOff);
   } catch (e) {
-    dot.className = 'dot';
-    statusText.textContent = 'Geen verbinding: ' + e.message;
+    statusText.textContent = 'Ophalen mislukt: ' + e.message;
   }
 }
 

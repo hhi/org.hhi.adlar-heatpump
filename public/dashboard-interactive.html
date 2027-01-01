@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adlar Aurora II — Interactief Dashboard</title>
 <link rel="stylesheet" href="/styles/dashboard-interactive.css">
+<link rel="stylesheet" href="/styles/page-bar.css">
+<script src="/page-bar.js"></script>
 </head>
 <body>
 
@@ -22,9 +24,7 @@
 <p class="subtitle">Adlar Castra / Aurora II &mdash; lees &amp; schrijf gebruikerssetpoints</p>
 
 <div class="status-bar">
-  <span class="dot" id="dot"></span>
   <span id="status-text">Ophalen&hellip;</span>
-  <span style="margin-left:auto;font-size:0.75rem;" id="last-update"></span>
 </div>
 
 <!-- Live overzicht -->
@@ -139,7 +139,7 @@
   <div class="write-card">
     <label>Hoofdschakelaar</label>
     <div class="write-row">
-      <select id="i-switch" style="flex:1;background:#0f1117;border:1px solid #374151;border-radius:6px;color:#f1f5f9;padding:0.5rem 0.75rem;font-size:0.9rem;">
+      <select id="i-switch">
         <option value="1">Aan</option>
         <option value="0">Uit</option>
       </select>
@@ -151,7 +151,7 @@
   <div class="write-card">
     <label>Gebruikersmodus</label>
     <div class="write-row">
-      <select id="i-mode" style="flex:1;background:#0f1117;border:1px solid #374151;border-radius:6px;color:#f1f5f9;padding:0.5rem 0.75rem;font-size:0.9rem;">
+      <select id="i-mode">
         <option value="0">Standaard</option>
         <option value="1">Krachtig</option>
         <option value="2">Stil</option>
@@ -289,7 +289,6 @@ function fmt(v, decimals = 1) {
 }
 
 async function refresh() {
-  const dot = document.getElementById('dot');
   const statusText = document.getElementById('status-text');
   try {
     const r = await fetch('/api/snapshot');
@@ -297,9 +296,7 @@ async function refresh() {
     if (!r.ok) throw new Error(r.statusText);
     const d = await r.json();
 
-    dot.className = 'dot ok';
-    statusText.textContent = 'Verbonden';
-    document.getElementById('last-update').textContent = 'Bijgewerkt: ' + new Date().toLocaleTimeString('nl-NL');
+    statusText.textContent = '';
 
     const sensors  = d.sensors  ?? {};
     const control  = d.control  ?? {};
@@ -313,8 +310,7 @@ async function refresh() {
     setSelectIfUnchanged('i-switch', control.on == null ? null : (control.on ? '1' : '0'));
     setSelectIfUnchanged('i-mode',   control.userMode != null ? String(control.userMode) : null);
   } catch (e) {
-    dot.className = 'dot';
-    statusText.textContent = 'Geen verbinding: ' + e.message;
+    statusText.textContent = 'Ophalen mislukt: ' + e.message;
   }
 }
 

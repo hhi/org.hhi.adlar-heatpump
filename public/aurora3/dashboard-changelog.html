@@ -125,6 +125,8 @@
     nav a.active { background: #e0f2fe; color: #0284c7; border-color: #0284c7; }
   }
 </style>
+<link rel="stylesheet" href="/styles/page-bar.css">
+<script src="/page-bar.js"></script>
 </head>
 <body>
 <nav>
@@ -220,7 +222,7 @@
         isFirstLoad = false;
 
         const ts = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        document.getElementById('last-load').textContent = `Bijgewerkt om ${ts}`;
+        document.getElementById('last-load').textContent = `Lijst geladen om ${ts}`;
       })
       .catch(e => {
         document.getElementById('sections').innerHTML =

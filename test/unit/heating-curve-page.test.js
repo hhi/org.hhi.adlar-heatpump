@@ -54,7 +54,7 @@ function open({ cache, read = () => ({ ok: false }) }) {
   const reply = (body, ok = true) => ({ ok, json: async () => body });
   const context = vm.createContext({
     document: { getElementById: element },
-    window: { matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    window: { adlarPageBar: { isLight: () => false }, addEventListener() {} },
     setTimeout: (run) => timers.push(run),
     fetch: async (url, options) => {
       if (url === '/api/register-cache') {

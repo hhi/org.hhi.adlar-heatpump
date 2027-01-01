@@ -34,6 +34,13 @@ class Element {
     this.children.push(...nodes.map((node) => (node instanceof Element ? node : Object.assign(new Element('#text'), { text: String(node) }))));
   }
 
+  prepend(...nodes) {
+    const rest = this.children;
+    this.children = [];
+    this.append(...nodes);
+    this.children.push(...rest);
+  }
+
   replaceChildren(...nodes) {
     this.text = '';
     this.children = [];
@@ -90,6 +97,7 @@ test('the control dialog reports progress, the received value and errors itself'
     }),
   };
   const timers = [];
+  const connections = [];
   const storage = () => ({ getItem: () => null, setItem: () => {} });
   const window = {
     location: { pathname: '/expert' },
@@ -98,6 +106,7 @@ test('the control dialog reports progress, the received value and errors itself'
     setTimeout: (callback, ms) => timers.push({ callback, ms }),
     clearTimeout: () => {},
     addEventListener: () => {},
+    adlarPageBar: { add() {}, showTexts() {}, showConnection: (value) => connections.push(value) },
     adlarAccessFetch: async () => (state.refuse ? json({ error: 'invalid_value' }, 400) : json({ id: '1' }, 202)),
   };
   const document = {
@@ -121,6 +130,8 @@ test('the control dialog reports progress, the received value and errors itself'
     timers.filter((timer) => timer.ms === 5000).pop().callback();
     await settle();
   };
+
+  assert.deepEqual(connections, ['online'], 'the bar at the top shows the connection');
 
   ids.content.all().find((node) => node.className === 'btn-write').listeners.click();
   assert.equal(ids['control-dialog'].open, true);

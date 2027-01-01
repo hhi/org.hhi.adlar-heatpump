@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Live — Warmtepomp</title>
 <link rel="stylesheet" href="/styles/dashboard-live.css">
+<link rel="stylesheet" href="/styles/page-bar.css">
+<script src="/page-bar.js"></script>
 </head>
 <body>
 
@@ -19,9 +21,6 @@
   <a href="/grafieken">Grafieken</a>
   <a href="/heating-curve">Stooklijn</a>
   <a href="/processchema">Processchema</a>
-  <span class="nav-conn">
-    <span id="conn-dot"></span><span id="conn-label">—</span>
-  </span>
 </nav>
 
 <div id="waiting">Wachten op eerste Modbus-poll…</div>
@@ -181,17 +180,6 @@ function updateAlarmBar(caps) {
   bar.innerHTML = html;
 }
 
-function updateConn(caps) {
-  const dot = document.getElementById('conn-dot');
-  const lbl = document.getElementById('conn-label');
-  const status = caps.find(c => c.id === 'adlar_connection_status')?.value;
-  const active = caps.find(c => c.id === 'adlar_connection_active')?.value;
-  if (!dot) return;
-  const q = active ? 'online' : (status ? 'degraded' : 'offline');
-  dot.className = q;
-  lbl.textContent = active ? 'Verbonden' : (status || 'Offline');
-}
-
 // ── Poll loop ──────────────────────────────────────────────────────────────
 async function refresh() {
   try {
@@ -202,7 +190,6 @@ async function refresh() {
     document.getElementById('waiting').style.display = 'none';
     document.getElementById('main').classList.add('visible');
 
-    updateConn(caps);
     updateAlarmBar(caps);
     renderCapabilities(caps);
   } catch (_) { /* stille fout */ }

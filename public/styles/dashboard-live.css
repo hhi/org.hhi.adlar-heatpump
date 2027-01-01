@@ -45,18 +45,6 @@ nav a {
 }
 nav a:hover { background: #334155; color: #f8fafc; }
 nav a.active { background: #07090f; color: var(--blue); border-color: var(--blue); }
-.nav-conn { margin-left: auto; display: flex; align-items: center; }
-#conn-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--muted);
-  display: inline-block;
-  margin-right: 6px;
-  transition: background 0.3s;
-}
-#conn-dot.online  { background: var(--green); box-shadow: 0 0 6px var(--green); }
-#conn-dot.degraded{ background: var(--orange); }
-#conn-dot.offline { background: var(--red); }
-#conn-label { font-size: 11px; color: var(--muted); }
 
 /* ── Waiting ── */
 #waiting {

@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Adlar — Stooklijn</title>
     <link rel="stylesheet" href="/styles/heating_curve_line.css">
+    <link rel="stylesheet" href="/styles/page-bar.css">
+    <script src="/page-bar.js"></script>
 </head>
 <body>
 <nav>
@@ -117,8 +119,7 @@
         }
 
         function getTheme() {
-            const light = window.matchMedia('(prefers-color-scheme: light)').matches;
-            return light ? {
+            return window.adlarPageBar.isLight() ? {
                 bg:       '#ffffff',
                 grid:     '#e2e8f0',
                 axis:     '#94a3b8',
@@ -436,8 +437,8 @@
         loadStatus.textContent = 'Waarden ophalen…';
         loadDeviceValues();
 
-        // Herteken canvas bij wisselen van systeem-thema
-        window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+        // Herteken canvas bij wisselen tussen licht en donker
+        window.addEventListener('adlar-theme', () => {
             if (!canvas.hidden) drawGraph(parseFloat(l28Slider.value), parseInt(l29Slider.value, 10));
         });
 

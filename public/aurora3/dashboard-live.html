@@ -53,18 +53,6 @@ nav a {
 }
 nav a:hover { background: #334155; color: #f8fafc; }
 nav a.active { background: #07090f; color: var(--blue); border-color: var(--blue); }
-.nav-conn { margin-left: auto; display: flex; align-items: center; }
-#conn-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--muted);
-  display: inline-block;
-  margin-right: 6px;
-  transition: background 0.3s;
-}
-#conn-dot.online  { background: var(--green); box-shadow: 0 0 6px var(--green); }
-#conn-dot.degraded{ background: var(--orange); }
-#conn-dot.offline { background: var(--red); }
-#conn-label { font-size: 11px; color: var(--muted); }
 
 /* ── Waiting ── */
 #waiting {
@@ -251,6 +239,8 @@ nav a.active { background: #07090f; color: var(--blue); border-color: var(--blue
   nav a.active { background: #e0f2fe; color: #0284c7; border-color: #0284c7; }
 }
 </style>
+<link rel="stylesheet" href="/styles/page-bar.css">
+<script src="/page-bar.js"></script>
 </head>
 <body>
 
@@ -262,9 +252,6 @@ nav a.active { background: #07090f; color: var(--blue); border-color: var(--blue
   <a href="/changelog">Change Log</a>
   <a href="/grafieken">Grafieken</a>
   <a href="/processchema">Processchema</a>
-  <span class="nav-conn">
-    <span id="conn-dot"></span><span id="conn-label">—</span>
-  </span>
 </nav>
 
 <div id="waiting">Wachten op eerste Modbus-poll…</div>
@@ -427,17 +414,6 @@ function updateAlarmBar(caps) {
   bar.innerHTML = html;
 }
 
-function updateConn(caps) {
-  const dot = document.getElementById('conn-dot');
-  const lbl = document.getElementById('conn-label');
-  const status = caps.find(c => c.id === 'adlar_connection_status')?.value;
-  const active = caps.find(c => c.id === 'adlar_connection_active')?.value;
-  if (!dot) return;
-  const q = active ? 'online' : (status ? 'degraded' : 'offline');
-  dot.className = q;
-  lbl.textContent = active ? 'Verbonden' : (status || 'Offline');
-}
-
 // ── Poll loop ──────────────────────────────────────────────────────────────
 async function refresh() {
   try {
@@ -448,7 +424,6 @@ async function refresh() {
     document.getElementById('waiting').style.display = 'none';
     document.getElementById('main').classList.add('visible');
 
-    updateConn(caps);
     updateAlarmBar(caps);
     renderCapabilities(caps);
   } catch (_) { /* stille fout */ }

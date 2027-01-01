@@ -5,11 +5,32 @@ import path from 'path';
 
 const FAVICON_LINK = '<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">';
 
-/** All dashboards use their own app's logo, including when navigating to another tab. */
-export function withDashboardFavicon(html: string): string {
+const versions = new Map<string, string>();
+
+/** The version in app.json, or an empty text; read once per app folder. */
+function appVersion(appDir: string): string {
+  let version = versions.get(appDir);
+  if (version === undefined) {
+    try {
+      version = String(JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).version ?? '');
+    } catch {
+      version = '';
+    }
+    versions.set(appDir, version);
+  }
+  return version;
+}
+
+/**
+ * What every dashboard page gets in its head: the logo of the app, including when navigating to another tab, and the
+ * version that public/page-bar.js shows.
+ */
+export function withDashboardHead(html: string, appDir: string): string {
   const icon = /<link\b[^>]*\brel=["'](?:shortcut )?icon["'][^>]*>/i;
-  if (icon.test(html)) return html.replace(icon, FAVICON_LINK);
-  return html.replace(/<\/head>/i, `  ${FAVICON_LINK}\n</head>`);
+  const version = appVersion(appDir).replace(/[^\w.+-]/g, '');
+  const meta = version ? `  <meta name="app-version" content="${version}">\n` : '';
+  const link = icon.test(html) ? '' : `  ${FAVICON_LINK}\n`;
+  return html.replace(icon, FAVICON_LINK).replace(/<\/head>/i, `${link}${meta}</head>`);
 }
 
 export async function serveDashboardFavicon(appDir: string, res: http.ServerResponse): Promise<void> {

@@ -757,6 +757,15 @@
     $('device').value = info.device;
   }
 
+  /** The bar at the top shows the connection of the heat pump of these charts. */
+  function watchConnection() {
+    window.adlarPageBar.showTexts(); // in the language of the page
+    if (!info.devices) window.adlarPageBar.watch('/api/snapshot');
+    else if (info.devices.some(({ id }) => id === info.device)) {
+      window.adlarPageBar.watch(`/api/devices/${encodeURIComponent(info.device)}/snapshot`);
+    } else window.adlarPageBar.watch(null);
+  }
+
   /** The recorded settings; the charts do without them when they can not be read. */
   async function loadSettings() {
     const answer = await fetch(api('/api/history/settings'));
@@ -786,6 +795,7 @@
     }
     texts = info.texts;
     if (info.devices) showDevices();
+    watchConnection();
     if (previous?.timeZone !== info.timeZone) zone = data.createZone(info.timeZone);
     if (!info.connected || !info.recording) {
       model = null;

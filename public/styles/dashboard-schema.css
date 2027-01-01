@@ -267,14 +267,6 @@ nav a.active {
   border-color: var(--c-sky);
 }
 
-.nav-right {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .schema-toolbar {
   display: inline-flex;
   align-items: center;
@@ -304,40 +296,6 @@ nav a.active {
   background: var(--c-bg-top);
   color: var(--c-sky);
   border-color: var(--c-sky);
-}
-
-.nav-conn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-#conn-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c-text-label);
-  display: inline-block;
-  transition: background 0.3s;
-}
-
-#conn-dot.online {
-  background: var(--c-green);
-  box-shadow: 0 0 6px var(--c-green);
-}
-
-#conn-dot.degraded {
-  background: var(--c-orange);
-}
-
-#conn-dot.offline {
-  background: var(--c-red);
-}
-
-#conn-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--c-text-main);
 }
 
 /* ── Processchema Main Mount ── */
