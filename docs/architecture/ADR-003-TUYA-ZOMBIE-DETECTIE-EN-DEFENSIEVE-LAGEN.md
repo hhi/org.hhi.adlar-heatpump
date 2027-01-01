@@ -256,7 +256,8 @@ Geverifieerd op 2026-08-22 tegen de werkkopie. `tsc --noEmit` is schoon en `node
 | F1-2 notificaties | ✅ | 2/10/30 min vervangen door één melding na `OUTAGE_NOTIFICATION_DELAY_MS` (15 min) |
 | F1-3 dedup per uitval | ✅ | Via `outageNotificationSent`; `outageId` blijft diagnostisch (§8.3) |
 | F1-4 dode code | ✅ | `device.ts` −209 regels |
-| Fase 2 / Fase 3 | ✗ | Niet begonnen; wacht op meetdata |
+| F2-1 schrijven als controle | ✅ 3.20.0 | Verder dan de spec: ook de wekpoging bij herstel schrijft niet meer, omdat ze een keuze op het bedieningspaneel terugdraaide |
+| Overige Fase 2 / Fase 3 | ✗ | Niet begonnen; wacht op meetdata |
 
 ### 8.1 Hoe de telemetrie wordt uitgelezen
 

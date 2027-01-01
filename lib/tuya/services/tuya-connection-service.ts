@@ -503,14 +503,15 @@ export class TuyaConnectionService {
       this.installDeepSocketErrorHandler();
 
       // v1.0.12: Progressive reconnection strategy
-      // After WAKE_UP_ATTEMPT_THRESHOLD failed passive attempts, try active wake-up first
+      // After WAKE_UP_ATTEMPT_THRESHOLD failed passive attempts, try active wake-up first: connect to the known
+      // address without searching for it, and ask for all values. Never write here (v3.20.0): the on/off state
+      // that the app remembers may have changed at the heat pump during the outage.
       const shouldTryWakeUp = this.passiveReconnectionAttempts >= DeviceConstants.WAKE_UP_ATTEMPT_THRESHOLD;
 
       if (shouldTryWakeUp) {
         try {
-          const currentOnOff = this.device.getCapabilityValue('onoff') || false;
           await this.waitForConnection(DeviceConstants.WAKE_UP_TIMEOUT_MS, async () => {
-            await client.set({ dps: 1, set: currentOnOff });
+            await client.get({ schema: true });
           });
         } catch (error) {
           this.logger('TuyaConnectionService: Wake-up failed, trying passive reconnection:', error);
@@ -1763,14 +1764,13 @@ export class TuyaConnectionService {
    *
    * Heartbeat runs at same 5-minute interval as TCP keep-alive to complement it:
    * Layer 1: get() query - tests if socket is responsive (confirms keep-alive working)
-   * Layer 2: set(dps:1) wake-up - tests if sleeping device responds to commands
+   * Layer 2: a second get() - tests if a sleeping device answers now
    *
    * If both layers fail → device is unresponsive (true disconnect)
    * If either succeeds → device is responsive (keep-alive working)
    *
    * Skips heartbeat if device has sent data recently (avoids unnecessary traffic).
-   * Enhanced with hybrid approach (v1.0.9): tries passive get() first, then active set() wake-up.
-   * If get() fails, attempts an idempotent set() operation to wake sleeping devices.
+   * Never writes to the heat pump (v3.20.0): the on/off state that the app remembers may be outdated.
    */
   private async performHeartbeat(): Promise<void> {
     const client = this.tuya;
@@ -1793,12 +1793,10 @@ export class TuyaConnectionService {
 
       // Attempt wake-up probe (same as reconnection wake-up)
       try {
-        const currentOnOff = this.device.getCapabilityValue('onoff') || false;
-
         let wakeUpTimeoutHandle: NodeJS.Timeout | null = null;
         try {
           await Promise.race([
-            client.set({ dps: 1, set: currentOnOff }),
+            client.get({ schema: true }),
             new Promise((_, reject) => {
               wakeUpTimeoutHandle = this.device.homey.setTimeout(
                 () => reject(new Error('Heartbeat wake-up timeout')),
@@ -1929,36 +1927,34 @@ export class TuyaConnectionService {
         return; // Exit early - connection is healthy
       }
 
-      // Layer 1 didn't trigger data event - try Layer 2: active set() wake-up (v1.0.26)
-      this.logger('TuyaConnectionService: ⚠️ LAYER 1 no data event - attempting LAYER 2 (wake-up set)...');
+      // Layer 1 didn't trigger data event - try Layer 2: ask once more (v3.20.0, before that a set())
+      this.logger('TuyaConnectionService: ⚠️ LAYER 1 no data event - attempting LAYER 2 (second get)...');
 
-      let layer2SetError: Error | null = null;
-      const currentOnOff = this.device.getCapabilityValue('onoff') || false;
+      let layer2GetError: Error | null = null;
       const preLayer2DataEventTime = this.lastDataEventReceived;
 
       try {
-        // Attempt idempotent set() operation with timeout
         await Promise.race([
-          client.set({ dps: 1, set: currentOnOff }), // Write current value (no side effects)
+          client.get({ schema: true }),
           new Promise((_, reject) => {
             timeoutHandle = this.device.homey.setTimeout(
-              () => reject(new Error('Heartbeat set() timeout')),
+              () => reject(new Error('Heartbeat get() timeout')),
               DeviceConstants.HEARTBEAT_TIMEOUT_MS,
             );
           }),
         ]);
         if (client !== this.tuya) return;
 
-        // Success with set() - device was sleeping but responded to command
+        // Device was sleeping but answered the second time
         this.lastSuccessfulRequestAt = Date.now();
-        this.logger('TuyaConnectionService: ✅ LAYER 2 (set) successful - verifying data event reception...');
+        this.logger('TuyaConnectionService: ✅ LAYER 2 (get) successful - verifying data event reception...');
 
-      } catch (setError) {
+      } catch (getError) {
         // Layer 2 also failed
-        layer2SetError = setError as Error;
-        this.logger(`TuyaConnectionService: ⚠️ LAYER 2 (set) also failed: ${layer2SetError.message}`);
+        layer2GetError = getError as Error;
+        this.logger(`TuyaConnectionService: ⚠️ LAYER 2 (get) also failed: ${layer2GetError.message}`);
       } finally {
-        // Clean up set() timeout
+        // Clean up get() timeout
         if (timeoutHandle) {
           clearTimeout(timeoutHandle);
           timeoutHandle = null;
@@ -1974,7 +1970,7 @@ export class TuyaConnectionService {
       if (client !== this.tuya) return;
       this.recordConnectionTelemetry((day) => {
         let outcome: TelemetryResponsePath | 'request_failed' = 'none';
-        if (layer2SetError) {
+        if (layer2GetError) {
           outcome = 'request_failed';
         } else if (layer2DataEventReceived) {
           outcome = this.lastDataEventSource ?? 'none';
@@ -1983,7 +1979,7 @@ export class TuyaConnectionService {
       });
 
       if (layer2DataEventReceived) {
-        // Layer 2 succeeded - data event confirmed after set()
+        // Layer 2 succeeded - data event confirmed after the second get()
         this.logger('TuyaConnectionService: ✓ LAYER 2 success - Device woken and responding');
         this.lastDataEventTime = Date.now();
         this.heartbeatInProgress = false;
@@ -1995,7 +1991,7 @@ export class TuyaConnectionService {
       this.logger(`║ 🧟 [LAYER 1-2] ZOMBIE DETECTED at ${timeStr}    ║`);
       this.logger('╠═══════════════════════════════════════════════════╣');
       this.logger(`║  LAYER 1 (get): ${layer1GetError ? `FAILED - ${layer1GetError.message}` : 'OK but NO data event'}`);
-      this.logger(`║  LAYER 2 (set): ${layer2SetError ? `FAILED - ${layer2SetError.message}` : 'OK but NO data event'}`);
+      this.logger(`║  LAYER 2 (get): ${layer2GetError ? `FAILED - ${layer2GetError.message}` : 'OK but NO data event'}`);
       this.logger(`║  Last data event: ${Math.round(timeSinceLastData / 1000)}s ago`);
       this.logger(`║  Consecutive failures: ${this.consecutiveFailures}`);
       this.logger(`║  Backoff multiplier: ${this.backoffMultiplier}x`);
@@ -2005,13 +2001,13 @@ export class TuyaConnectionService {
 
       // Store detailed disconnect source for diagnostics
       const layer1Status = layer1GetError ? `failed: ${layer1GetError.message}` : 'no data event';
-      const layer2Status = layer2SetError ? `failed: ${layer2SetError.message}` : 'no data event';
+      const layer2Status = layer2GetError ? `failed: ${layer2GetError.message}` : 'no data event';
       this.lastDisconnectSource = `zombie_heartbeat (Layer1=${layer1Status}, Layer2=${layer2Status})`;
       this.lastDisconnectTime = Date.now();
       // Only count this as a zombie when both probes reached the device at protocol level
       // but produced no fresh telemetry. If either request timed out or rejected, the failure
       // was detected by the request itself — that is a clean disconnect, not a silent socket.
-      const isZombie = !layer1GetError && !layer2SetError;
+      const isZombie = !layer1GetError && !layer2GetError;
       this.recordDetector(layer1GetError ? 'layer1' : 'layer2', isZombie);
 
       this.logger('TuyaConnectionService: Zombie detection handled by automatic recovery');

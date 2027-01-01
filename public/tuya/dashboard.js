@@ -4,7 +4,7 @@
 'use strict';
 
 (() => {
-  const pages = ['dashboard', 'interactive', 'live', 'expert', 'changelog', 'heating-curve', 'processchema'];
+  const pages = ['dashboard', 'interactive', 'live', 'expert', 'changelog', 'grafieken', 'heating-curve', 'processchema'];
   const page = window.location.pathname.slice(1) || 'dashboard';
   let language = localStorage.getItem('tuya-dashboard-language') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
   let texts = {};

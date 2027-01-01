@@ -202,6 +202,8 @@ export class AdaptiveControlService {
   private lastRawRecommendation: number | null = null; // Before rounding/clamping, for the at-limit anti-windup rule
   private lastPositionalStep: PositionalPIStep | null = null;
   private lastBasis: CurveBasis | null = null;
+  private lastPositionalStepAt = 0;
+  private lastBasisAt = 0;
   private lastTargetShift = 0; // ADR-065 O14: room-target shift from price and COP in the last cycle (°C)
   private lastFeedforward = 0; // ADR-065 O16: the basis following that shift (°C)
   private flatBasis: number | null = null; // Setpoint when the positional mode started (basis fallback)
@@ -724,6 +726,7 @@ export class AdaptiveControlService {
       flatBasis: this.flatBasis,
     }) ?? { value: currentSetpoint, source: 'flat' };
     this.lastBasis = basis;
+    this.lastBasisAt = Date.now();
     return basis;
   }
 
@@ -742,6 +745,7 @@ export class AdaptiveControlService {
       pause,
     });
     this.lastPositionalStep = step;
+    this.lastPositionalStepAt = Date.now();
     await this.device.setStoreValue(this.STORE_KEY_POSITIONAL_INTEGRAL, step.i);
     return {
       temperatureAdjustment: step.u / this.decisionMaker.getComfortAnchor(),
@@ -789,6 +793,22 @@ export class AdaptiveControlService {
         targetShift: Number(this.lastTargetShift.toFixed(2)),
         feedforward: Number(this.lastFeedforward.toFixed(2)),
       } : {}),
+    };
+  }
+
+  /**
+   * Advice and its parts for the recorded history (v3.20.0). Null: not calculated in the last two control cycles, or
+   * not part of the control mode.
+   */
+  getControlTrace(): Record<'advice' | 'curve' | 'proportional' | 'integral' | 'correction', number | null> {
+    const recent = (time: number) => this.isEnabled && Date.now() - time <= 2 * this.controlIntervalMs;
+    const step = recent(this.lastPositionalStepAt) ? this.lastPositionalStep : null;
+    return {
+      advice: this.isEnabled && this.lastSkipReason === null ? this.simulatedTargetTemp : null,
+      curve: recent(this.lastBasisAt) ? this.lastBasis?.value ?? null : null,
+      proportional: step?.p ?? null,
+      integral: step?.i ?? null,
+      correction: step?.u ?? null,
     };
   }
 

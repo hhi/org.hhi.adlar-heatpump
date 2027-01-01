@@ -1,3 +1,4 @@
+/* eslint-disable import/no-unresolved, node/no-missing-import, import/extensions */
 /* eslint-disable max-classes-per-file -- ModbusBlockError is the error type of this transport and belongs with it */
 /**
  * Generic Modbus TCP Service — jsmodbus transport layer
@@ -20,6 +21,8 @@
 import * as Modbus from 'jsmodbus';
 import * as net from 'net';
 import { EventEmitter } from 'events';
+import type { RecordedRegisterConfig, RegisterOrigin } from '../../modbus/protocol/modbus-tcp-service';
+import { currentWriteOrigin } from '../../modbus/protocol/write-origin';
 
 // ============================================================================
 // MODBUS BLOCK ERROR — ADR-043
@@ -154,6 +157,8 @@ export interface ModbusTcpConfig {
    * Laat leeg voor CLI/test gebruik (global timers als fallback).
    */
   timerProvider?: TimerProvider;
+  /** Holdingregisters waarvan de geschiedenis bewaard wordt (v3.20.0, ADR-073) */
+  recordedRegisters?: RecordedRegisterConfig;
 }
 
 const DEFAULT_CONFIG: Omit<ModbusTcpConfig, 'host'> = {
@@ -242,6 +247,9 @@ export class ModbusTcpService extends EventEmitter {
   private readonly cache = new Map<number, number>();
   private readonly changeLog = new Map<number, RegisterChangeEntry>();
   private readonly cacheChangeLog = new Map<number, RegisterChangeEntry>();
+  /** Bewaarde registers: in deze verbinding al gelezen, en zelf geschreven maar nog niet teruggelezen */
+  private readonly _readThisSession = new Set<number>();
+  private readonly _awaitingReadback = new Set<number>();
 
   private _connected = false;
   private _destroyed = false;
@@ -302,6 +310,7 @@ export class ModbusTcpService extends EventEmitter {
     socket.on('connect', () => {
       if (!current() || socket.destroyed) return;
       this._connected = true;
+      this._readThisSession.clear();
       this._reconnectN = 0;
       this.stats.lastPollMs = Date.now();
       this._log(`Connected to ${this.cfg.host}:${this.cfg.port} (unit ${this.cfg.unitId})`);
@@ -566,6 +575,7 @@ export class ModbusTcpService extends EventEmitter {
         const previous = this.cache.get(addr);
         this.cache.set(addr, val);
         if (source) this._recordCacheObservation(addr, previous, val, source);
+        this._reportReadValue(addr, val);
       }
 
       if (this._debug) {
@@ -581,6 +591,17 @@ export class ModbusTcpService extends EventEmitter {
       this._log(`  ✗ FC03 ${addrHex}: ${(err as Error).message}`);
       throw err;
     }
+  }
+
+  /** Geeft een gelezen instelling door. Kent de geschiedenis een andere waarde, dan komt die van buiten de app of van de pomp zelf. */
+  private _reportReadValue(address: number, value: number): void {
+    if (!this.cfg.recordedRegisters?.addresses.has(address)) return;
+    let origin: RegisterOrigin = 'external';
+    if (this._awaitingReadback.has(address)) origin = 'pump-adjusted';
+    else if (!this._readThisSession.has(address)) origin = 'external-offline';
+    this._awaitingReadback.delete(address);
+    this._readThisSession.add(address);
+    this.cfg.recordedRegisters.onValue(address, value, origin);
   }
 
   /**
@@ -661,6 +682,7 @@ export class ModbusTcpService extends EventEmitter {
    * Cache wordt synchroon bijgewerkt na succesvolle write.
    */
   async writeSingleRegister(addr: number, value: number): Promise<void> {
+    const writer = currentWriteOrigin();
     const session = this._sessionGeneration;
     await this._ensureConnected();
     const { socket } = this;
@@ -689,6 +711,10 @@ export class ModbusTcpService extends EventEmitter {
       this.cache.set(addr, raw);
       this._recordCacheObservation(addr, previous, raw, 'expert-write');
       this._recordExpertWrite(addr, previous, raw);
+      if (this.cfg.recordedRegisters?.addresses.has(addr)) {
+        this._awaitingReadback.add(addr);
+        this.cfg.recordedRegisters.onValue(addr, raw, writer, previous);
+      }
       this._log('  → OK');
       await this._batchDelay();
     } catch (err) {

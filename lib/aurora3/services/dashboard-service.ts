@@ -13,6 +13,7 @@ import {
 import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashboard-favicon';
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
+import { HistoryPage, HistorySource, serveHistory } from '../../shared/history-routes';
 import { DataSnapshot, pollGroupsForAddress } from '../protocol/adlar3-modbus-service';
 import { ModbusResponseStats, RegisterChangeEntry, RegisterChangeLogMode } from '../protocol/modbus-tcp-service';
 import {
@@ -133,6 +134,8 @@ export interface DashboardServiceOptions {
 /** Scripts of the pages, in public/. */
 const SHARED_SCRIPTS = new Set(['/schema-renderer.js', '/access-code.js', '/edited-fields.js', '/response-stats.js']);
 
+const HISTORY_PAGE: HistoryPage = { hasHeatingCurve: false, fanUnit: 'rpm' };
+
 /** Routes that write to the heat pump: these require the access code of the device. */
 const WRITE_ROUTES = new Set(['/api/write', '/api/control', '/api/expert/write']);
 
@@ -178,6 +181,7 @@ export class DashboardService {
   private getSnapshotCallback: (() => DataSnapshot | null) | null = null;
   private getRegisterCache: (() => Map<number, number>) | null = null;
   private readonly historyBuffer = new SchemaHistoryBuffer();
+  private historySource: HistorySource | null = null;
   private readonly accessGuard = new DashboardAccessGuard();
   private getAccessCode: (() => unknown) | null = null;
 
@@ -229,6 +233,11 @@ export class DashboardService {
 
   setGetLiveOperationStateCallback(fn: () => unknown): void {
     this.getLiveOperationState = fn;
+  }
+
+  /** Measured values of the last 31 days, for the page with charts. */
+  setHistorySource(source: HistorySource): void {
+    this.historySource = source;
   }
 
   setGetCapabilityValuesCallback(fn: () => Record<string, unknown>): void {
@@ -433,6 +442,9 @@ export class DashboardService {
       await this._serveFile(res, 'dashboard-schema.html');
       return;
     }
+
+    // ADR-073: charts of the last 31 days; the page is shared with Aurora I/II
+    if (method === 'GET' && await serveHistory(req, res, url, path.join(this.appDir, 'public'), this.historySource, HISTORY_PAGE)) return;
 
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not Found');

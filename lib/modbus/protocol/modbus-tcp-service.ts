@@ -170,6 +170,22 @@ export interface WatchedRegisterConfig {
   saveBaseline?: (baseline: WatchedBaseline) => void;
 }
 
+/**
+ * Herkomst van de laatste wijziging van een bewaakt register:
+ *   - een WriteOrigin: eigen schrijfactie via die route
+ *   - 'pump-adjusted': eerste poll na een eigen schrijfactie gaf een andere waarde
+ *   - 'external': pollwijziging zonder eigen schrijfactie ervoor
+ *   - 'external-offline': gewijzigd terwijl de app niet verbonden was
+ *   - 'baseline': eerste waarneming, nog geen opgeslagen waarde
+ */
+export type RegisterOrigin = WriteOrigin | 'pump-adjusted' | 'external' | 'external-offline' | 'baseline';
+
+/** Instelregisters waarvan elke waarde (gelezen of geschreven) wordt doorgegeven, met wie hem gewijzigd kan hebben. */
+export interface RecordedRegisterConfig {
+  addresses: ReadonlySet<number>;
+  onValue: (address: number, value: number, origin: RegisterOrigin, previous?: number) => void;
+}
+
 export interface ModbusTcpConfig {
   /** IP-adres van de Modbus TCP gateway (bijv. Elfin EW11A) */
   host: string;
@@ -201,6 +217,8 @@ export interface ModbusTcpConfig {
    * (eigen schrijfactie of buiten de app), met opslag van de laatst geziene waarden.
    */
   watchedRegisters?: WatchedRegisterConfig;
+  /** Registers waarvan de geschiedenis bewaard wordt */
+  recordedRegisters?: RecordedRegisterConfig;
   /**
    * Optioneel: registers waarvan een gepolde wijziging, en de eerste lezing na een start, pas
    * telt als het direct herlezen van het blok dezelfde waarde geeft (beschrijfbare instelregisters).
@@ -254,16 +272,6 @@ type BatchDelayResolver = () => void;
 
 export type RegisterChangeSource = 'poll' | 'expert-read' | 'expert-write';
 export type RegisterChangeLogMode = 'poll' | 'cache';
-
-/**
- * Herkomst van de laatste wijziging van een bewaakt register:
- *   - een WriteOrigin: eigen schrijfactie via die route
- *   - 'pump-adjusted': eerste poll na een eigen schrijfactie gaf een andere waarde
- *   - 'external': pollwijziging zonder eigen schrijfactie ervoor
- *   - 'external-offline': gewijzigd terwijl de app niet verbonden was
- *   - 'baseline': eerste waarneming, nog geen opgeslagen waarde
- */
-export type RegisterOrigin = WriteOrigin | 'pump-adjusted' | 'external' | 'external-offline' | 'baseline';
 
 export interface RegisterChangeEntry {
   firstSeen: number;
@@ -744,6 +752,7 @@ export class ModbusTcpService extends EventEmitter {
       const watched = this._watched.has(addr);
 
       let entry = this.changeLog.get(addr);
+      this._reportPolledValue(addr, newVal, entry);
       if (!entry) {
         entry = this._createChangeEntry(now, newVal, 'poll');
         if (watched) this._applyBaseline(entry, addr, newVal, now);
@@ -804,6 +813,15 @@ export class ModbusTcpService extends EventEmitter {
     const addrHex = `0x${info.address.toString(16).padStart(4, '0')}`;
     this._log(`  ✗ FC03 ${startHex}: niet bevestigd (${addrHex}: ${info.previous ?? 'eerste lezing'} → ${info.first}, herlezen ${info.second})`);
     this.emit('unconfirmed', full);
+  }
+
+  /** Een andere waarde dan de geschiedenis kent, komt van buiten de app of van de pomp zelf. */
+  private _reportPolledValue(address: number, value: number, entry: RegisterChangeEntry | undefined): void {
+    if (!this.cfg.recordedRegisters?.addresses.has(address)) return;
+    let origin: RegisterOrigin = 'external';
+    if (entry?.awaitingReadback) origin = 'pump-adjusted';
+    else if (!entry || (entry.lastPolledAt ?? 0) < this._sessionStartedAt) origin = 'external-offline';
+    this.cfg.recordedRegisters.onValue(address, value, origin);
   }
 
   private _recordPollChange(entry: RegisterChangeEntry, newVal: number, now: number): void {
@@ -1104,6 +1122,9 @@ export class ModbusTcpService extends EventEmitter {
       // de eigen waarde niet als externe wijziging ziet.
       this._updateBaseline(addr, newVal, now);
       this._flushBaseline();
+    }
+    if (!isCoil && this.cfg.recordedRegisters?.addresses.has(addr)) {
+      this.cfg.recordedRegisters.onValue(addr, newVal, writer, previous);
     }
 
     let entry = this.changeLog.get(addr);

@@ -94,6 +94,11 @@ export class CompressorTracker {
     this.show();
   }
 
+  /** The app's own count, without the starting values */
+  get counts(): { starts: number; runtimeHours: number } {
+    return { starts: this.counters.starts, runtimeHours: this.counters.runtimeHours };
+  }
+
   /** Heat to the water since the previous measurement; negative while defrosting. */
   addHeat(heatWh: number): void {
     if (!this.saveInterval) return;

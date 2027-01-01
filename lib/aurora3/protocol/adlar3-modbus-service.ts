@@ -35,6 +35,8 @@ import {
   statusBitSet,
 } from './adlar3-modbus-registers';
 import { DeviceFeature } from './modbus-runtime-service';
+import { ADLAR3_RECORDED_SETTINGS } from './recorded-settings';
+import type { RecordedRegisterConfig } from '../../modbus/protocol/modbus-tcp-service';
 import { plausibleHeatingLimits, type WaterTempLimits } from '../../shared/adaptive/setpoint-range';
 import { MAX_PLAUSIBLE_THERMAL_KW, mayBeCooling } from '../../shared/water-heat';
 
@@ -292,6 +294,8 @@ export interface DataSnapshot {
 export interface Adlar3ModbusConfig {
   transport: Partial<ModbusTcpConfig> & { host: string };
   timerProvider?: TimerProvider;
+  /** Every value of a recorded setting that is read or written, with who may have changed it */
+  onSettingValue?: RecordedRegisterConfig['onValue'];
 }
 
 type SetpointType = 'heating' | 'cooling' | 'dhw' | 'floor' | 'indoor';
@@ -405,7 +409,11 @@ export class Adlar3ModbusService extends EventEmitter {
 
   constructor(config: Adlar3ModbusConfig) {
     super();
-    this.tcp = new ModbusTcpService({ ...config.transport, timerProvider: config.timerProvider });
+    this.tcp = new ModbusTcpService({
+      ...config.transport,
+      timerProvider: config.timerProvider,
+      recordedRegisters: config.onSettingValue && { addresses: ADLAR3_RECORDED_SETTINGS, onValue: config.onSettingValue },
+    });
 
     this.tcp.on('disconnected', (reason) => this.emit('disconnected', reason));
     this.tcp.on('reconnecting', (attempt, delayMs) => this.emit('reconnecting', attempt, delayMs));

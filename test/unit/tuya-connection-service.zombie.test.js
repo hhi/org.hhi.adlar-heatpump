@@ -14,6 +14,7 @@
  *         zonder door attemptReconnectionWithRecovery() heen te lopen. Blijft het open,
  *         dan bevriest de detector-telemetrie en wordt de volgende uitvalmelding
  *         permanent onderdrukt.
+ *   WEK   Wekken is alleen opvragen: de app schrijft nooit uit zichzelf naar de warmtepomp.
  *
  * Draait de fix terug, dan falen deze tests.
  */
@@ -35,6 +36,7 @@ Module._load = function load(request, parent, isMain) {
 const {
   TuyaConnectionService,
 } = require('../../.homeybuild/lib/tuya/services/tuya-connection-service');
+const { DeviceConstants } = require('../../.homeybuild/lib/tuya/constants');
 
 const WINDOW_MS = 400;
 
@@ -77,9 +79,24 @@ class FakeTuya extends EventEmitter {
     super();
     this.mode = mode;
     this.disconnectCalls = 0;
+    this.requests = [];
+  }
+
+  async find() {
+    this.requests.push('find');
+  }
+
+  async connect() {
+    this.requests.push('connect');
+  }
+
+  async set(options) {
+    this.requests.push(['set', options]);
+    this.emit('data', { dps: { 1: true } });
   }
 
   async get() {
+    this.requests.push('get');
     if (this.mode === 'data' || this.mode === 'dp-refresh') {
       this.emit(this.mode === 'data' ? 'data' : 'dp-refresh', { dps: { 1: true } });
     }
@@ -200,6 +217,59 @@ describe('F0-4 — de TuyAPI-instance wordt nooit hergebruikt', () => {
 
     assert.strictEqual(service.lastDataEventReceived, previous);
   });
+});
+
+describe('WEK — een warmtepomp wekken verandert haar stand niet', () => {
+  test('opnieuw verbinden na herhaald mislukken vraagt waarden op en schrijft niets', async () => {
+    const tuya = new FakeTuya({ mode: 'data' });
+    const service = makeService(tuya);
+    service.hasEverConnected = true;
+    service.passiveReconnectionAttempts = DeviceConstants.WAKE_UP_ATTEMPT_THRESHOLD - 1;
+
+    await service.establishConnection();
+
+    assert.deepStrictEqual(tuya.requests, ['get', 'find', 'connect']);
+    assert.strictEqual(service.isConnected, true);
+  });
+
+  test('ook tijdens een lange uitval wordt er niets geschreven', async () => {
+    const tuya = new FakeTuya({ mode: 'data' });
+    const service = makeService(tuya);
+    service.outageStartTime = Date.now() - DeviceConstants.HEARTBEAT_DISCONNECTED_DELAY_MS;
+
+    await service.performHeartbeat();
+
+    assert.deepStrictEqual(tuya.requests, ['get']);
+  });
+
+  for (const answersAgain of [true, false]) {
+    test(`een stille verbinding krijgt een tweede vraag; ${answersAgain ? 'een antwoord houdt haar open' : 'zonder antwoord volgt opnieuw verbinden'}`, async () => {
+      const timeout = DeviceConstants.HEARTBEAT_DATA_EVENT_TIMEOUT_MS;
+      DeviceConstants.HEARTBEAT_DATA_EVENT_TIMEOUT_MS = 150;
+      const tuya = new FakeTuya({ mode: 'silent' });
+      const service = makeService(tuya);
+      service.isConnected = true;
+      service.lastDataEventTime = 0;
+      let reconnects = 0;
+      service.forceReconnect = async () => {
+        reconnects += 1;
+      };
+      const { get } = tuya;
+      tuya.get = () => {
+        if (answersAgain && tuya.requests.length === 1) tuya.mode = 'data';
+        return get.call(tuya);
+      };
+
+      try {
+        await service.performHeartbeat();
+      } finally {
+        DeviceConstants.HEARTBEAT_DATA_EVENT_TIMEOUT_MS = timeout;
+      }
+
+      assert.deepStrictEqual(tuya.requests, ['get', 'get']);
+      assert.strictEqual(reconnects, answersAgain ? 0 : 1);
+    });
+  }
 });
 
 describe('Incidentadministratie — een hersteld incident wordt afgesloten', () => {

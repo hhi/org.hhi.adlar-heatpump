@@ -8,6 +8,7 @@ import { TuyaErrorCategorizer } from '../../shared/error-types';
 import { reportUnexpectedPriceCount } from '../../shared/adaptive/external-price-count-notice';
 import { resolvePriceInput, toHourlyMarketPrices } from '../../shared/adaptive/external-price-input';
 import { EnergyPriceOptimizer } from '../../modbus/adaptive/energy-price-optimizer';
+import { withWriteOrigin } from '../../modbus/protocol/write-origin';
 import { parseFlowNumber } from '../../shared/utils/flow-number';
 import { estimatePreHeatDuration } from '../../shared/utils/preheat-calculator';
 import { clampIndoorTarget } from '../../shared/utils/indoor-target';
@@ -310,7 +311,7 @@ export class FlowCardManagerService {
     const card = this.device.homey.flow.getActionCard(cardId);
     const listener = card.registerRunListener(async (args) => {
       this.logger('FlowCardManagerService: Modbus action triggered', { cardId, args });
-      return handler(args as GenericFlowArgs);
+      return withWriteOrigin('flow', () => handler(args as GenericFlowArgs));
     });
     this.flowCardListeners.set(cardId, listener);
   }
@@ -1268,7 +1269,7 @@ export class FlowCardManagerService {
         const addr = this.parseModbusAddress(args.address);
         const raw = Math.round(args.value);
         this.logger(`FlowCardManagerService: modbus_write_register addr=0x${addr.toString(16).toUpperCase()} value=${raw}`);
-        await this.onModbusWrite(addr, raw);
+        await withWriteOrigin('flow', () => this.onModbusWrite(addr, raw));
         this.logger('FlowCardManagerService: modbus_write_register done');
         return true;
       });
