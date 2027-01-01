@@ -50,8 +50,9 @@ window.adlarChartSettings = (page) => {
   const plainValue = (value) => number(value, Number.isInteger(value) ? 0 : 1);
   function valueText(code, value) {
     if (value === null) return '—';
-    const { unit, options } = settingOf(code) ?? {};
+    const { unit, options, isText } = settingOf(code) ?? {};
     const meaning = texts().options[options]?.[value];
+    if (meaning && isText) return meaning;
     return meaning ? `${meaning} (${value})` : `${plainValue(value)}${unit ? `\u00a0${unit}` : ''}`;
   }
   const originText = (origin) => texts().origins[origin] ?? texts().origins.unknown;
@@ -458,7 +459,10 @@ window.adlarChartSettings = (page) => {
       const own = { settings: [setting], changes: overview.changes.filter(({ code }) => code === setting.code) };
       return {
         name: `${fullName(setting.code)}${setting.unit ? ` (${setting.unit})` : ''}`,
-        at: (time) => data.settingAt(own, setting.code, time),
+        at: (time) => {
+          const value = data.settingAt(own, setting.code, time);
+          return setting.isText && value !== null ? valueText(setting.code, value) : value;
+        },
       };
     });
   }

@@ -33,6 +33,9 @@ nav a:hover { background: var(--nav-hover); color: var(--strong); }
 nav a.active { background: var(--nav-active); color: var(--accent); border-color: var(--accent); }
 h1 { font-size: 1.2rem; font-weight: 600; color: var(--strong); margin-bottom: 0.25rem; }
 h2 { font-size: 0.95rem; font-weight: 600; color: var(--strong); }
+/* Several heat pumps through Tuya */
+.device { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; font-size: 0.82rem; }
+.device select { font: inherit; min-height: 36px; max-width: 100%; padding: 0.3rem 0.5rem; color: var(--ink); background: var(--button); border: 1px solid var(--line); border-radius: 6px; }
 .subtitle { font-size: 0.8rem; color: var(--muted); margin-bottom: 1rem; max-width: 80ch; line-height: 1.45; }
 .message { font-size: 0.85rem; color: var(--notice); margin-bottom: 1rem; max-width: 80ch; line-height: 1.45; }
 .hint { font-size: 0.76rem; color: var(--muted); margin-top: 0.5rem; line-height: 1.45; max-width: 100ch; }
@@ -126,7 +129,7 @@ tr.differs td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 }
 @media (max-width: 600px) {
   .marker { min-height: 28px; }
-  .search input { font-size: 16px; min-height: 40px; }
+  .search input, .device select { font-size: 16px; min-height: 40px; }
   /* Both moments and the difference next to each other, and a change in two lines, without scrolling sideways */
   #moments table, #effect table { font-size: 0.72rem; table-layout: fixed; }
   #moments thead th:first-child { width: 31%; }

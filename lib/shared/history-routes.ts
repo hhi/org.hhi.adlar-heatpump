@@ -39,6 +39,8 @@ export interface SettingsOverview {
     unit: string;
     /** The texts for the values, in charts.settings.options */
     options: string | null;
+    /** The heat pump uses a text for the value: the number is only how the history keeps it */
+    isText?: boolean;
     /** The heat pump may adjust it itself, according to its heating curve */
     followsCurve: boolean;
     value: number;
@@ -54,6 +56,11 @@ export interface HistoryPage {
   hasHeatingCurve: boolean;
   /** Aurora III reports the speed of the fan, the others its frequency */
   fanUnit: 'Hz' | 'rpm';
+  /** The names of the other pages, when live monitoring is not in Dutch only */
+  navigation?: (language: string) => Record<string, string>;
+  /** Several heat pumps in one live monitoring: all of them, and the one that is shown */
+  devices?: Array<{ id: string; name: string }>;
+  device?: string;
 }
 
 /** The heat pump of which the page shows the values */
@@ -101,7 +108,9 @@ export async function serveHistory(
   }
 
   if (url === '/api/history/info') {
-    const language = pageLanguage(req.headers?.['accept-language']);
+    // Live monitoring of Tuya lets the user choose a language
+    const chosen = new URL(req.url ?? '/', 'http://localhost').searchParams.get('language');
+    const language = pageLanguage(chosen ?? req.headers?.['accept-language']);
     sendJson(res, 200, {
       language,
       texts: TEXTS[language],
@@ -112,6 +121,9 @@ export async function serveHistory(
       values: HISTORY_VALUES,
       totals: HISTORY_TOTALS,
       fanUnit: page.fanUnit,
+      navigation: page.navigation?.(language),
+      devices: page.devices,
+      device: page.device,
     });
     return true;
   }

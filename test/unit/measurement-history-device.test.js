@@ -277,7 +277,7 @@ test('Aurora III: the values of its registers, the changed settings with who did
   expected.push(['4-2114', 20.5, 21.5, 'external-offline']);
   assert.deepEqual(await changes(8), expected);
 
-  assert.equal(own().length, 2);
+  assert.equal(own().filter((name) => !name.endsWith('.tmp')).length, 2); // a write can be under way
   await device.userSaves({ record_history: false });
   assert.deepEqual(own(), []);
   assert.equal((await fetch(`${base()}/api/history`)).status, 503);

@@ -651,6 +651,12 @@
     $('totals-title').textContent = texts.totals.title;
     $('days-title').textContent = texts.days.title;
     $('days-hint').textContent = texts.days.hint;
+    for (const link of document.querySelectorAll('nav a')) {
+      link.textContent = info.navigation?.[link.getAttribute('href')] ?? link.textContent;
+    }
+    $('device').onchange = () => {
+      window.location.search = `?device=${encodeURIComponent($('device').value)}`;
+    };
     settings.addControls();
   }
 
@@ -733,10 +739,27 @@
 
   let isDragging = () => false;
   let loadedSlot = null;
+  // Live monitoring of Tuya has a choice of language, and may have several heat pumps
+  const query = new window.URLSearchParams();
+  const device = new window.URLSearchParams(window.location.search).get('device');
+  const language = window.localStorage.getItem('tuya-dashboard-language');
+  if (device) query.set('device', device);
+  if (language) query.set('language', language);
+  const api = (path) => (String(query) ? `${path}?${query}` : path);
+
+  function showDevices() {
+    const { devices = [] } = info;
+    if (info.device) query.set('device', info.device); // the same one from now on
+    if ($('device').children.length === devices.length && devices.every(({ id }, i) => $('device').children[i].value === id)) return;
+    $('device-choice').hidden = devices.every(({ id }) => id === info.device); // also shown when the chosen one is gone
+    $('device-label').textContent = texts.controls.device;
+    $('device').replaceChildren(...devices.map(({ id, name }) => el('option', { value: id, textContent: name })));
+    $('device').value = info.device;
+  }
 
   /** The recorded settings; the charts do without them when they can not be read. */
   async function loadSettings() {
-    const answer = await fetch('/api/history/settings');
+    const answer = await fetch(api('/api/history/settings'));
     return answer.ok ? answer.json() : null;
   }
 
@@ -750,7 +773,7 @@
   }
 
   async function load() {
-    const answer = await fetch('/api/history/info');
+    const answer = await fetch(api('/api/history/info'));
     if (!answer.ok) throw new Error(String(answer.status));
     const previous = info;
     info = await answer.json();
@@ -762,6 +785,7 @@
       isDragging = addPointer();
     }
     texts = info.texts;
+    if (info.devices) showDevices();
     if (previous?.timeZone !== info.timeZone) zone = data.createZone(info.timeZone);
     if (!info.connected || !info.recording) {
       model = null;
@@ -771,7 +795,7 @@
       return;
     }
 
-    const file = await fetch('/api/history');
+    const file = await fetch(api('/api/history'));
     if (!file.ok) throw new Error(String(file.status));
     const next = data.parse(await file.arrayBuffer(), info, Number(file.headers.get('x-adlar-time')));
     const overview = await loadSettings().catch(() => null);

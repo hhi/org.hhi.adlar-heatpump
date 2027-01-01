@@ -7,6 +7,7 @@ import {
 } from '../../shared/dashboard-access';
 import { serveDashboardFavicon, withDashboardFavicon } from '../../shared/dashboard-favicon';
 import { DASHBOARD_PAGE_STYLES } from '../../shared/dashboard-styles';
+import { HistoryPage, serveHistory } from '../../shared/history-routes';
 import { DashboardError } from './dashboard-error';
 import {
   CapabilityMeta, DashboardAdapter, DashboardTimers, TuyaDashboardDevice,
@@ -25,7 +26,7 @@ export class TuyaDashboardService {
   private metadata: Record<string, CapabilityMeta>;
   private port = 8092;
   private operation: Promise<void> = Promise.resolve();
-  private texts: Record<string, unknown>;
+  private texts: Record<string, Record<string, string>>;
   private readonly accessGuard = new DashboardAccessGuard();
 
   constructor(private readonly options: Options) {
@@ -145,6 +146,27 @@ export class TuyaDashboardService {
     res.end(JSON.stringify(value));
   }
 
+  /** The heat pump in the address; without one the first, as on the other pages. */
+  private historyDevice(url: URL): TuyaDashboardDevice | undefined {
+    const id = url.searchParams.get('device');
+    return id === null ? [...this.devices.values()][0] : this.devices.get(id);
+  }
+
+  private historyPage(url: URL): HistoryPage {
+    return {
+      hasHeatingCurve: true,
+      fanUnit: 'Hz',
+      navigation: (language) => {
+        const texts = this.texts[language] ?? this.texts.en;
+        return Object.fromEntries([...Object.keys(DASHBOARD_PAGE_STYLES), '/grafieken'].map((route) => [
+          route, texts[route.slice(1) || 'dashboard'],
+        ]));
+      },
+      devices: [...this.devices].map(([id, device]) => ({ id, name: device.adapter.name() })),
+      device: url.searchParams.get('device') ?? [...this.devices.keys()][0],
+    };
+  }
+
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const route = url.pathname;
@@ -160,6 +182,10 @@ export class TuyaDashboardService {
       this.json(res, 200, [...this.devices].map(([id, device]) => ({ id, name: device.adapter.name() })));
       return;
     }
+    // ADR-073: charts of the last 31 days; the page is shared with the Modbus models
+    if (method === 'GET' && await serveHistory(
+      req, res, route, path.join(this.options.appDir, 'public'), this.historyDevice(url)?.adapter.history ?? null, this.historyPage(url),
+    )) return;
     const match = route.match(/^\/api\/devices\/([^/]+)\/(snapshot|capabilities|dps|changes|events|heating-curve|commands)(?:\/([^/]+))?$/);
     if (match) {
       const [, id, resource, commandId] = match;

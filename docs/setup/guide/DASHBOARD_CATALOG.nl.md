@@ -31,8 +31,26 @@ De beelden zijn vastgelegd op 29 november 2026.
 | [Live](dashboard-catalog/images/tuya/03-live.jpg) | `/live` | Actuele apparaatwaarden per categorie. |
 | [Expert](dashboard-catalog/images/tuya/04-expert.jpg) | `/expert` | Tuya-datapunten doorzoeken op nummer, functie of eenheid. |
 | [Wijzigingen](dashboard-catalog/images/tuya/05-wijzigingen.jpg) | `/changelog` | Vorige en actuele waarden per Tuya-datapunt vergelijken. |
+| Grafieken | `/grafieken` | Meetwaarden en gewijzigde instellingen van de laatste 31 dagen, met totalen per periode en per dag. |
 | [Stooklijn](dashboard-catalog/images/tuya/06-stooklijn.jpg) | `/heating-curve` | De gerapporteerde Tuya-curve en de lineaire app-stooklijn bekijken. |
 | [Processchema](dashboard-catalog/images/tuya/07-processchema.jpg) | `/processchema` | Koudemiddelcircuit en watercircuit met actuele metingen, COP en historie. |
+
+### Grafieken
+
+De pagina werkt zoals beschreven in de
+[Modbus-dashboardhandleiding](../MODBUS_DASHBOARD_GUIDE.nl.md#grafieken-aurora-iii-en-aurora-iii).
+Via Tuya gelden deze verschillen:
+
+- Hebt u meer warmtepompen, dan kiest u bovenaan welke u ziet. De andere tabs
+  tonen de eerste.
+- De lijst **Gewijzigde instellingen** volgt 8 instellingen: aan/uit, de modi,
+  de ingestelde temperaturen en de gekozen curves.
+- De warmtepomp meldt een wijziging op het bedieningspaneel zelf, dus die
+  verschijnt meestal binnen een minuut.
+- Na een onderbreking van meer dan een minuut blijft een lijn leeg tot de
+  warmtepomp die waarde opnieuw meldt.
+- De doelfrequentie, de pompsturing en de druk ontbreken: de warmtepomp geeft
+  ze niet via Tuya.
 
 ### Expert, Wijzigingen en Stooklijn
 

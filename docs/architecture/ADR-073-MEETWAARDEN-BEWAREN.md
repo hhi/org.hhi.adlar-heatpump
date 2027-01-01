@@ -1,12 +1,12 @@
 # ADR-073: Meetwaarden en instellingen van 31 dagen bewaren in eigen bestanden
 
-**Status:** Geïmplementeerd voor Aurora I/II en Aurora III via Modbus, met een pagina in live monitoring
+**Status:** Geïmplementeerd voor de drie drivers, met een pagina in live monitoring
 **Datum:** 2026-12-31
 **Beslissers:** -
 **Versie:** 3.20.0
-**Gerelateerd:** [ADR-072](ADR-072-BEREKENDE-WAARDEN.md)
+**Gerelateerd:** [ADR-072](ADR-072-BEREKENDE-WAARDEN.md), [ADR-068](ADR-068-TUYA-DASHBOARD.md)
 
-**Raakt:** Aurora I/II en Aurora III via Modbus. Tuya volgt later met dezelfde indeling.
+**Raakt:** Aurora I/II en Aurora III via Modbus, en Aurora I/II via Tuya. Alle drie gebruiken dezelfde indeling.
 
 ## 1. Aanleiding
 
@@ -56,7 +56,7 @@ verandert nooit; een nieuwe reeks krijgt een vrije kolom. Een andere versie in d
 ## 5. De pagina met grafieken
 
 `/grafieken` staat in `public/dashboard-charts.html`; `charts-data.js` rekent en `charts.js` tekent. De routes staan
-in `lib/shared/history-routes.ts`; Aurora I/II en Aurora III delen ze, en Tuya kan ze later gebruiken.
+in `lib/shared/history-routes.ts`; de drie dashboards delen ze.
 
 1. **De browser krijgt het hele bestand en rekent zelf** (`GET /api/history`, 2,3 MB). Omzetten naar JSON kost Homey
    ruim twintig keer zoveel tijd als inlezen. `GET /api/history/info` geeft de teksten, de tijdzone en de kolommen.
@@ -117,7 +117,33 @@ De indeling, de pagina en de regels hierboven gelden ook voor Aurora III. Dit ve
 
 Alles is alleen met een nagebootste Aurora III gecontroleerd.
 
-## 8. Gevolgen
+## 8. Aurora I/II via Tuya
+
+De indeling, de pagina en de regels hierboven gelden ook voor Tuya. Dit verschilt:
+
+1. **Alleen wijzigingen komen binnen.** De laatste melding van een datapunt (DPS) geldt zolang er verbinding is. De app neemt
+   op bij elke melding en elke 30 seconden. Duurt een onderbreking langer dan een minuut, dan vervallen de oude waarden en
+   begint elke reeks pas weer bij een nieuwe melding. Kortere onderbrekingen, die bij Tuya vaak voorkomen, geven geen gat.
+2. **Meetwaarden:** geen doelfrequentie, pompsturing of druk, want de warmtepomp geeft die niet via Tuya. Het vermogen is de
+   externe meting als die er is, anders DPS 104.
+3. **Instellingen:** de 8 datapunten die de app kan wijzigen (`lib/tuya/definitions/recorded-settings.ts`). Modi en curves zijn
+   teksten; het bestand bewaart hun plaats in een vaste lijst, dus een nieuwe tekst komt altijd achteraan. Een tekst die de app
+   niet kent, wordt niet bewaard. De betekenis van DPS 10 is niet bevestigd; de pagina toont daar het kale getal.
+4. **Herkomst:** Tuya meldt niet wie iets wijzigde. De app onthoudt wat zij stuurt en vergelijkt dat met de eerstvolgende andere
+   melding binnen 10 minuten. Dezelfde waarde krijgt de eigen herkomst; een andere waarde heet door de warmtepomp aangepast.
+   De rest is van buiten de app, of tijdens een onderbreking gewijzigd. Meldt de warmtepomp na een onderbreking nog de oude
+   waarde, dan is de opdracht verloren gegaan en telt ze niet meer. De adaptieve regeling schrijft bij Tuya niet.
+5. **Automatisch:** staat er een stooklijn aan (DPS 13), dan telt een wijziging van DPS 4 van buiten de app als automatisch. Of de
+   warmtepomp die waarde dan echt zelf wijzigt, is niet vastgesteld.
+6. **Meer warmtepompen in één dashboard:** elke heeft eigen bestanden. De keuze staat in het adres (`?device=`); zonder keuze
+   is het de eerste. Een onbekende keuze geeft geen gegevens, nooit die van een andere warmtepomp. De andere pagina's tonen nog
+   altijd alleen de eerste.
+7. **Taal:** de keuze in live monitoring gaat mee (`?language=`). Duits en Frans bestaan alleen voor de grafieken; de namen van de
+   andere pagina's zijn dan Engels.
+
+Alles is alleen met een nagebootste Tuya-warmtepomp gecontroleerd.
+
+## 9. Gevolgen
 
 - Geen extra verkeer met de warmtepomp en geen nieuwe capabilities.
 - Zomer- en wintertijd hebben geen invloed, want de tijd is UTC.

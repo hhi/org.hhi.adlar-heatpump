@@ -302,7 +302,8 @@
     "view_number": "DPS view",
     "view_functional": "Functional",
     "view_unit": "Unit",
-    "no_unit": "No unit"
+    "no_unit": "No unit",
+    "grafieken": "Charts"
   },
   "forecast_advice": {
     "wait": "Wait __hours__h, __percent__% more efficient at __temperature__°C",
@@ -406,7 +407,8 @@
       "back": "Back",
       "csv": "Save CSV",
       "choose": "Choose series",
-      "band": "Show lowest and highest value"
+      "band": "Show lowest and highest value",
+      "device": "Heat pump"
     },
     "periods": [
       "6 hours",
@@ -427,7 +429,7 @@
       "costs": "Costs"
     },
     "notes": {
-      "refrigerant": "Condensation and evaporation are the saturation temperatures at high and low pressure. Through Modbus, Aurora I and II report these temperatures, not the pressure.",
+      "refrigerant": "Condensation and evaporation are the saturation temperatures at high and low pressure. Aurora I and II report these temperatures, not the pressure.",
       "pressure": "Aurora III reports the pressure. Its scale has not been confirmed by a measurement yet: use the lines for the trend, not for the exact value.",
       "control": "The heating curve and the correction with its P and I parts are only available with positional control.",
       "costs": "The costs are the consumption times the price at that moment."
@@ -658,7 +660,15 @@
         "4-2111": "Zone 2, set temperature, heating",
         "4-2112": "Zone 2, set temperature, cooling in automatic mode",
         "4-2113": "Zone 2, set temperature, heating in automatic mode",
-        "4-2114": "Set room temperature"
+        "4-2114": "Set room temperature",
+        "DPS 1": "On/off",
+        "DPS 2": "Operating mode",
+        "DPS 4": "Set temperature",
+        "DPS 5": "Operation",
+        "DPS 10": "Water control",
+        "DPS 11": "Hot water curve",
+        "DPS 13": "Heating curve",
+        "DPS 101": "Set temperature hot water"
       },
       "options": {
         "offOn": {
@@ -733,6 +743,39 @@
           "0": "off",
           "1": "level 1",
           "2": "level 2"
+        },
+        "tuyaMode": {
+          "0": "cooling",
+          "1": "heating",
+          "2": "floor heating",
+          "3": "hot water",
+          "4": "cooling and hot water",
+          "5": "heating and hot water",
+          "6": "floor heating and hot water"
+        },
+        "tuyaOperation": {
+          "0": "eco",
+          "1": "normal",
+          "2": "boost"
+        },
+        "tuyaCurve": {
+          "0": "off",
+          "1": "H1",
+          "2": "H2",
+          "3": "H3",
+          "4": "H4",
+          "5": "H5",
+          "6": "H6",
+          "7": "H7",
+          "8": "H8",
+          "9": "L1",
+          "10": "L2",
+          "11": "L3",
+          "12": "L4",
+          "13": "L5",
+          "14": "L6",
+          "15": "L7",
+          "16": "L8"
         }
       }
     }

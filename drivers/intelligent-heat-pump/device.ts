@@ -30,6 +30,13 @@ import {
 import { Logger } from '../../lib/shared/logger';
 import { BufferedStoreDevice } from '../../lib/shared/buffered-store-device';
 import { COMPRESSOR_COUNTER_CAPABILITIES, CompressorTracker } from '../../lib/shared/compressor-tracker';
+import { DEFAULT_MAX_GAP_MS } from '../../lib/shared/compressor-counters';
+import { HISTORY_SETTING, MeasurementHistory } from '../../lib/shared/measurement-history';
+import { SettingsHistory } from '../../lib/shared/settings-history';
+import {
+  SettingOrigins, TUYA_RECORDED_SETTINGS, describeSettings, settingNumber,
+} from '../../lib/tuya/definitions/recorded-settings';
+import { currentWriteOrigin, withDefaultWriteOrigin, withWriteOrigin } from '../../lib/modbus/protocol/write-origin';
 import {
   HeatMeter, THERMAL_POWER, heatToWaterW, thermalPowerSensorValue,
 } from '../../lib/shared/water-heat';
@@ -257,8 +264,18 @@ class MyDevice extends BufferedStoreDevice {
         snapshot: () => this.getLiveOperationWidgetState(),
         copDiagnostic: () => this.getCOPDiagnostic(),
         adaptiveEnabled: () => this.getSetting('adaptive_control_enabled') === true,
-        write: (id, value) => this.triggerCapabilityListener(id, value),
+        write: (id, value) => withWriteOrigin('dashboard', () => this.triggerCapabilityListener(id, value)),
         accessCode: () => this.getSetting(ACCESS_CODE_SETTING),
+        history: {
+          name: () => this.getName(),
+          timeZone: () => resolveHomeyTimezone(this.homey),
+          isRecording: () => this.history.isActive,
+          read: () => this.history.read(),
+          settings: () => {
+            const record = this.settingsHistory.read();
+            return record && describeSettings(record);
+          },
+        },
       });
       if (app.tuyaDashboard.listeningPort === null) {
         await app.setTuyaDashboardPort(Number(this.getSetting('dashboard_port') ?? 8092));
@@ -406,10 +423,23 @@ class MyDevice extends BufferedStoreDevice {
 
   // Compressor starts and running hours (v3.18.0)
   private compressorTracker: CompressorTracker | null = null;
-  private readonly heatMeter = new HeatMeter((heatWh) => this.compressorTracker?.addHeat(heatWh));
+  private readonly heatMeter = new HeatMeter((heatWh) => {
+    this.compressorTracker?.addHeat(heatWh);
+    this.history.add('heat', heatWh);
+  });
+
   private compressorObserveInterval: NodeJS.Timeout | null = null;
   /** The flow of a Flow card is empty after a restart, so its time does not have to be stored. */
   private externalFlowReceivedAt = 0;
+
+  // Measured values and changed settings for the charts (v3.20.0)
+  private readonly history = new MeasurementHistory(this, (message) => this.logger.warn(message));
+  private readonly settingsHistory = new SettingsHistory(this, (message) => this.logger.warn(message));
+  private readonly settingOrigins = new SettingOrigins();
+  /** The last value of every DPS: Tuya reports changes, so it applies as long as there is a connection */
+  private readonly reportedDps = new Map<number, unknown>();
+  private thermalPower: number | null = null;
+  private historyRecordedAt = 0;
 
   // Enum mode change tracking (v1.1.0 - enum state change triggers)
   private lastHeatingMode: string | null = null;
@@ -589,6 +619,7 @@ class MyDevice extends BufferedStoreDevice {
    * @returns Promise that resolves when command is sent
    */
   private async sendTuyaCommand(dp: number, value: string | number | boolean): Promise<void> {
+    this.settingOrigins.send(dp, value, currentWriteOrigin());
     // Try to send via ServiceCoordinator's TuyaConnectionService
     if (this.serviceCoordinator) {
       const tuyaService = this.serviceCoordinator.getTuyaConnection();
@@ -3008,6 +3039,7 @@ class MyDevice extends BufferedStoreDevice {
           });
       }
       this.observeCompressor();
+      this.recordReport(dps);
     } catch (error) {
       this.error('❌ Critical error in updateCapabilitiesFromDps:', error);
       // Don't rethrow - allow device to continue operating even if one DPS update fails
@@ -3033,7 +3065,10 @@ class MyDevice extends BufferedStoreDevice {
     this.compressorObserveInterval = this.homey.setInterval(() => {
       this.observeCompressor();
       this.expireStaleExternalFlow()
-        .then(() => this.updateThermalPower())
+        .then(() => {
+          this.updateThermalPower();
+          this.recordHistory();
+        })
         .catch((error) => this.error('Failed to update the heat output:', error));
     }, 30 * 1000);
   }
@@ -3067,9 +3102,93 @@ class MyDevice extends BufferedStoreDevice {
     const defrosting = this.lastDefrostState === true;
     this.heatMeter.measure(heatToWaterW({ ...data, isDefrosting: defrosting }, this.lastCompressorState));
     const power = thermalPowerSensorValue(data, this.lastCompressorState && !defrosting);
+    this.thermalPower = power;
     if (this.getCapabilityValue(THERMAL_POWER) === power) return;
     this.setCapabilityValue(THERMAL_POWER, power)
       .catch((error) => this.error(`Failed to update ${THERMAL_POWER}:`, error));
+  }
+
+  private async startHistory(): Promise<void> {
+    await this.history.start();
+    await this.settingsHistory.start();
+    // Switched on later: what is already known, because Tuya reports only changes
+    this.recordReport(Object.fromEntries(this.reportedDps));
+  }
+
+  private async removeHistory(): Promise<void> {
+    await this.history.remove();
+    await this.settingsHistory.remove();
+  }
+
+  /** v3.20.0: keeps what the heat pump reports, for the charts. */
+  private recordReport(dps: Record<string, unknown>): void {
+    for (const [key, raw] of Object.entries(dps)) {
+      const id = Number(key);
+      this.reportedDps.set(id, raw);
+      const setting = TUYA_RECORDED_SETTINGS.has(id) ? settingNumber(id, raw) : null;
+      if (setting !== null) this.settingsHistory.observe(id, setting, this.settingOrigins.report(id, setting));
+    }
+    this.recordHistory();
+  }
+
+  /** What was reported before a longer interruption may have changed since: wait for the new report. */
+  private continueHistory(): void {
+    this.settingOrigins.connected();
+    if (Date.now() - this.historyRecordedAt <= DEFAULT_MAX_GAP_MS) return;
+    this.reportedDps.clear();
+    this.thermalPower = null;
+  }
+
+  /** At every report and every 30 seconds: a value that the heat pump does not report again has not changed. */
+  private recordHistory(): void {
+    if (!this.history.isActive || this.stopping || !this.reportedDps.size || !this.isDeviceConnected()) return;
+    this.historyRecordedAt = Date.now();
+    const dps = (id: number) => {
+      const value = AdlarMapping.transformDpsValue(id, this.reportedDps.get(id));
+      return typeof value === 'number' ? value : null;
+    };
+    const capability = (id: string) => (this.hasCapability(id) ? this.getCapabilityValue(id) as number | null : null);
+    const control = this.serviceCoordinator?.getAdaptiveControl();
+    // Homey keeps the last value when the sensor or the Flow stops. Same limit as the control: 24 hours unchanged
+    const indoor = capability('measure_temperature.indoor');
+    const indoorMeasured = Boolean(indoor) && control?.getExternalTemperatureService().getIndoorStaleness() !== 'stale';
+    const measuredPower = this.serviceCoordinator?.getEnergyTracking().getCurrentPowerMeasurement();
+    const prices = control?.getEnergyOptimizer();
+    const price = prices?.getCurrentPrice(Date.now()) ? prices.getEffectivePrice() : null;
+    const defrosting = this.reportedDps.get(33);
+    this.history.observe({
+      outdoor: dps(26),
+      supply: dps(22),
+      return: dps(21),
+      dhw: dps(38),
+      indoor: indoorMeasured ? indoor : null,
+      indoorTarget: capability('target_temperature.indoor'),
+      compressor: dps(20),
+      fan: dps(40),
+      flow: dps(39),
+      power: measuredPower?.source === 'external' ? measuredPower.value : dps(104),
+      heatPower: this.thermalPower,
+      discharge: dps(24),
+      suction: dps(41),
+      condensation: dps(35),
+      evaporation: dps(36),
+      eev: dps(16),
+      evi: dps(25),
+      outerCoil: dps(23),
+      ...control?.getControlTrace(),
+      price,
+      defrosting: typeof defrosting === 'boolean' ? defrosting : null,
+    }, DEFAULT_MAX_GAP_MS);
+    if (this.compressorTracker) {
+      const { starts, runtimeHours } = this.compressorTracker.counts;
+      this.history.addCounter('starts', starts);
+      this.history.addCounter('runtime', runtimeHours * 3600);
+    }
+    // Measured, also when nothing is used or delivered: 0 instead of a gap
+    if (measuredPower) this.history.add('energy', 0);
+    if (measuredPower && price !== null) this.history.add('cost', 0);
+    const flow = dps(39) ?? capability('adlar_external_flow');
+    if ([dps(22), dps(21), flow].every((value) => typeof value === 'number')) this.history.add('heat', 0);
   }
 
   private getCapabilityFriendlyTitle(capability: string): string {
@@ -3877,7 +3996,8 @@ class MyDevice extends BufferedStoreDevice {
         }
 
         this.debugLog(`Registering capability listener for ${capability}`);
-        this.registerCapabilityListener(capability, async (value, opts) => {
+        // A Flow or live monitoring that operates the capability stays the origin of the change
+        this.registerCapabilityListener(capability, (value, opts) => withDefaultWriteOrigin('capability', async () => {
           this.log(`${capability} set to`, value);
 
           try {
@@ -3927,7 +4047,7 @@ class MyDevice extends BufferedStoreDevice {
 
             throw new Error(userMessage);
           }
-        });
+        }));
       });
 
       // Register flow card action listeners
@@ -3953,6 +4073,7 @@ class MyDevice extends BufferedStoreDevice {
         return;
       }
 
+      if (this.getSetting(HISTORY_SETTING) ?? true) await this.startHistory();
       this.startCompressorTracking(); // before the connection, so the first report counts
 
       // Initialize Service Coordinator with Tuya configuration
@@ -3960,7 +4081,14 @@ class MyDevice extends BufferedStoreDevice {
         device: this,
         logger: this.logger.debug.bind(this.logger),
         onDashboardData: (dps) => this.dashboardState?.receive(dps),
-        onDashboardConnection: (connected) => this.dashboardState?.connection(connected),
+        onDashboardConnection: (connected) => {
+          if (connected) this.continueHistory();
+          this.dashboardState?.connection(connected);
+        },
+        onEnergy: (energyKwh, cost) => {
+          this.history.add('energy', energyKwh * 1000);
+          if (cost !== null) this.history.add('cost', cost);
+        },
       });
 
       // Initialize services via coordinator
@@ -4449,6 +4577,11 @@ class MyDevice extends BufferedStoreDevice {
       messages.push('COP and SCOP settings updated and calculation systems restarted.');
     }
 
+    if (changedKeys.includes(HISTORY_SETTING)) {
+      if (newSettings[HISTORY_SETTING] ?? true) await this.startHistory();
+      else await this.removeHistory();
+    }
+
     return messages.length > 0 ? messages.join('\n\n') : undefined;
   }
 
@@ -4924,6 +5057,7 @@ class MyDevice extends BufferedStoreDevice {
       await this.shutdownPromise;
     } finally {
       this.discardStore();
+      await this.removeHistory();
     }
   }
 
@@ -4985,6 +5119,9 @@ class MyDevice extends BufferedStoreDevice {
         this.error('Error destroying ServiceCoordinator:', error);
       }
     }
+
+    await this.history.stop();
+    await this.settingsHistory.stop();
 
     // Destroy calculator services to release memory (prevent memory leaks)
     if (this.scopCalculator) {

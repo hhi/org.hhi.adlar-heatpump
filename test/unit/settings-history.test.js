@@ -13,6 +13,7 @@ const { test } = require('node:test');
 const { MAX_SETTING_CHANGES, SettingsHistory } = require('../../.homeybuild/lib/shared/settings-history');
 const { ADLAR2_RECORDED_SETTINGS, describeSettings } = require('../../.homeybuild/lib/modbus/protocol/recorded-settings');
 const aurora3 = require('../../.homeybuild/lib/aurora3/protocol/recorded-settings');
+const tuya = require('../../.homeybuild/lib/tuya/definitions/recorded-settings');
 const { ADLAR2_WATCHED_SETTING_REGISTERS } = require('../../.homeybuild/lib/modbus/protocol/watched-registers');
 const registers = require('../../.homeybuild/lib/modbus/protocol/adlar-modbus-registers');
 
@@ -352,7 +353,11 @@ test('every recorded setting is read regularly and has a name, and values have t
     values: new Map([...aurora3.ADLAR3_RECORDED_SETTINGS].map((address) => [address, { value: 0, since: START }])), changes: [],
   }).settings;
   assert.equal(new Set(aurora3Settings.map(({ code }) => code)).size, 16);
-  const every = [...settings, ...aurora3Settings];
+  const tuyaSettings = tuya.describeSettings({
+    values: new Map([...tuya.TUYA_RECORDED_SETTINGS].map((dps) => [dps, { value: 0, since: START }])), changes: [],
+  }).settings;
+  assert.equal(tuyaSettings.length, 8);
+  const every = [...settings, ...aurora3Settings, ...tuyaSettings];
   for (const language of ['en', 'nl', 'de', 'fr']) {
     const { names, options, origins } = JSON.parse(fs.readFileSync(path.join(__dirname, `../../locales/${language}.json`), 'utf8')).charts.settings;
     assert.deepEqual(Object.keys(names).sort(), every.map(({ code }) => code).sort(), language);

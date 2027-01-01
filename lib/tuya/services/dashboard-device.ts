@@ -2,6 +2,7 @@
 import { randomUUID } from 'crypto';
 import { SchemaHistoryBuffer } from '../../shared/dashboard-history';
 import { COPDiagnostic } from '../../shared/cop-diagnostics';
+import type { HistorySource } from '../../shared/history-routes';
 import { DashboardError } from './dashboard-error';
 import { AdlarMapping } from '../definitions/adlar-mapping';
 import { DeviceConstants } from '../constants';
@@ -28,6 +29,8 @@ export interface DashboardAdapter {
   accessCode(): unknown;
   copDiagnostic?(): COPDiagnostic | null;
   write(id: string, value: string | number | boolean): Promise<unknown>;
+  /** Measured values of the last 31 days, for the page with charts */
+  history?: HistorySource;
 }
 export interface DashboardTimers {
   setTimeout(callback: () => void, ms: number): NodeJS.Timeout;

@@ -6,6 +6,8 @@ import {
 } from 'homey';
 // eslint-disable-next-line import/no-unresolved, import/extensions, node/no-missing-import
 import { clampIndoorTarget } from '../shared/utils/indoor-target';
+// eslint-disable-next-line import/no-unresolved, import/extensions, node/no-missing-import
+import { withWriteOrigin } from '../modbus/protocol/write-origin';
 
 /**
  * Helper functions for pattern-based flow card registration
@@ -151,7 +153,8 @@ export function registerSimpleActions(app: App, patterns: FlowCardPattern[]) {
         try {
           // Trigger the capability listener to send command to device (not just update Homey value)
           if (typeof device.triggerCapabilityListener === 'function') {
-            await device.triggerCapabilityListener(capabilityName, value, {});
+            const setValue = device.triggerCapabilityListener.bind(device);
+            await withWriteOrigin('flow', () => setValue(capabilityName, value, {}));
           } else {
             // Fallback for devices without triggerCapabilityListener method
             await device.setCapabilityValue(capabilityName, value);

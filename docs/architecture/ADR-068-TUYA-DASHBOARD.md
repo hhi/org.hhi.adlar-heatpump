@@ -344,3 +344,9 @@ verschillen in de HTML-opbouw. De afzonderlijke Tuya-logobalk is verwijderd,
 de tabvolgorde volgt Aurora II en Live gebruikt dezelfde rubriek- en tegelklassen.
 Kleuren, lettertypen, navigatie, tabellen en bedieningskaarten komen uit de
 bijbehorende Aurora II-stylesheet, inclusief licht/donker en mobiele indeling.
+
+### Pagina Grafieken (2027-01-01, 3.20.0)
+
+`/grafieken` is dezelfde pagina als bij de Modbus-drivers, met de routes `/api/history`, `/api/history/info` en
+`/api/history/settings`. Het is de enige pagina waarop de gebruiker tussen meer warmtepompen kiest. Zie
+[ADR-073, hoofdstuk 8](ADR-073-MEETWAARDEN-BEWAREN.md#8-aurora-iii-via-tuya).

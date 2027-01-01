@@ -291,7 +291,8 @@
       "back": "Zurück",
       "csv": "CSV speichern",
       "choose": "Reihen selbst wählen",
-      "band": "Niedrigsten und höchsten Wert anzeigen"
+      "band": "Niedrigsten und höchsten Wert anzeigen",
+      "device": "Wärmepumpe"
     },
     "periods": [
       "6 Stunden",
@@ -312,7 +313,7 @@
       "costs": "Kosten"
     },
     "notes": {
-      "refrigerant": "Kondensation und Verdampfung sind die Sättigungstemperaturen bei hohem und niedrigem Druck. Aurora I und II melden über Modbus diese Temperaturen, nicht den Druck.",
+      "refrigerant": "Kondensation und Verdampfung sind die Sättigungstemperaturen bei hohem und niedrigem Druck. Aurora I und II melden diese Temperaturen, nicht den Druck.",
       "pressure": "Aurora III meldet den Druck. Die Skalierung ist noch nicht durch eine Messung bestätigt: Nutzen Sie die Linien für den Verlauf, nicht für den genauen Wert.",
       "control": "Die Heizkurve und die Korrektur mit ihrem P- und I-Anteil gibt es nur bei der positionellen Regelung.",
       "costs": "Die Kosten sind der Verbrauch mal dem Preis zu diesem Zeitpunkt."
@@ -543,7 +544,15 @@
         "4-2111": "Zone 2, Solltemperatur Heizen",
         "4-2112": "Zone 2, Solltemperatur Kühlen im Automatikbetrieb",
         "4-2113": "Zone 2, Solltemperatur Heizen im Automatikbetrieb",
-        "4-2114": "Sollwert Raumtemperatur"
+        "4-2114": "Sollwert Raumtemperatur",
+        "DPS 1": "Ein/Aus",
+        "DPS 2": "Betriebsart",
+        "DPS 4": "Solltemperatur",
+        "DPS 5": "Betrieb",
+        "DPS 10": "Wasserregelung",
+        "DPS 11": "Warmwasserkurve",
+        "DPS 13": "Heizkurve",
+        "DPS 101": "Solltemperatur Warmwasser"
       },
       "options": {
         "offOn": {
@@ -618,6 +627,39 @@
           "0": "aus",
           "1": "Stufe 1",
           "2": "Stufe 2"
+        },
+        "tuyaMode": {
+          "0": "Kühlen",
+          "1": "Heizen",
+          "2": "Fußbodenheizung",
+          "3": "Warmwasser",
+          "4": "Kühlen und Warmwasser",
+          "5": "Heizen und Warmwasser",
+          "6": "Fußbodenheizung und Warmwasser"
+        },
+        "tuyaOperation": {
+          "0": "Eco",
+          "1": "Normal",
+          "2": "Boost"
+        },
+        "tuyaCurve": {
+          "0": "aus",
+          "1": "H1",
+          "2": "H2",
+          "3": "H3",
+          "4": "H4",
+          "5": "H5",
+          "6": "H6",
+          "7": "H7",
+          "8": "H8",
+          "9": "L1",
+          "10": "L2",
+          "11": "L3",
+          "12": "L4",
+          "13": "L5",
+          "14": "L6",
+          "15": "L7",
+          "16": "L8"
         }
       }
     }

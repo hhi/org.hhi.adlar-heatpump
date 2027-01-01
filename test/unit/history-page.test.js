@@ -467,7 +467,7 @@ test('every page of Aurora I/II and III has the tab, and every language has all 
 });
 
 /** The page itself with a small imitation of the browser; `reply` is the file and the clock of the app. */
-async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000) {
+async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000, browser = {}) {
   const texts = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'locales/nl.json'), 'utf8')).charts;
   const node = () => ({
     children: [],
@@ -477,6 +477,9 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000) {
     listeners: {},
     textContent: '',
     clientWidth,
+    getAttribute(name) {
+      return this.attributes[name];
+    },
     append(...items) {
       this.children.push(...items);
     },
@@ -504,6 +507,9 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000) {
   const window = {
     adlarChartData: chart,
     innerWidth: 1000,
+    URLSearchParams,
+    location: { search: browser.search ?? '' },
+    localStorage: { getItem: () => browser.language ?? null },
     innerHeight: 800,
     addEventListener() {},
     setInterval: (run) => timers.push(run),
@@ -519,15 +525,18 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000) {
     },
     createElement: node,
     createElementNS: node,
-    querySelectorAll: () => [],
+    querySelectorAll: (selector) => (selector === 'nav a' && browser.links) || [],
     addEventListener() {},
   };
-  const fetch = async (url) => {
+  const requests = [];
+  const fetch = async (address) => {
+    requests.push(address);
+    const [url] = address.split('?');
     if (url.endsWith('settings')) return { ok: Boolean(reply.settings), json: async () => structuredClone(reply.settings) };
     return url.endsWith('info') ? {
       ok: true,
       json: async () => ({
-        language: 'nl', texts, connected: true, recording: true, name: 'Heat pump', timeZone: ZONE, fanUnit, ...LAYOUT,
+        language: 'nl', texts, connected: true, recording: true, name: 'Heat pump', timeZone: ZONE, fanUnit, ...LAYOUT, ...browser.info,
       }),
     } : { ok: true, arrayBuffer: async () => build(reply.records), headers: { get: () => String(reply.now) } };
   };
@@ -541,6 +550,8 @@ async function openPage(reply, fanUnit = 'Hz', clientWidth = 1000) {
   await settle();
   return {
     elements,
+    window,
+    requests,
     range: () => elements.range.textContent,
     drag(from, to) {
       const { pointerdown, pointerup } = elements.stack.listeners;
@@ -731,6 +742,48 @@ test('Aurora III: the fan in revolutions per minute and the pressure have their 
   assert.deepEqual(titles(other), ['Compressor en ventilator (Hz)']);
   other.elements.views.children.find((button) => button.dataset.view === 'refrigerant').onclick();
   assert.match(other.elements.note.textContent, /^Condensatie/);
+});
+
+test('Tuya: the chosen language and heat pump go along, several can be chosen, and values are the texts of the heat pump', async () => {
+  const now = Date.UTC(2026, 11, 30, 12, 2);
+  const records = Array.from({ length: 300 }, (_, i) => ({ at: now - 2 * MINUTE - (i + 1) * 5 * MINUTE, values: { supply: [30, 31, 32] } }));
+  const setting = (code, options, value) => ({
+    code, address: code, unit: '', options, isText: true, followsCurve: false, value, since: now - DAY,
+  });
+  const settings = {
+    settings: [setting('DPS 2', 'tuyaMode', 5), setting('DPS 13', 'tuyaCurve', 3)],
+    changes: [{
+      time: now - 3 * HOUR, code: 'DPS 13', from: 0, to: 3, origin: 'flow',
+    }],
+  };
+  const devices = [{ id: 'a', name: 'Home' }, { id: 'b', name: 'Shed' }];
+  const link = (href, textContent) => ({ textContent, getAttribute: () => href });
+  const links = [link('/live', 'Live'), link('/interactive', 'Interactief')];
+  const browser = {
+    search: '?device=b', language: 'en', links, info: { devices, device: 'b', navigation: { '/live': 'Live', '/interactive': 'Controls' } },
+  };
+  const page = await openPage({ records, now, settings }, 'Hz', 1000, browser);
+  assert.deepEqual(page.requests, ['info', '', 'settings'].map((part) => `/api/history${part && `/${part}`}?device=b&language=en`));
+  assert.deepEqual(links.map(({ textContent }) => textContent), ['Live', 'Controls']);
+  assert.equal(page.elements['device-choice'].hidden, false);
+  assert.deepEqual([page.elements.device.value, ...page.elements.device.children.map(({ textContent }) => textContent)], ['b', 'Home', 'Shed']);
+  page.elements.device.value = 'a';
+  page.elements.device.onchange();
+  assert.equal(page.window.location.search, '?device=a');
+  assert.match(textOf(page.elements.changes), /DPS 13 · Stooklijn.*uit → H3.*Flow/);
+
+  // One heat pump: no choice, and the page keeps asking for the same one
+  const single = await openPage({ records, now }, 'Hz', 1000, { info: { devices: [devices[0]], device: 'a' } });
+  assert.equal(single.elements['device-choice'].hidden, true);
+  assert.deepEqual(single.requests, ['/api/history/info', '/api/history?device=a', '/api/history/settings?device=a']);
+  // The chosen one is no longer there
+  const gone = await openPage({ records, now }, 'Hz', 1000, { search: '?device=x', info: { devices: [devices[0]], device: 'x', connected: false } });
+  assert.equal(gone.elements['device-choice'].hidden, false);
+
+  // Modbus: the addresses without anything behind them
+  const modbus = await openPage({ records, now });
+  assert.deepEqual(modbus.requests, ['/api/history/info', '/api/history', '/api/history/settings']);
+  assert.equal(modbus.elements.device.children.length, 0);
 });
 
 test('a telephone: the numbers on the axis of the pressure are completely visible', async () => {

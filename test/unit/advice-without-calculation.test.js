@@ -205,6 +205,7 @@ if (devices.tuya) {
     const instance = Object.assign(Object.create(devices.tuya.prototype), device, {
       error: (...args) => errors.push(args.join(' ')),
       processCapabilityGroup: async () => {},
+      recordReport() {},
       serviceCoordinator: {
         getAdaptiveControl: () => service,
         getCapabilityHealth: () => ({ updateCapabilityHealth: () => {} }),

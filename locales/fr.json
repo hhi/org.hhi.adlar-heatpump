@@ -291,7 +291,8 @@
       "back": "Revenir",
       "csv": "Enregistrer en CSV",
       "choose": "Choisir les séries",
-      "band": "Afficher la valeur la plus basse et la plus haute"
+      "band": "Afficher la valeur la plus basse et la plus haute",
+      "device": "Pompe à chaleur"
     },
     "periods": [
       "6 heures",
@@ -312,7 +313,7 @@
       "costs": "Coûts"
     },
     "notes": {
-      "refrigerant": "La condensation et l’évaporation sont les températures de saturation à haute et à basse pression. Via Modbus, Aurora I et II transmettent ces températures, pas la pression.",
+      "refrigerant": "La condensation et l’évaporation sont les températures de saturation à haute et à basse pression. Aurora I et II transmettent ces températures, pas la pression.",
       "pressure": "Aurora III transmet la pression. Son échelle n’a pas encore été confirmée par une mesure : utilisez les courbes pour l’évolution, pas pour la valeur exacte.",
       "control": "La courbe de chauffe et la correction avec ses parts P et I n’existent qu’avec la régulation positionnelle.",
       "costs": "Les coûts sont la consommation multipliée par le prix du moment."
@@ -543,7 +544,15 @@
         "4-2111": "Zone 2, température de consigne, chauffage",
         "4-2112": "Zone 2, température de consigne, refroidissement en automatique",
         "4-2113": "Zone 2, température de consigne, chauffage en automatique",
-        "4-2114": "Température ambiante de consigne"
+        "4-2114": "Température ambiante de consigne",
+        "DPS 1": "Marche/arrêt",
+        "DPS 2": "Mode de fonctionnement",
+        "DPS 4": "Température de consigne",
+        "DPS 5": "Fonctionnement",
+        "DPS 10": "Régulation de l’eau",
+        "DPS 11": "Courbe d’eau chaude",
+        "DPS 13": "Courbe de chauffe",
+        "DPS 101": "Température de consigne eau chaude"
       },
       "options": {
         "offOn": {
@@ -618,6 +627,39 @@
           "0": "arrêt",
           "1": "niveau 1",
           "2": "niveau 2"
+        },
+        "tuyaMode": {
+          "0": "refroidissement",
+          "1": "chauffage",
+          "2": "chauffage au sol",
+          "3": "eau chaude",
+          "4": "refroidissement et eau chaude",
+          "5": "chauffage et eau chaude",
+          "6": "chauffage au sol et eau chaude"
+        },
+        "tuyaOperation": {
+          "0": "éco",
+          "1": "normal",
+          "2": "boost"
+        },
+        "tuyaCurve": {
+          "0": "arrêt",
+          "1": "H1",
+          "2": "H2",
+          "3": "H3",
+          "4": "H4",
+          "5": "H5",
+          "6": "H6",
+          "7": "H7",
+          "8": "H8",
+          "9": "L1",
+          "10": "L2",
+          "11": "L3",
+          "12": "L4",
+          "13": "L5",
+          "14": "L6",
+          "15": "L7",
+          "16": "L8"
         }
       }
     }

@@ -58,6 +58,7 @@ function makeDevice(t) {
   const timers = new Set();
   const settingsWrites = [];
   const instance = Object.assign(Object.create(Device.prototype), {
+    settingOrigins: { send() {} },
     getName: () => 'Test heat pump',
     hasCapability: () => false,
     getCapabilityValue: () => null,

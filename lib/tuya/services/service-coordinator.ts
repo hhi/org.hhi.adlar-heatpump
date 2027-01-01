@@ -19,6 +19,8 @@ import { DeviceConstants } from '../constants';
 export interface ServiceCoordinatorOptions {
   onDashboardData?: (dps: Record<number, unknown>) => void;
   onDashboardConnection?: (connected: boolean) => void;
+  /** Used energy, and its costs when the price is known (v3.20.0) */
+  onEnergy?: (energyKwh: number, cost: number | null) => void;
   device: Homey.Device;
   logger?: (message: string, ...args: unknown[]) => void;
 }
@@ -88,6 +90,7 @@ export class ServiceCoordinator {
     this.capabilityHealth = new CapabilityHealthService(serviceOptions);
     this.energyTracking = new EnergyTrackingService({
       ...serviceOptions,
+      onEnergy: this.options.onEnergy,
       readInternalPower: () => {
         const timestamp = this.tuyaConnection?.getLastDataReceivedAt();
         const value = this.device.hasCapability('measure_power.internal')

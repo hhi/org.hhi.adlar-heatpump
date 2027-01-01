@@ -302,7 +302,8 @@
     "view_number": "DPS-weergave",
     "view_functional": "Functioneel",
     "view_unit": "Eenheid",
-    "no_unit": "Geen eenheid"
+    "no_unit": "Geen eenheid",
+    "grafieken": "Grafieken"
   },
   "forecast_advice": {
     "wait": "Wacht __hours__u, __percent__% zuiniger bij __temperature__°C",
@@ -406,7 +407,8 @@
       "back": "Terug",
       "csv": "CSV opslaan",
       "choose": "Zelf reeksen kiezen",
-      "band": "Laagste en hoogste waarde tonen"
+      "band": "Laagste en hoogste waarde tonen",
+      "device": "Warmtepomp"
     },
     "periods": [
       "6 uur",
@@ -427,7 +429,7 @@
       "costs": "Kosten"
     },
     "notes": {
-      "refrigerant": "Condensatie en verdamping zijn de verzadigingstemperaturen bij hoge en lage druk. Aurora I en II geven via Modbus deze temperaturen door, niet de druk.",
+      "refrigerant": "Condensatie en verdamping zijn de verzadigingstemperaturen bij hoge en lage druk. Aurora I en II geven deze temperaturen door, niet de druk.",
       "pressure": "Aurora III geeft de druk door. De schaal daarvan is nog niet met een meting bevestigd: gebruik de lijnen voor het verloop, niet voor de precieze waarde.",
       "control": "De stooklijn en de correctie met haar P- en I-deel zijn er alleen bij de positionele regeling.",
       "costs": "De kosten zijn het verbruik maal de prijs van dat moment."
@@ -658,7 +660,15 @@
         "4-2111": "Zone 2, ingestelde temperatuur verwarmen",
         "4-2112": "Zone 2, ingestelde temperatuur koelen in automatisch",
         "4-2113": "Zone 2, ingestelde temperatuur verwarmen in automatisch",
-        "4-2114": "Ingestelde ruimtetemperatuur"
+        "4-2114": "Ingestelde ruimtetemperatuur",
+        "DPS 1": "Aan/uit",
+        "DPS 2": "Bedrijfsmodus",
+        "DPS 4": "Ingestelde temperatuur",
+        "DPS 5": "Werking",
+        "DPS 10": "Waterregeling",
+        "DPS 11": "Tapwatercurve",
+        "DPS 13": "Stooklijn",
+        "DPS 101": "Ingestelde temperatuur tapwater"
       },
       "options": {
         "offOn": {
@@ -733,6 +743,39 @@
           "0": "uit",
           "1": "niveau 1",
           "2": "niveau 2"
+        },
+        "tuyaMode": {
+          "0": "koelen",
+          "1": "verwarmen",
+          "2": "vloerverwarming",
+          "3": "tapwater",
+          "4": "koelen en tapwater",
+          "5": "verwarmen en tapwater",
+          "6": "vloerverwarming en tapwater"
+        },
+        "tuyaOperation": {
+          "0": "eco",
+          "1": "normaal",
+          "2": "boost"
+        },
+        "tuyaCurve": {
+          "0": "uit",
+          "1": "H1",
+          "2": "H2",
+          "3": "H3",
+          "4": "H4",
+          "5": "H5",
+          "6": "H6",
+          "7": "H7",
+          "8": "H8",
+          "9": "L1",
+          "10": "L2",
+          "11": "L3",
+          "12": "L4",
+          "13": "L5",
+          "14": "L6",
+          "15": "L7",
+          "16": "L8"
         }
       }
     }

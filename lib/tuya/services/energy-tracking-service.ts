@@ -15,6 +15,8 @@ export interface EnergyTrackingOptions {
   readInternalPower?: () => InternalPowerReading | null;
   logger?: (message: string, ...args: unknown[]) => void;
   energyPriceOptimizer?: EnergyPriceOptimizer;
+  /** Used energy, and its costs when the price is known (v3.20.0) */
+  onEnergy?: (energyKwh: number, cost: number | null) => void;
 }
 
 export interface PowerMeasurement {
@@ -33,6 +35,7 @@ export class EnergyTrackingService {
   private lastExternalPowerUpdate: number = 0;
   private powerUpdateInProgress = false;
   private readonly readInternalPower?: () => InternalPowerReading | null;
+  private readonly onEnergy?: EnergyTrackingOptions['onEnergy'];
   private isEnabled = false;
   private isDeviceConnected = false;
 
@@ -61,6 +64,7 @@ export class EnergyTrackingService {
   constructor(options: EnergyTrackingOptions) {
     this.device = options.device;
     this.readInternalPower = options.readInternalPower;
+    this.onEnergy = options.onEnergy;
     this.logger = options.logger || (() => { });
     this.energyPriceOptimizer = options.energyPriceOptimizer || null;
     this.energyThresholds = new EnergyFlowThresholds(this.device, this.logger);
@@ -272,6 +276,8 @@ export class EnergyTrackingService {
         const previousTotal = this.currentCumulativeEnergy;
         this.currentCumulativeEnergy += energyIncrement;
         const newTotal = this.currentCumulativeEnergy;
+        this.onEnergy?.(energyIncrement, this.energyPriceOptimizer?.getCurrentPrice(currentTime)
+          ? energyIncrement * this.energyPriceOptimizer.getEffectivePrice(currentTime) : null);
 
         // Store in device storage for persistence
         await this.device.setStoreValue('cumulative_energy_kwh', newTotal);
