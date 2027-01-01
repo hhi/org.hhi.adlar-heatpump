@@ -2,7 +2,7 @@
 
 **Parent Documentation**: [CLAUDE.md](../../CLAUDE.md)
 **Related**: [SERVICE_ARCHITECTURE.md](SERVICE_ARCHITECTURE.md), [ERROR_HANDLING.md](ERROR_HANDLING.md)
-**Updated**: v3.1.0 — see [ADR-003](ADR-003-TUYA-ZOMBIE-DETECTIE-EN-DEFENSIEVE-LAGEN.md) and the [zombie assessment](TUYA-ZOMBIE-ASSESSMENT-EN-DEFENSIESTRATEGIE.md), which are the source of truth for detection behaviour. This page describes the mechanism; those describe why it looks the way it does.
+**Updated**: v3.20.0 — see [ADR-003](ADR-003-TUYA-ZOMBIE-DETECTIE-EN-DEFENSIEVE-LAGEN.md) and the [zombie assessment](TUYA-ZOMBIE-ASSESSMENT-EN-DEFENSIESTRATEGIE.md), which are the source of truth for detection behaviour. This page describes the mechanism; those describe why it looks the way it does.
 
 > **Layer numbering**: this page follows the log lines in the code (`[LAYER 0]`, `[LAYER 1-2]`, `[LAYER 3]`). ADR-002 uses a different numbering in one table; the code wins.
 
@@ -16,7 +16,7 @@ Multi-layer heartbeat system prevents zombie connections through complementary d
 |-------|---------------|--------|----------|---------------|
 | TuyAPI native | ~12 seconds | Library ping/pong (10s ping, 2s timeout) | None | — |
 | **Layer 0** | **35 seconds** | TuyAPI heartbeat events | None (passive) | v1.1.2 |
-| Layer 1-2 | 5 minutes | Hybrid heartbeat (get/set) | Low (conditional) | v0.99.98 |
+| Layer 1-2 | 5 minutes | Heartbeat (two queries) | Low (conditional) | v0.99.98 |
 | Layer 3 | 20s check, 15 min threshold | Stale connection force-reconnect | None (check only) | v0.99.98 |
 | DPS refresh | 15 minutes | Periodic `get({schema:true})` | Low (periodic) | v1.0.3 |
 
@@ -86,7 +86,9 @@ private startNativeHeartbeatMonitoring(): void {
 
 **Problem Solved**: Prior to v0.99.98, devices could remain in "Connected" state for hours while the underlying TuyAPI connection was dead, requiring manual user intervention via "Force Reconnect" button. The heartbeat mechanism detects and recovers from these zombie connections automatically within 5-15 minutes.
 
-**Enhanced v1.0.9 - Hybrid Approach**: Distinguishes between **sleeping devices** (responsive to commands but not queries) and **true disconnects** (unresponsive to all operations).
+**Read-only since v3.20.0**: both probes only ask for values. Until then layer 2, the wake-up after five failed
+reconnection attempts and the probe during a long outage wrote DPS 1 with the on/off state that the app remembered. When
+somebody had switched the heat pump on or off at its control panel during the outage, the app undid that.
 
 ### Architecture
 
@@ -95,9 +97,9 @@ private startNativeHeartbeatMonitoring(): void {
    - Skips heartbeat if device sent data within the last 2.5 minutes (50% of the interval, tightened in v1.0.32)
    - Prevents unnecessary network traffic for active connections
    - Only probes when device appears idle
-3. **Hybrid Zombie Detection (v1.0.9)**:
+3. **Zombie Detection (v1.0.9)**:
    - **Layer 1**: Passive `tuya.get({ schema: true })` query (network-friendly)
-   - **Layer 2**: Active `tuya.set({ dps: 1 })` wake-up (idempotent write)
+   - **Layer 2**: The same query once more, for a device that was sleeping
    - 20-second request timeout per layer (`HEARTBEAT_TIMEOUT_MS`)
    - After each request, a 10-second window (`HEARTBEAT_DATA_EVENT_TIMEOUT_MS`) checks whether
      fresh telemetry actually arrived
@@ -166,28 +168,11 @@ private async performHeartbeat(): Promise<void> {
       return; // Exit early - connection is healthy
 
     } catch (getError) {
-      // LAYER 2: get() failed - try active set() wake-up
-      this.logger('⚠️ Heartbeat get() failed, attempting wake-up set()...');
-
-      const currentOnOff = this.device.getCapabilityValue('onoff') || false;
-
-      try {
-        await Promise.race([
-          this.tuya.set({ dps: 1, set: currentOnOff }), // Idempotent write
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Heartbeat set() timeout')),
-            HEARTBEAT_TIMEOUT_MS)
-          )
-        ]);
-
-        this.logger('✅ Heartbeat (wake-up set) successful - device was sleeping');
-        this.lastDataEventTime = Date.now();
-        return; // Recovery successful!
-
-      } catch (setError) {
-        // Both layers failed - true disconnect
-        throw new Error(`Both get() and set() failed - true disconnect`);
-      }
+      // LAYER 2: ask once more, with the same time limit; if that fails too, the error goes to the catch below
+      this.logger('⚠️ Heartbeat get() failed, asking once more...');
+      await this.tuya.get({ schema: true });
+      this.lastDataEventTime = Date.now();
+      return; // Recovery successful!
     }
 
   } catch (error) {
@@ -201,33 +186,23 @@ private async performHeartbeat(): Promise<void> {
 }
 ```
 
-### Hybrid Approach Benefits (v1.0.9)
+### Two Probes
 
-**Problem**: Devices can enter "sleep mode" where:
-- Socket remains technically connected (TuyAPI state = connected)
-- Device ignores passive queries (`get()` operations timeout)
-- Device responds to active commands (`set()` operations succeed)
-- Result: False positive disconnects → unnecessary reconnection cascades
-
-**Solution**: Two-layer heartbeat strategy:
-
-| Layer | Operation | Purpose | Latency | Network Impact |
-|-------|-----------|---------|---------|----------------|
-| **1** | `get({ schema: true })` | Test passive query response | 10s timeout | Minimal (read-only) |
-| **2** | `set({ dps: 1, set: currentValue })` | Wake-up sleeping device | 10s timeout | Idempotent (no side effects) |
+| Layer | Operation | Purpose | Time limit |
+|-------|-----------|---------|------------|
+| **1** | `get({ schema: true })` | Is the connection alive | 20 s, then 10 s for the data |
+| **2** | `get({ schema: true })` | Second chance, avoids an unnecessary reconnect | 20 s, then 10 s for the data |
 
 ### Scenarios
 
 1. **Active Device**: Layer 1 succeeds → Exit (0s latency, optimal)
-2. **Sleeping Device**: Layer 1 fails → Layer 2 succeeds → Device wakes up (10s latency, avoids reconnect)
+2. **Sleeping Device**: Layer 1 fails → Layer 2 succeeds → No reconnect needed
 3. **True Disconnect**: Both layers fail → Mark disconnected → Reconnect cascade (20s latency, correct behavior)
 
-### Why DPS 1 (onoff) is Safe
+### Why Nothing Is Written
 
-- Idempotent operation: Writing current value doesn't change device state
-- Device ON + write `true` = no effect
-- Device OFF + write `false` = no effect
-- Zero user impact, pure wake-up signal
+The app remembers the last on/off state that it received, which may be outdated after an outage. Writing it "without
+changing anything" is therefore not possible. When the state is unknown, it would even switch the heat pump off.
 
 ### Connection Health Tracking
 
@@ -337,7 +312,7 @@ scheduleNextReconnectionAttempt(): void {
 - ✅ Single-source connection management prevents race conditions (v0.99.99)
 - ✅ **Distinguishes sleeping devices from true disconnects (v1.0.9)** - avoids unnecessary reconnection cascades
 - ✅ **Transparent wake-up mechanism (v1.0.9)** - sleeping devices resume without user awareness
-- ✅ **Zero user impact (v1.0.9)** - idempotent operations don't affect device state
+- ✅ **Never writes to the heat pump (v3.20.0)**
 
 ## User Impact
 
