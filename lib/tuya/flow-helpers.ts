@@ -220,10 +220,11 @@ export function registerSimpleConditions(app: App, patterns: FlowCardPattern[]) 
           // Pattern-based condition logic
           switch (pattern.pattern) {
             case 'simple_condition': {
-              // Extract threshold from args
+              // Extract threshold from args. A card without one (compressor running, fault active) asks
+              // whether the value is on or above 0
               const argKeys = Object.keys(args).filter((key) => key !== 'device');
               const thresholdKey = argKeys[0];
-              const threshold = args[thresholdKey];
+              const threshold = thresholdKey === undefined ? 0 : args[thresholdKey];
               const result = Number(currentValue) > Number(threshold);
               if (process.env.DEBUG === '1') {
                 app.log(`Condition flow card result: ${pattern.cardId}`, {
