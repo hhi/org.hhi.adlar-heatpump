@@ -301,6 +301,16 @@ scheduleNextReconnectionAttempt(): void {
 }
 ```
 
+## Monitoring After a Failed Attempt
+
+Reconnecting, the heartbeat and the periodic DPS refresh start together in `startMonitoring()`, also when the
+connection attempt fails: at startup, after new credentials and after a manual reconnect. The heartbeat and the refresh do
+nothing without a connection, and an automatic reconnect does not start them.
+
+Until v3.21.0 a failed first connection started none of the three. If the heat pump was not reachable when Homey started,
+for example after a power cut, the app did not try again until the user reconnected by hand or restarted the app. After
+failed new credentials or a failed manual reconnect, layers 1 and 2 and the refresh stayed off.
+
 ## Overall Benefits
 
 - ✅ Detects zombie connections within ~12 seconds (TuyAPI native) to 15 minutes (Layer 3)

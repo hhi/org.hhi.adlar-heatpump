@@ -15,21 +15,28 @@
  *         dan bevriest de detector-telemetrie en wordt de volgende uitvalmelding
  *         permanent onderdrukt.
  *   WEK   Wekken is alleen opvragen: de app schrijft nooit uit zichzelf naar de warmtepomp.
+ *   START Mislukt de eerste verbinding na het starten, dan blijft de app het proberen.
  *
  * Draait de fix terug, dan falen deze tests.
  */
 
 'use strict';
 
-const { test, describe } = require('node:test');
+const { afterEach, test, describe } = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('node:events');
 const Module = require('node:module');
 
 // De service importeert 'homey' alleen voor types; stub het zodat require slaagt.
 const originalLoad = Module._load;
+let createTuya = null; // een test die de service zelf verbindingen laat maken, zet hier zijn nep-TuyAPI
 Module._load = function load(request, parent, isMain) {
   if (request === 'homey') return {};
+  if (request === 'tuyapi') {
+    return function TuyAPI(options) {
+      return createTuya(options);
+    };
+  }
   return originalLoad.call(this, request, parent, isMain);
 };
 
@@ -270,6 +277,94 @@ describe('WEK — een warmtepomp wekken verandert haar stand niet', () => {
       assert.strictEqual(reconnects, answersAgain ? 0 : 1);
     });
   }
+});
+
+describe('START — een mislukte eerste verbinding is niet de laatste', () => {
+  const CONFIG = {
+    id: 'id', key: '0123456789abcdef', ip: '192.0.2.1', version: '3.3',
+  };
+  const { RECONNECTION_INTERVAL_MS } = DeviceConstants;
+  let started = null;
+
+  /** Service die zelf verbindt, zonder wachttijden; `fails(n)` zegt of verbinding n mislukt. */
+  function makeStartingService(fails) {
+    const made = [];
+    createTuya = () => {
+      const tuya = new FakeTuya({ mode: 'data' });
+      const attempt = made.push(tuya);
+      tuya.connect = async () => {
+        if (fails(attempt)) throw new Error('connect EHOSTUNREACH');
+      };
+      return tuya;
+    };
+    DeviceConstants.RECONNECTION_INTERVAL_MS = 5;
+    const service = makeService(null);
+    service.waitForConnection = async (ms, work) => work?.();
+    started = service;
+    return { service, made };
+  }
+
+  async function until(condition) {
+    for (let i = 0; i < 200 && !condition(); i += 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5);
+      });
+    }
+    assert.ok(condition(), 'voorwaarde niet bereikt');
+  }
+
+  function assertMonitored(service) {
+    assert.ok(service.heartbeatInterval, 'laag 1 en 2 lopen');
+    assert.ok(service.dpsRefreshInterval, 'de verversing loopt');
+    assert.ok(service.reconnectInterval, 'laag 3 loopt');
+  }
+
+  afterEach(async () => {
+    await started.destroy();
+    createTuya = null;
+    DeviceConstants.RECONNECTION_INTERVAL_MS = RECONNECTION_INTERVAL_MS;
+  });
+
+  test('de app verbindt alsnog, met alle bewaking', async () => {
+    const { service, made } = makeStartingService((attempt) => attempt <= 3);
+
+    await assert.rejects(service.initialize(CONFIG));
+    await until(() => service.isConnected);
+
+    assert.strictEqual(made.length, 4);
+    await until(() => service.reconnectInterval);
+    assertMonitored(service);
+  });
+
+  for (const [name, action] of [
+    ['nieuwe inloggegevens', (service) => service.reinitialize(CONFIG)],
+    ['handmatig opnieuw verbinden', (service) => service.forceReconnect()],
+  ]) {
+    test(`mislukt ${name}, dan verbindt de app alsnog met alle bewaking`, async () => {
+      const { service } = makeStartingService((attempt) => attempt === 2);
+      await service.initialize(CONFIG);
+
+      await assert.rejects(action(service));
+      await until(() => service.isConnected);
+
+      assertMonitored(service);
+    });
+  }
+
+  test('is de app intussen gestopt, dan volgt er geen nieuwe poging', async () => {
+    const { service, made } = makeStartingService(() => true);
+    service.waitForConnection = async () => {
+      await service.destroy();
+      throw new Error('Tuya connection service has stopped');
+    };
+
+    await assert.rejects(service.initialize(CONFIG));
+
+    assert.strictEqual(made.length, 1);
+    assert.strictEqual(service.reconnectInterval, null);
+    assert.strictEqual(service.heartbeatInterval, null);
+    assert.strictEqual(service.dpsRefreshInterval, null);
+  });
 });
 
 describe('Incidentadministratie — een hersteld incident wordt afgesloten', () => {
