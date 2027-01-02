@@ -293,19 +293,16 @@ export class TuyaConnectionService {
       // Keep-alive probes every 5 minutes to keep connection alive
       this.installTCPKeepAlive();
 
-      // Start reconnection monitoring
-      this.startReconnectInterval();
-
-      // Start heartbeat monitoring (v0.99.98)
-      this.startHeartbeat();
-
-      // Start periodic DPS refresh to prevent idle timeouts (v1.0.3)
-      this.startPeriodicDpsRefresh();
+      this.startMonitoring();
 
       this.logger('TuyaConnectionService: Initialization completed successfully');
 
     } catch (error) {
       this.logger('TuyaConnectionService: Error during initialization:', error);
+
+      // After a power cut Homey is often ready before the heat pump is: keep trying to connect
+      if (!this.publicStatusDestroyed) this.startMonitoring();
+
       throw error;
     }
   }
@@ -361,14 +358,8 @@ export class TuyaConnectionService {
       // Step 7: Install deep socket error handler
       this.installDeepSocketErrorHandler();
 
-      // Step 8: Restart reconnection monitoring
-      this.startReconnectInterval();
-
-      // Step 9: Restart heartbeat monitoring (v0.99.98)
-      this.startHeartbeat();
-
-      // Step 10: Restart periodic DPS refresh (v1.0.3)
-      this.startPeriodicDpsRefresh();
+      // Step 8: Restart reconnection monitoring, heartbeat and periodic DPS refresh
+      this.startMonitoring();
 
       await this.notifyRecoveryAndCompleteOutage();
 
@@ -378,7 +369,7 @@ export class TuyaConnectionService {
       this.logger('TuyaConnectionService: Error during reinitialization:', error);
 
       // Even if connection fails, ensure reconnection monitoring is active
-      if (!this.publicStatusDestroyed) this.startReconnectInterval();
+      if (!this.publicStatusDestroyed) this.startMonitoring();
 
       throw error;
     }
@@ -681,18 +672,13 @@ export class TuyaConnectionService {
       this.consecutiveFailures++;
 
       // Let the normal reconnection loop handle retry with proper backoff
-      this.scheduleNextReconnectionAttempt();
+      if (!this.publicStatusDestroyed) this.startMonitoring();
       throw error;
     }
 
     // Step 5: Resume normal reconnection monitoring, heartbeat, and DPS refresh
-    // ONLY if connection was successful
     await this.notifyRecoveryAndCompleteOutage();
-    if (!this.publicStatusDestroyed) {
-      this.startReconnectInterval();
-      this.startHeartbeat();
-      this.startPeriodicDpsRefresh();
-    }
+    if (!this.publicStatusDestroyed) this.startMonitoring();
   }
 
   /**
@@ -1532,6 +1518,16 @@ export class TuyaConnectionService {
         this.onDisconnectedHandler();
       }
     });
+  }
+
+  /**
+   * Start reconnecting, the heartbeat and the periodic DPS refresh. Also after a failed attempt: the heartbeat
+   * and the refresh do nothing without a connection, and an automatic reconnect does not start them.
+   */
+  private startMonitoring(): void {
+    this.startReconnectInterval();
+    this.startHeartbeat();
+    this.startPeriodicDpsRefresh();
   }
 
   /**
