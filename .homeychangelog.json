@@ -1,9 +1,9 @@
 {
   "3.21.0": {
-    "en": "Live monitoring: every page now shows at the top right the choice between dark and light, the connection, the time of the last reading and the app version.",
-    "nl": "Live monitoring: elke pagina toont nu rechtsboven de keuze tussen donker en licht, de verbinding, de tijd van de laatste meting en de appversie.",
-    "de": "Live-Monitoring: Jede Seite zeigt jetzt oben rechts die Wahl zwischen dunkel und hell, die Verbindung, die Zeit der letzten Messung und die App-Version.",
-    "fr": "Surveillance en direct : chaque page affiche désormais en haut à droite le choix entre sombre et clair, la connexion, l’heure de la dernière mesure et la version de l’application."
+    "en": "Live monitoring: every page now shows at the top right the choice between dark and light, the connection, the time of the last reading and the app version. With Aurora I/II via Tuya, the Flow conditions “Compressor is running” and “Fault is active” now give the right answer.",
+    "nl": "Live monitoring: elke pagina toont nu rechtsboven de keuze tussen donker en licht, de verbinding, de tijd van de laatste meting en de appversie. Bij Aurora I/II via Tuya geven de Flowvoorwaarden ‘Compressor draait’ en ‘Fout is actief’ nu het juiste antwoord.",
+    "de": "Live-Monitoring: Jede Seite zeigt jetzt oben rechts die Wahl zwischen dunkel und hell, die Verbindung, die Zeit der letzten Messung und die App-Version. Bei Aurora I/II über Tuya geben die Flow-Bedingungen „Kompressor läuft“ und „Störung ist aktiv“ jetzt die richtige Antwort.",
+    "fr": "Surveillance en direct : chaque page affiche désormais en haut à droite le choix entre sombre et clair, la connexion, l’heure de la dernière mesure et la version de l’application. Avec Aurora I/II via Tuya, les conditions de Flow « Le compresseur est en marche » et « Un défaut est actif » donnent désormais la bonne réponse."
   },
   "3.20.0": {
     "en": "Aurora I/II and Aurora III: live monitoring now has charts of the last 31 days, with the current and changed settings, a comparison of two moments, totals per day and saving as CSV. The app records this from this version on; the new setting “Record measured values” turns this off. Tuya: after a lost connection, the on/off state stays as chosen on the heat pump itself.",
